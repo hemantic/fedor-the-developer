@@ -69,7 +69,7 @@ function fill(template, vars) {
 /**
  * @param {Record<string, string>} env
  */
-function plistEnvKeys(env) {
+export function launchdEnvironmentXml(env) {
   return Object.entries(env)
     .map(
       ([key, value]) =>
@@ -89,7 +89,7 @@ export function renderLaunchdDaemon(spec) {
     __CLI__: xmlEscape(spec.cliPath),
     __ROOT__: xmlEscape(spec.root),
     __LOG__: xmlEscape(spec.log),
-    __ENV__: plistEnvKeys(spec.env),
+    __ENV__: launchdEnvironmentXml(spec.env),
   });
 }
 
@@ -108,7 +108,7 @@ export function renderLaunchdImprove(spec) {
     __ROOT__: xmlEscape(spec.root),
     __LOG__: xmlEscape(spec.log),
     __HOUR__: String(spec.hour),
-    __ENV__: plistEnvKeys(spec.env),
+    __ENV__: launchdEnvironmentXml(spec.env),
   });
 }
 
