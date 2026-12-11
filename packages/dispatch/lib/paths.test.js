@@ -1,6 +1,16 @@
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import test from 'node:test';
-import { codexReviewModelId, modelFamily, reviewModelId } from './paths.js';
+import { clearConfigCache } from '@fedor/core';
+import {
+  codexReviewModelId,
+  improveServiceName,
+  modelFamily,
+  reviewModelId,
+  serviceName,
+} from './paths.js';
 
 function withEnv(env, fn) {
   const saved = {
@@ -52,6 +62,35 @@ test('configured reviewer is used only from another family', () => {
   withEnv({ DISPATCH_MODEL: 'gpt-5.5', DISPATCH_REVIEW_MODEL: 'gpt-5.6-sol' }, () => {
     assert.notEqual(modelFamily(reviewModelId()), 'gpt');
   });
+});
+
+test('service names are per checkout and ignore the shared fedor label', () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'fedor-svc-'));
+  const root = path.join(home, 'zetique-crm');
+  fs.mkdirSync(root);
+  const savedConfig = process.env.FEDOR_CONFIG_DIR;
+  const savedRepo = process.env.FEDOR_REPO_ROOT;
+  delete process.env.FEDOR_CONFIG_DIR;
+  delete process.env.FEDOR_REPO_ROOT;
+  clearConfigCache();
+  try {
+    assert.equal(serviceName(root), 'com.zetique-crm.dispatch');
+    assert.equal(improveServiceName(root), 'com.zetique-crm.dispatch-improve');
+    fs.mkdirSync(path.join(root, '.fedor'));
+    fs.writeFileSync(
+      path.join(root, '.fedor', 'state-machine.json'),
+      JSON.stringify({ serviceName: 'com.fedor.dispatch' }),
+    );
+    clearConfigCache();
+    assert.equal(serviceName(root), 'com.zetique-crm.dispatch');
+  } finally {
+    if (savedConfig === undefined) delete process.env.FEDOR_CONFIG_DIR;
+    else process.env.FEDOR_CONFIG_DIR = savedConfig;
+    if (savedRepo === undefined) delete process.env.FEDOR_REPO_ROOT;
+    else process.env.FEDOR_REPO_ROOT = savedRepo;
+    clearConfigCache();
+    fs.rmSync(home, { recursive: true, force: true });
+  }
 });
 
 test('codex review pins the Astra line to a CLI slug', () => {

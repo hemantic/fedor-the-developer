@@ -7,7 +7,11 @@
   "model": "composer-2.5",
   "capacityPhases": ["provisioning", "plan", "implement", "publishing", "awaiting_ci"],
   "provisionCommand": null,
-  "serviceName": "com.fedor.dispatch",
+  "devCommand": null,
+  "stopDevCommand": null,
+  "formatCommand": null,
+  "prepushCommand": null,
+  "composerVendorGate": false,
   "worktreesBase": "fedor",
   "ciGate": {
     "workflowName": "Quality",

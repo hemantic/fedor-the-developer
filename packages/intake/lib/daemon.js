@@ -5,6 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ensureIntakeLabels } from './gh.js';
 import { LockBusyError, pidAlive } from '../../dispatch/lib/lock.js';
+import { launchdEnvironmentXml, serviceEnvironment } from '../../dispatch/lib/service-unit.js';
 import {
   daemonLogPath,
   ensureDir,
@@ -103,16 +104,34 @@ export async function runDaemon(root) {
 }
 
 /**
+ * @param {string} value
+ */
+function xmlEscape(value) {
+  return String(value).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+}
+
+/**
+ * LaunchAgent plist `daemon install` writes. Includes `FEDOR_CONFIG_DIR` when
+ * the installer was started with a profile, same as the dispatch unit.
+ *
+ * @param {string} root
+ */
+export function renderInstallPlist(root) {
+  const template = fs.readFileSync(TEMPLATE, 'utf8');
+  return template
+    .replaceAll('__LABEL__', xmlEscape(labelFor(root)))
+    .replaceAll('__NODE__', xmlEscape(process.execPath))
+    .replaceAll('__CLI__', xmlEscape(cliPath()))
+    .replaceAll('__ROOT__', xmlEscape(root))
+    .replaceAll('__LOG__', xmlEscape(daemonLogPath(root)))
+    .replaceAll('__ENV__', launchdEnvironmentXml(serviceEnvironment(root)));
+}
+
+/**
  * @param {string} root
  */
 export function installDaemon(root) {
-  const template = fs.readFileSync(TEMPLATE, 'utf8');
-  const rendered = template
-    .replaceAll('__LABEL__', labelFor(root))
-    .replaceAll('__NODE__', process.execPath)
-    .replaceAll('__CLI__', cliPath())
-    .replaceAll('__ROOT__', root)
-    .replaceAll('__LOG__', daemonLogPath(root));
+  const rendered = renderInstallPlist(root);
   const dest = plistPath(root);
   ensureDir(path.dirname(dest));
   ensureDir(path.dirname(daemonLogPath(root)));

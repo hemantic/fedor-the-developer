@@ -9,19 +9,25 @@ Multi-PR trains bisect only when combining the queued PRs likely caused the
 failure. Self-heal, metrics, and the daily improve job come with it.
 
 ```bash
-npm install   # from the skill repo
-export FEDOR_REPO_ROOT=/path/to/target/checkout
-node packages/dispatch/cli.js daemon install
-node packages/dispatch/cli.js status
+npm install   # from this repo
+make dispatch-install REPO=/path/to/target/checkout PROFILE=zetique
+make dispatch-status REPO=/path/to/target/checkout
 node packages/dispatch/cli.js health
 node packages/dispatch/cli.js why <issue>
 node packages/dispatch/cli.js land <issue>
 node packages/dispatch/cli.js queue
 ```
 
-`daemon install` writes `~/Library/LaunchAgents/com.fedor.dispatch.plist` and a
-daily `com.fedor.dispatch-improve` job. Override the label with
-`.fedor/state-machine.json` `serviceName`.
+`make dispatch-install` runs this package's `cli.js` and points it at `REPO`.
+Each project gets its own unit. The default labels are `com.<app>.dispatch`,
+`com.<app>.intake`, and `com.<app>.dispatch-improve`, where `<app>` is the
+checkout directory name. The Zetique profile sets `com.zetique-crm.dispatch`
+and `com.zetique-crm.intake`, keeps `worktreesBase: cursor`, and keeps
+`provisionCommand: make setup-worktree`. A shared `com.fedor.dispatch` label
+is ignored so two projects cannot install the same unit. Installing writes a
+new plist or systemd unit; it does not reload a unit that is already loaded
+under the old shared name. Stop that old unit by hand before relying on the
+new label. On Linux the improve timer is a separate oneshot beside dispatch.
 
 State directory: `~/.fedor/worktrees/<app>/.dispatch`. Set
 `"worktreesBase": "cursor"` to use `~/.cursor/worktrees` instead. Env vars

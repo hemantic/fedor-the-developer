@@ -114,6 +114,7 @@ test('analyzeDispatchImprove ranks manual interventions first', () => {
     });
     assert.ok(analysis.candidates.length >= 1);
     assert.equal(analysis.bottleneck?.id, 'manual_nudge_rate');
+    assert.equal(analysis.bottleneck?.owner, 'harness');
     assert.equal(analysis.bottleneck?.priority, 'manual_interventions');
     assert.ok(analysis.stats.followUp >= 10);
     assert.equal(analysis.stats.follow_up_lifetime, 10);
@@ -379,6 +380,111 @@ test('runImprove dry-run and interval skip', () => {
       },
     });
     assert.equal(skipped.skipped, 'interval');
+  });
+});
+
+function writeNudgeMetrics(root) {
+  const metrics = path.join(dispatchHome(root), 'metrics');
+  fs.mkdirSync(metrics, { recursive: true });
+  fs.mkdirSync(path.join(dispatchHome(root), 'events'), { recursive: true });
+  fs.writeFileSync(
+    path.join(metrics, 'counters.json'),
+    JSON.stringify({
+      launches: { 'follow-up': 8 },
+      publish: { ok: 5, 'prepush-failed': 1 },
+      rework: { '1:follow-up': 2, '2:follow-up': 1 },
+      tokens: {},
+    }),
+  );
+  const now = new Date().toISOString();
+  const run = (issue, prompt) =>
+    JSON.stringify({ at: now, finishedAt: now, issue, prompt, status: 'finished' });
+  fs.writeFileSync(
+    path.join(metrics, 'runs.jsonl'),
+    [run(1, 'follow-up'), run(2, 'follow-up'), run(1, 'follow-up')].join('\n') + '\n',
+  );
+}
+
+test('runImprove sends harness bottlenecks to the Fedor checkout', () => {
+  withFakeHome((root, home) => {
+    writeNudgeMetrics(root);
+    const fedor = path.join(home, 'fedor');
+    fs.mkdirSync(fedor);
+    /** @type {{ worktree?: string, prompt?: string } | null} */
+    let spawned = null;
+    const result = runImprove(root, {
+      force: true,
+      fedorRoot: fedor,
+      findOpen: () => null,
+      spawn: (opts) => {
+        spawned = opts;
+        return { pid: 42, agentId: 'a', runId: 'r' };
+      },
+    });
+    assert.equal(result.started, true);
+    assert.equal(result.owner, 'harness');
+    assert.equal(spawned?.worktree, fedor);
+    assert.match(spawned?.prompt || '', /open one pull request/i);
+    assert.match(spawned?.prompt || '', /Do not merge/);
+    assert.match(spawned?.prompt || '', /Do not copy run history/);
+    assert.equal((spawned?.prompt || '').includes('You do not implement'), false);
+  });
+});
+
+test('runImprove keeps a project bottleneck on the project checkout', () => {
+  withFakeHome((root, home) => {
+    const metrics = path.join(dispatchHome(root), 'metrics');
+    fs.mkdirSync(metrics, { recursive: true });
+    fs.writeFileSync(
+      path.join(metrics, 'counters.json'),
+      JSON.stringify({
+        launches: { 'fix-ci': 12 },
+        publish: { ok: 4, 'prepush-failed': 1 },
+        rework: { '1:fix-ci': 4, '2:fix-ci': 4 },
+        tokens: {},
+      }),
+    );
+    const fedor = path.join(home, 'fedor');
+    fs.mkdirSync(fedor);
+    /** @type {{ worktree?: string, prompt?: string } | null} */
+    let spawned = null;
+    const result = runImprove(root, {
+      force: true,
+      fedorRoot: fedor,
+      findOpen: () => null,
+      spawn: (opts) => {
+        spawned = opts;
+        return { pid: 7, agentId: 'a', runId: 'r' };
+      },
+    });
+    assert.equal(result.started, true);
+    assert.equal(result.owner, 'project');
+    assert.equal(spawned?.worktree, root);
+    assert.notEqual(spawned?.worktree, fedor);
+    assert.match(spawned?.prompt || '', /AGENTS.md/);
+  });
+});
+
+test('runImprove skips a harness PR and still uses project metrics only', () => {
+  withFakeHome((root, home) => {
+    writeNudgeMetrics(root);
+    const fedor = path.join(home, 'fedor');
+    fs.mkdirSync(fedor);
+    const seen = [];
+    const result = runImprove(root, {
+      fedorRoot: fedor,
+      findOpen: (repoDir, id) => {
+        seen.push({ repoDir, id });
+        return id === 'manual_nudge_rate' ? 15 : null;
+      },
+      spawn: () => {
+        throw new Error('should not spawn');
+      },
+    });
+    assert.equal(result.started, false);
+    assert.equal(result.skipped, 'duplicate_open_pr');
+    assert.equal(seen[0].repoDir, fedor);
+    assert.equal(seen[0].id, 'manual_nudge_rate');
   });
 });
 

@@ -35,13 +35,14 @@ Point at a target checkout with `FEDOR_REPO_ROOT=/path/to/repo` when needed.
 
 ## Companion skills
 
-| Skill            | When                                      |
-| ---------------- | ----------------------------------------- |
-| `dispatch-loop`  | Install/operate the dispatch daemon       |
-| `issue-worker`   | Work inside a claimed worktree / handoff  |
-| `intake-loop`    | Signals → issues, ship gate, deploy train |
-| `ci-gate`        | Format → PR → wait for configured CI      |
-| `review-changes` | Pre-PR self-review                        |
+| Skill           | When                                      |
+| --------------- | ----------------------------------------- |
+| `dispatch-loop` | Install/operate the dispatch daemon       |
+| `issue-worker`  | Work inside a claimed worktree / handoff  |
+| `intake-loop`   | Signals → issues, ship gate, deploy train |
+
+`ci-gate` and `review-changes` belong to the target repo (`.agents/skills/`,
+`.cursor/skills/`). They are not shipped from this package.
 
 ## Configuration
 

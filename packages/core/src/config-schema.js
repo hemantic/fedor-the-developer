@@ -39,7 +39,12 @@ export const StateMachineSchema = z.object({
   labels: LabelsSchema.default({}),
   ciGate: CiGateSchema.default({}),
   provisionCommand: z.string().nullable().default(null),
-  serviceName: z.string().default('com.fedor.dispatch'),
+  devCommand: z.string().nullable().default(null),
+  stopDevCommand: z.string().nullable().default(null),
+  formatCommand: z.string().nullable().default(null),
+  prepushCommand: z.string().nullable().default(null),
+  composerVendorGate: z.boolean().default(false),
+  serviceName: z.string().default(''),
   worktreesBase: z
     .enum(['fedor', 'cursor'])
     .default('fedor')
@@ -104,7 +109,7 @@ export const SentrySchema = z.object({
 export const IntakeSchema = z.object({
   tickIntervalMs: z.number().int().min(5000).default(300_000),
   maxOpen: z.number().int().positive().default(20),
-  serviceName: z.string().default('com.fedor.intake'),
+  serviceName: z.string().default(''),
   shipGate: ShipGateSchema.default({}),
   quality: QualitySchema.default({}),
   deploy: DeploySchema.default({}),

@@ -35,12 +35,12 @@ node packages/intake/cli.js daemon logs
 node packages/intake/cli.js daemon uninstall
 ```
 
-`install` bootstraps `com.fedor.intake` (or `intake.serviceName` in `.fedor/intake.json`)
-under `caffeinate -is`. Portable entry
+`install` bootstraps `com.<app>.intake` (or `intake.serviceName` in the profile).
+The Zetique profile uses `com.zetique-crm.intake`. Portable entry
 without launchd: `node packages/intake/cli.js daemon run`.
 
-Do not confuse with the dispatch daemon (`com.fedor.dispatch`) — both may
-run together.
+Do not confuse with the dispatch daemon (`com.<app>.dispatch`) — both may
+run together, one pair per project.
 
 ## Collect Sentry → tickets
 

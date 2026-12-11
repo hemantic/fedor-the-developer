@@ -33,10 +33,24 @@ npm run lint
 
 ## CLI
 
+The dispatcher process starts in this repo. `REPO` is the checkout it operates
+on. `PROFILE` selects `templates/examples/<name>` (default `zetique`) so the
+target repo does not need a `.fedor/` directory.
+
 ```bash
-export FEDOR_REPO_ROOT=/path/to/your/repo   # optional if cwd is the repo
-node packages/dispatch/cli.js daemon install
-node packages/dispatch/cli.js status
+npm install
+# macOS: launchd. Linux: systemd --user. Does not stop a daemon installed from the target repo.
+make dispatch-install REPO=/path/to/zetique-crm
+make dispatch-status REPO=/path/to/zetique-crm
+make dispatch-foreground REPO=/path/to/zetique-crm   # no service manager
+make dispatch-uninstall REPO=/path/to/zetique-crm
+```
+
+Another target is the same command with `PROFILE=<name>` and a sibling of
+`templates/examples/zetique`. A checkout can also carry its own
+`<repo>/.fedor/` overlay; `FEDOR_CONFIG_DIR` from the launch script wins.
+
+```bash
 node packages/dispatch/cli.js land <issue>
 node packages/intake/cli.js daemon install
 ```
@@ -64,8 +78,10 @@ Key knobs: state-machine labels/timeouts/CI gate/`provisionCommand`, adapters
 
 ## Skills
 
-Root `SKILL.md` plus `skills/dispatch-loop`, `issue-worker`, `intake-loop`,
-`ci-gate`, `review-changes`.
+Root `SKILL.md` plus `skills/dispatch-loop`, `issue-worker`, `intake-loop`.
+These are for the operator (install into Cursor or Claude with `npx skills`).
+Project process skills such as `ci-gate` and `review-changes` stay in the
+target repo. The dispatcher does not copy them into a worktree.
 
 ## Non-goals (v0.1)
 

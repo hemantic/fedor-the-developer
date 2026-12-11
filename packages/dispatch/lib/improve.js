@@ -1,9 +1,11 @@
+import { skillRoot } from '@fedor/core';
 import { inspectRunMeta, spawnAgentRun } from './agent.js';
-import { ensureDispatchLabels, gh } from './gh.js';
-import { LABEL_DISPATCH_IMPROVE } from './labels.js';
+import { dispatchCliInvocation } from './cli-command.js';
+import { gh } from './gh.js';
 import {
   analyzeDispatchImprove,
   DEFAULT_PRIORITIES,
+  improveOwner,
   normalizePriorities,
 } from './improve-analyze.js';
 import { notifyOperator } from './notify.js';
@@ -137,60 +139,73 @@ export function writeImproveBrief(root, analysis, goals) {
 }
 
 /**
- * @param {string} root
+ * @param {string} root Project checkout whose metrics this run reads.
  * @param {ImproveGoals} goals
  * @param {ReturnType<typeof analyzeDispatchImprove>} analysis
+ * @param {{ owner: import('./improve-analyze.js').ImproveOwner, destination: string, candidate: { id: string, title: string } }} target
  */
-export function buildImprovePrompt(root, goals, analysis) {
+export function buildImprovePrompt(root, goals, analysis, target) {
   const briefAbs = improveBriefPath(root);
   const outcomeAbs = improveOutcomePath(root);
   const priorityLines = goals.priorities.map((p, i) => `${i + 1}. ${p}`).join('\n');
   const candidateLines = (analysis.candidates || [])
     .map(
       (c, i) =>
-        `${i + 1}. [${c.priority}] ${c.id} — ${c.title} (score=${c.score.toFixed(3)})\n   - ${c.evidence.join('\n   - ')}`,
+        `${i + 1}. [${c.owner}] [${c.priority}] ${c.id} — ${c.title} (score=${c.score.toFixed(3)})\n   - ${c.evidence.join('\n   - ')}`,
     )
     .join('\n');
+  const harness = target.owner === 'harness';
   return [
-    'You are the dispatch self-improve agent for Zetique CRM.',
-    'Once per day you diagnose the biggest dispatch bottleneck and open ONE GitHub issue.',
-    'You do not implement the fix. You do not add the `go` label. You do not merge.',
+    harness
+      ? 'You are the dispatch self-improve agent in the Fedor dispatcher checkout.'
+      : 'You are the dispatch self-improve agent in the target project checkout.',
+    `Fix one bottleneck (${target.candidate.id}: ${target.candidate.title}) and open one pull request in this checkout.`,
+    'Do not merge. Do not add the `go` label.',
     '',
     'Hard rules:',
-    '- Work only from the improve brief and local dispatch metrics/logs.',
-    '- Prefer the highest-priority bottleneck still present in the ranked candidates.',
+    `- This run's owner is \`${target.owner}\`. Work only in ${target.destination}.`,
+    harness
+      ? '- Edit the dispatcher (this Fedor repo). Do not edit the target project checkout.'
+      : "- Edit this project's process only: AGENTS.md, project skills, and project commands. Do not edit the Fedor checkout and do not change product behavior beyond that process.",
+    '- Read metrics only from the brief below. Do not copy run history, metrics, or heal logs into this repo or into any other project.',
+    `- Branch from the default branch. Name it \`improve/${target.candidate.id}\`.`,
+    `- Push the branch and run \`gh pr create\`. The PR body must contain a line \`Bottleneck id: ${target.candidate.id}\`.`,
     '- `manual_nudge_rate` follow-up share is gated on the rolling window (`follow_up_in_window`), not `follow_up_lifetime`. Lifetime figures are context only. Default windowDays is 7.',
     '- Operator priorities (highest first):',
     priorityLines || '- (defaults)',
     goals.notes ? `- Operator notes: ${goals.notes}` : '- Operator notes: (none)',
-    '- Create exactly one GitHub issue with label `dispatch-improve` only (never `go`).',
-    '- Issue body must include: bottleneck id, evidence bullets, proposed change, success metrics, risks.',
-    '- Do not edit application product code. Dispatch script edits are out of scope for this run.',
-    '- If there is no material bottleneck, write outcome status `no_change` and create no issue.',
-    '- If an open `dispatch-improve` issue already covers the same bottleneck id, write `no_change` and reference it.',
+    '- If you cannot make a safe change, write outcome status `no_change` or `blocked` and do not open a pull request.',
     '',
+    `Project metrics root (do not relocate): ${root}`,
     `Read the brief at: ${briefAbs}`,
-    'Also useful: node scripts/dispatch/cli.js summary, health --json; heal launches under .dispatch/heal/.',
+    `Also useful: ${dispatchCliInvocation()} summary, health --json.`,
     '',
-    'Ranked candidates from the deterministic analyzer:',
+    'Ranked candidates from the deterministic analyzer (fix only the chosen id):',
     candidateLines || '- (none — consider no_change)',
     '',
     `When finished, write ${outcomeAbs} with:`,
     '{',
     '  "status": "done"|"no_change"|"needs_input"|"blocked",',
     '  "bottleneckId": "<id or null>",',
-    '  "issue": <number|null>,',
-    '  "title": "<issue title if created>",',
+    `  "owner": "${target.owner}",`,
+    '  "pr": <number|null>,',
     '  "summary": "<one paragraph>",',
     '  "at": "<ISO>"',
     '}',
-    'If you create the issue with gh, put its number in `issue`.',
+    'Put the pull request number in `pr`. Leave `pr` null when you open none.',
   ].join('\n');
 }
 
 /**
  * @param {string} root
- * @param {{ force?: boolean, dryRun?: boolean, now?: Date, spawn?: typeof spawnAgentRun }} [opts]
+ * @param {{
+ *   force?: boolean,
+ *   dryRun?: boolean,
+ *   now?: Date,
+ *   spawn?: typeof spawnAgentRun,
+ *   fedorRoot?: string,
+ *   findOpen?: (repoDir: string, bottleneckId: string) => number | null,
+ * }} [opts]
  */
 export function runImprove(root, opts = {}) {
   ensureDir(improveDir(root));
@@ -244,21 +259,50 @@ export function runImprove(root, opts = {}) {
     return { started: false, skipped: 'no_bottleneck', analysis, goals };
   }
 
-  ensureDispatchLabels(root);
-
-  // Skip spawning when an open improve issue already targets this bottleneck.
-  const open = findOpenImproveIssue(root, analysis.bottleneck.id);
-  if (open && !opts.force) {
+  const fedorRoot = opts.fedorRoot || skillRoot();
+  const findOpen = opts.findOpen || findOpenImproveChange;
+  /** @type {{ id: string, owner: import('./improve-analyze.js').ImproveOwner, title: string } | null} */
+  let chosen = null;
+  /** @type {string | null} */
+  let destination = null;
+  /** @type {{ id: string, pr: number } | null} */
+  let covered = null;
+  for (const candidate of analysis.candidates) {
+    const owner = candidate.owner || improveOwner(candidate.id);
+    const repoDir = owner === 'harness' ? fedorRoot : root;
+    const open = opts.force ? null : findOpen(repoDir, candidate.id);
+    if (open) {
+      covered = covered || { id: candidate.id, pr: open };
+      continue;
+    }
+    chosen = { id: candidate.id, owner, title: candidate.title };
+    destination = repoDir;
+    break;
+  }
+  if (!chosen || !destination) {
     const row = {
       at: now.toISOString(),
       status: 'no_change',
-      bottleneckId: analysis.bottleneck.id,
-      issue: open,
-      summary: `Open dispatch-improve issue #${open} already covers ${analysis.bottleneck.id}.`,
+      bottleneckId: covered?.id || analysis.bottleneck.id,
+      pr: covered?.pr || null,
+      summary: covered
+        ? `Open pull request #${covered.pr} already covers ${covered.id}.`
+        : 'No uncovered bottleneck in the current window.',
     };
     safeWriteFileAtomic(root, improveLastPath(root), `${JSON.stringify(row, null, 2)}\n`);
-    appendImproveLaunch(root, { kind: 'analyze', result: 'duplicate', issue: open });
-    return { started: false, skipped: 'duplicate_open_issue', issue: open, analysis, goals };
+    appendImproveLaunch(root, {
+      kind: 'analyze',
+      result: covered ? 'duplicate' : 'no_change',
+      bottleneck: covered?.id || null,
+      pr: covered?.pr || null,
+    });
+    return {
+      started: false,
+      skipped: covered ? 'duplicate_open_pr' : 'no_bottleneck',
+      pr: covered?.pr || null,
+      analysis,
+      goals,
+    };
   }
 
   const outcome = improveOutcomePath(root);
@@ -266,11 +310,15 @@ export function runImprove(root, opts = {}) {
     safeUnlink(root, outcome);
   }
 
-  const prompt = buildImprovePrompt(root, goals, analysis);
+  const prompt = buildImprovePrompt(root, goals, analysis, {
+    owner: chosen.owner,
+    destination,
+    candidate: chosen,
+  });
   safeWriteFileAtomic(root, improvePromptPath(root), `${prompt}\n`);
   const spawn = opts.spawn || spawnAgentRun;
   const launched = spawn({
-    worktree: root,
+    worktree: destination,
     prompt,
     model: modelId(),
     promptKind: 'improve',
@@ -283,7 +331,9 @@ export function runImprove(root, opts = {}) {
     kind: 'agent',
     result: 'spawned',
     pid: launched.pid,
-    bottleneck: analysis.bottleneck.id,
+    bottleneck: chosen.id,
+    owner: chosen.owner,
+    destination,
   });
   safeWriteFileAtomic(
     root,
@@ -292,38 +342,32 @@ export function runImprove(root, opts = {}) {
       {
         at: now.toISOString(),
         status: 'running',
-        bottleneckId: analysis.bottleneck.id,
-        issue: null,
+        bottleneckId: chosen.id,
+        owner: chosen.owner,
+        pr: null,
         summary: 'Improve agent spawned',
       },
       null,
       2,
     )}\n`,
   );
-  return { started: true, pid: launched.pid, analysis, goals };
+  return { started: true, pid: launched.pid, owner: chosen.owner, destination, analysis, goals };
 }
 
 /**
- * @param {string} root
+ * Open pull request in `repoDir` whose title or body names this bottleneck.
+ * History stays in the project that produced the metrics; this only looks at
+ * the destination repo's open PRs.
+ *
+ * @param {string} repoDir
  * @param {string} bottleneckId
  * @returns {number|null}
  */
-function findOpenImproveIssue(root, bottleneckId) {
+function findOpenImproveChange(repoDir, bottleneckId) {
   try {
     const raw = gh(
-      [
-        'issue',
-        'list',
-        '--label',
-        LABEL_DISPATCH_IMPROVE,
-        '--state',
-        'open',
-        '--limit',
-        '20',
-        '--json',
-        'number,title,body',
-      ],
-      { cwd: root },
+      ['pr', 'list', '--state', 'open', '--limit', '30', '--json', 'number,title,body'],
+      { cwd: repoDir },
     );
     const rows = JSON.parse(raw || '[]');
     if (!Array.isArray(rows)) {
@@ -333,11 +377,7 @@ function findOpenImproveIssue(root, bottleneckId) {
     const needle2 = `\`${bottleneckId}\``;
     for (const row of rows) {
       const text = `${row.title || ''}\n${row.body || ''}`.toLowerCase();
-      if (
-        text.includes(needle) ||
-        text.includes(needle2.toLowerCase()) ||
-        text.includes(bottleneckId)
-      ) {
+      if (text.includes(needle) || text.includes(needle2.toLowerCase())) {
         return Number(row.number) || null;
       }
     }
@@ -368,36 +408,30 @@ export function consumeImproveOutcome(root) {
       return null;
     }
 
-    let issue =
-      typeof raw.issue === 'number'
-        ? raw.issue
-        : Number.parseInt(String(raw.issue || ''), 10) || null;
-    if (status === 'done' && !issue && raw.title && raw.body) {
-      issue = createImproveIssue(root, {
-        title: String(raw.title),
-        body: String(raw.body),
-        bottleneckId: raw.bottleneckId ? String(raw.bottleneckId) : null,
-      });
-    }
+    const pr =
+      typeof raw.pr === 'number' ? raw.pr : Number.parseInt(String(raw.pr || ''), 10) || null;
+    const owner = raw.owner === 'project' || raw.owner === 'harness' ? raw.owner : null;
 
     const summary = typeof raw.summary === 'string' ? raw.summary : status;
     const last = {
       at: typeof raw.at === 'string' ? raw.at : new Date().toISOString(),
       status,
       bottleneckId: raw.bottleneckId ?? null,
-      issue,
+      owner,
+      pr,
       summary,
     };
     safeWriteFileAtomic(root, improveLastPath(root), `${JSON.stringify(last, null, 2)}\n`);
     appendImproveLaunch(root, {
       kind: 'agent',
       result: status,
-      issue,
+      pr,
+      owner,
       bottleneck: raw.bottleneckId || null,
       summary,
     });
-    if (status === 'done' && issue) {
-      notifyOperator(root, `Dispatch improve proposed #${issue}: ${summary}`);
+    if (status === 'done' && pr) {
+      notifyOperator(root, `Dispatch improve opened PR #${pr}: ${summary}`);
     } else if (status === 'needs_input' || status === 'blocked') {
       notifyOperator(root, `Dispatch improve ${status}: ${summary}`);
     }
@@ -406,43 +440,6 @@ export function consumeImproveOutcome(root) {
   } catch {
     return null;
   }
-}
-
-/**
- * @param {string} root
- * @param {{ title: string, body: string, bottleneckId?: string|null }} proposal
- * @returns {number|null}
- */
-export function createImproveIssue(root, proposal) {
-  ensureDispatchLabels(root);
-  const body = [
-    proposal.body.trim(),
-    '',
-    '---',
-    `Bottleneck id: \`${proposal.bottleneckId || 'unspecified'}\``,
-    '',
-    '_Opened by the dispatch self-improve agent. Review, then add `go` if it should be claimed._',
-  ].join('\n');
-  const out = gh(
-    [
-      'issue',
-      'create',
-      '--title',
-      proposal.title.slice(0, 200),
-      '--body',
-      body,
-      '--label',
-      LABEL_DISPATCH_IMPROVE,
-    ],
-    { cwd: root, timeout: 120_000 },
-  );
-  const match = String(out).match(/\/issues\/(\d+)/);
-  if (match) {
-    return Number(match[1]);
-  }
-  // gh may print just the URL or number depending on version.
-  const asNum = Number.parseInt(String(out).trim(), 10);
-  return Number.isInteger(asNum) ? asNum : null;
 }
 
 /**

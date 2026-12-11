@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { defaultsDir, getFedorConfig, skillRoot } from '@fedor/core';
+import { defaultsDir, getFedorConfig } from '@fedor/core';
 import { ciGate, modelId, reviewModelId } from './paths.js';
 import { DISPATCH_AGENT_MARKER, DISPATCH_NEEDS_INPUT_MARKER } from './comments.js';
 
@@ -48,12 +48,8 @@ export function ciGateLabel(root) {
  * @param {string} [root]
  */
 export function selfReviewLine(root) {
-  const skill = path.join(skillRoot(), 'skills', 'review-changes', 'SKILL.md');
-  const skillHint = fs.existsSync(skill)
-    ? `skills/review-changes/SKILL.md (section 5)`
-    : `review-changes skill (autonomous mode)`;
   return [
-    `Before ci-gate, self-review with review-changes in autonomous mode (${skillHint}): triage every finding, fix what it marks Fix, then post one separate GitHub issue comment with the findings table and the reviewer model. No fix plan in that comment.`,
+    'Before ci-gate, self-review with the project skill `.agents/skills/review-changes/SKILL.md` (section 5, inside this worktree): triage every finding, fix what it marks Fix, then post one separate GitHub issue comment with the findings table and the reviewer model. No fix plan in that comment.',
     `You run on ${modelId(root)}; launch every review track subagent with model "${reviewModelId(root)}". Name that model in the review comment.`,
   ].join(' ');
 }

@@ -11,6 +11,7 @@ import { ensureDir, provisionJobPath, provisionResultPath, worktreesBase } from 
 import { recordChatFromMeta, writeChatsJson } from './chats.js';
 import { upsertSlot } from './registry.js';
 import { branchName, slugify } from './slug.js';
+import { dispatchCliInvocation } from './cli-command.js';
 import { addWorktree, setupWorktree, writeSlotJson } from './worktree.js';
 
 const PROVISION_JOB = path.resolve(
@@ -144,7 +145,7 @@ function banner(job) {
     `- **Issue:** #${job.issue}`,
     `- **Branch:** \`${job.branch}\``,
     `- **Worktree:** \`${job.worktree}\``,
-    `- **Dev server:** not started. From the main checkout run \`node scripts/dispatch/cli.js dev ${job.issue}\` when you want to look.`,
+    `- **Dev server:** not started. From the fedor checkout run \`${dispatchCliInvocation()} dev ${job.issue}\` when you want to look.`,
     ``,
     `Open the worktree in Cursor to review or take over (\`cli.js handoff\` stops the SDK agent).`,
     job.fast

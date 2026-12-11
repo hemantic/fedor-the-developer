@@ -1,7 +1,6 @@
 {
   "tickIntervalMs": 300000,
   "maxOpen": 20,
-  "serviceName": "com.fedor.intake",
   "quality": {
     "enabled": false,
     "baselineFiles": [],

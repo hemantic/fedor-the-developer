@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { getFedorConfig, mainCheckoutFromCwd as coreMainCheckout } from '@fedor/core';
+import { getFedorConfig, mainCheckoutFromCwd as coreMainCheckout, serviceLabel } from '@fedor/core';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -402,7 +402,21 @@ export function improveHourLocal() {
 
 /** @param {string} [root] */
 export function serviceName(root = repoRoot()) {
-  return stateMachine(root).serviceName || 'com.fedor.dispatch';
+  return serviceLabel(root, 'dispatch', stateMachine(root).serviceName);
+}
+
+/**
+ * Daily improve unit. Follows the dispatch label so the pair is
+ * `com.<app>.dispatch` and `com.<app>.dispatch-improve`.
+ *
+ * @param {string} [root]
+ */
+export function improveServiceName(root = repoRoot()) {
+  const name = serviceName(root);
+  if (name.endsWith('.dispatch')) {
+    return `${name}-improve`;
+  }
+  return serviceLabel(root, 'dispatch-improve', '');
 }
 
 /** @param {string} [root] */
@@ -448,7 +462,7 @@ export function ciGate(root = repoRoot()) {
 
 /**
  * Shell command run after the worktree is created.
- * Null keeps the Zetique default (`make setup-worktree`) inside `worktree.js`.
+ * Null skips setup. The Zetique profile sets `make setup-worktree`.
  *
  * @param {string} [root]
  */

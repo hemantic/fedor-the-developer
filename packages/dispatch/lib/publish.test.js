@@ -3,12 +3,28 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
+import { clearConfigCache } from '@fedor/core';
 import {
   FORMAT_TIMEOUT_MS,
   publishSlot,
   restoreFormatChangesOutsideBranch,
   snapshotDirtyPaths,
 } from './publish.js';
+
+/** CRM publish hooks, so these tests keep the Zetique format and prepush path. */
+function enableZetiquePublish(dir) {
+  fs.mkdirSync(path.join(dir, '.fedor'), { recursive: true });
+  fs.writeFileSync(
+    path.join(dir, '.fedor', 'state-machine.json'),
+    JSON.stringify({
+      formatCommand: 'make format',
+      prepushCommand: 'bash scripts/prepush.sh',
+      provisionCommand: 'make setup-worktree',
+      composerVendorGate: true,
+    }),
+  );
+  clearConfigCache();
+}
 
 /** @typedef {{ cwd?: string, timeout?: number, env?: NodeJS.ProcessEnv }} PublishRunOpts */
 
@@ -20,6 +36,7 @@ function tempWorktree() {
 
 test('unusable vendor returns before format', () => {
   const worktree = tempWorktree();
+  enableZetiquePublish(worktree);
   let formatCalled = false;
   const result = publishSlot({
     worktree,
@@ -49,6 +66,7 @@ test('unusable vendor returns before format', () => {
 
 test('format failure returns without pushing', () => {
   const worktree = tempWorktree();
+  enableZetiquePublish(worktree);
   /** @type {number|undefined} */
   let timeout;
   const result = publishSlot({
@@ -78,6 +96,7 @@ test('format failure returns without pushing', () => {
 
 test('format killed at the time limit is a timeout, not a style failure', () => {
   const worktree = tempWorktree();
+  enableZetiquePublish(worktree);
   const result = publishSlot({
     worktree,
     issue: 42,
@@ -110,6 +129,7 @@ test('format killed at the time limit is a timeout, not a style failure', () => 
 
 test('successful publish pushes and ensures a PR', () => {
   const worktree = tempWorktree();
+  enableZetiquePublish(worktree);
   let pushed = false;
   let created = false;
   /** @type {string|null} */
@@ -166,6 +186,7 @@ test('successful publish pushes and ensures a PR', () => {
 test('prepush runs against the worktree script, not a foreign root path', () => {
   const worktree = tempWorktree();
   const foreignRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'dispatch-foreign-'));
+  enableZetiquePublish(foreignRoot);
   /** @type {string[]} */
   const bashScripts = [];
   const result = publishSlot({

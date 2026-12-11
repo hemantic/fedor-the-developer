@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { clearConfigCache, deepMerge, loadFedorConfig } from './config.js';
-import { defaultsDir } from './package-root.js';
+import { defaultsDir, skillRoot } from './package-root.js';
 
 test('deepMerge replaces arrays and merges objects', () => {
   const merged = deepMerge(
@@ -47,4 +47,24 @@ test('repo .fedor overlay wins over defaults', () => {
   assert.equal(cfg.stateMachine.maxSlots, 2);
   assert.equal(cfg.stateMachine.labels.go, 'start');
   assert.equal(cfg.stateMachine.labels.claimed, '1. claimed');
+});
+
+test('zetique example profile keeps CRM hooks and its own service name', () => {
+  clearConfigCache();
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'fedor-zetique-'));
+  const cfg = loadFedorConfig(tmp, {
+    skillDefaultsDir: defaultsDir(),
+    configDir: path.join(skillRoot(), 'templates/examples/zetique'),
+  });
+  assert.equal(cfg.stateMachine.provisionCommand, 'make setup-worktree');
+  assert.equal(cfg.stateMachine.devCommand, 'make dev');
+  assert.equal(cfg.stateMachine.stopDevCommand, 'make stop-dev');
+  assert.equal(cfg.stateMachine.formatCommand, 'make format');
+  assert.equal(cfg.stateMachine.prepushCommand, 'bash scripts/prepush.sh');
+  assert.equal(cfg.stateMachine.composerVendorGate, true);
+  assert.equal(cfg.stateMachine.worktreesBase, 'cursor');
+  assert.equal(cfg.stateMachine.serviceName, 'com.zetique-crm.dispatch');
+  assert.equal(cfg.intake.serviceName, 'com.zetique-crm.intake');
+  assert.equal(cfg.stateMachine.ciGate.workflowName, 'Quality');
+  assert.equal(cfg.intake.sentry.project, 'zetique-crm');
 });

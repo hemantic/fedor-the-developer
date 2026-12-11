@@ -1,25 +1,27 @@
 ---
 name: dispatch-loop
 description: >-
-  Runs the local GitHub issue dispatcher for Zetique CRM. Use when starting or
+  Runs the local GitHub issue dispatcher from this repo. Use when starting or
   operating the dispatch daemon, claiming issues labeled go, calling
-  ensure-triple from the root chat, or checking dispatch status.
+  ensure-triple, or checking dispatch status. The first target profile is Zetique.
 ---
 
 # Dispatch Loop
 
-Local control plane for the target checkout. The loop is a launchd agent, not a
-Cursor `/loop`. Run the commands below from this skill repo, with
-`FEDOR_REPO_ROOT` set to the checkout being dispatched (launchd sets it).
-State lives under `~/.fedor/worktrees/<app>/.dispatch` unless
-`.fedor/state-machine.json` sets `"worktreesBase": "cursor"`.
+Local control plane for the target checkout. The loop is a launchd agent on
+macOS and a systemd user service on Linux, not a Cursor `/loop`. Run the
+commands below from this repo. The service sets `FEDOR_REPO_ROOT` to the
+checkout being dispatched and `FEDOR_CONFIG_DIR` to the selected profile.
+State lives under `~/.fedor/worktrees/<app>/.dispatch` unless the profile sets
+`"worktreesBase": "cursor"`. The Zetique profile does, and uses
+`~/.cursor/worktrees/<app>/.dispatch`.
 
 Architecture: [packages/dispatch/README.md](../../packages/dispatch/README.md).
 
 ## Prerequisites
 
 - `CURSOR_API_KEY` in the environment or in `.env`
-- `gh` authenticated to this repo
+- `gh` authenticated to the target repository
 - Optional: `DISPATCH_MODEL` (default `composer-2.5`)
 - Optional: `DISPATCH_REVIEW_MODEL` (another family than the author; Cursor
   SDK last-chance model when `DISPATCH_STRONGER_MODEL` is unset)
@@ -49,8 +51,28 @@ npm install
 
 ## Start and stop
 
+Run these from this repo. `REPO` is the target checkout. `PROFILE` defaults to
+`zetique` (`templates/examples/zetique`), which sets the CRM setup, format,
+prepush, and dev commands and stores state under `~/.cursor/worktrees`.
+
 ```bash
-node packages/dispatch/cli.js daemon install
+make dispatch-install REPO=/path/to/zetique-crm
+make dispatch-status REPO=/path/to/zetique-crm
+make dispatch-foreground REPO=/path/to/zetique-crm
+make dispatch-uninstall REPO=/path/to/zetique-crm
+```
+
+The service runs `packages/dispatch/cli.js` from this repo. It does not call
+`scripts/dispatch` inside the target. On macOS the unit is launchd. The
+Zetique profile uses `com.zetique-crm.dispatch` plus
+`com.zetique-crm.dispatch-improve`. Other checkouts get
+`com.<app>.dispatch` from the directory name. A shared `com.fedor.dispatch`
+label is not installed. On Linux it is a systemd user service plus a daily
+improve timer. Stop the target repo's own dispatcher before sharing its
+worktree registry. Reinstalling does not boot out a unit that is already
+loaded under the old shared name.
+
+```bash
 node packages/dispatch/cli.js status
 node packages/dispatch/cli.js health [--json]
 node packages/dispatch/cli.js why <issue>

@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process';
+import { dispatchCliInvocation } from './cli-command.js';
 import { inspectRunMeta, spawnAgentRun } from './agent.js';
 import { buildOperationalDigest, collectSoftHints, shouldSpawnHealJudge } from './heal-digest.js';
 import {
@@ -271,11 +272,11 @@ export function buildHealPrompt(root, digest) {
   const briefAbs = healBriefPath(root);
   const outcomeAbs = healOutcomePath(root);
   return [
-    'You are the dispatch self-heal judge for Zetique CRM.',
+    'You are the dispatch self-heal judge for the target checkout.',
     'You receive a full operational digest each heal cadence. Decide whether the control plane needs a fix or is operating normally.',
     '',
     'Hard rules:',
-    '- Work only on dispatch infrastructure: scripts/dispatch, local dispatch/intake state under the worktrees home, launchd/daemon, merge-queue worktree setup.',
+    '- Work only on dispatch infrastructure: the fedor-the-developer checkout (packages/dispatch), local dispatch state under the worktrees home, the launchd or systemd unit, and merge-queue worktree setup.',
     '- Keep edits small. Prefer uncommitted local state fixes over committing on the main checkout.',
     '- Do not edit application product code under app/, resources/, or tests/ unless a dispatch script test requires it.',
     '- Do not merge to main, do not force-push, do not close GitHub issues, do not push unless the brief says push is required to unblock CI.',
@@ -284,7 +285,7 @@ export function buildHealPrompt(root, digest) {
     '- Operator waits (review, blocked resume budgets, real agent questions) are often healthy — use `no_change` when nothing is stuck.',
     '',
     `Read the operational digest at: ${briefAbs}`,
-    'Also use: node scripts/dispatch/cli.js status, health --json, why <issue>, and the daemon log.',
+    `Also use: ${dispatchCliInvocation()} status, health --json, why <issue>, and the daemon log.`,
     '',
     'Heuristic verdict (hints only — not authoritative):',
     `- verdict=${digest.heuristicVerdict?.verdict || 'unknown'}`,

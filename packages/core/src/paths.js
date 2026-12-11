@@ -33,6 +33,43 @@ export function appName(root) {
 }
 
 /**
+ * Launchd/systemd label segment for this checkout. `zetique-crm` stays
+ * `zetique-crm`. Shared names like `com.fedor.dispatch` are not derived here.
+ *
+ * @param {string} root
+ */
+export function appSlug(root) {
+  const slug = appName(root)
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+  return slug || 'app';
+}
+
+/** Names that every project used to share. Treated as unset. */
+const LEGACY_SERVICE_NAMES = new Set([
+  '',
+  'com.fedor.dispatch',
+  'com.fedor.intake',
+  'com.fedor.dispatch-improve',
+]);
+
+/**
+ * `com.<app>.<kind>` unless the profile sets a real per-project label.
+ *
+ * @param {string} root
+ * @param {string} kind `dispatch`, `intake`, or `dispatch-improve`
+ * @param {string} [configured]
+ */
+export function serviceLabel(root, kind, configured = '') {
+  const name = String(configured || '').trim();
+  if (name && !LEGACY_SERVICE_NAMES.has(name)) {
+    return name;
+  }
+  return `com.${appSlug(root)}.${kind}`;
+}
+
+/**
  * @param {string} root
  * @param {'dispatch' | 'intake'} kind
  */

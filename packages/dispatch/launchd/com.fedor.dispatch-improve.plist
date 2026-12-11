@@ -26,10 +26,7 @@
 	<string>__LOG__</string>
 	<key>EnvironmentVariables</key>
 	<dict>
-		<key>PATH</key>
-		<string>/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
-		<key>FEDOR_REPO_ROOT</key>
-		<string>__ROOT__</string>
+__ENV__
 	</dict>
 </dict>
 </plist>
