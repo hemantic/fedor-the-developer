@@ -1,0 +1,50 @@
+compose_project: zetique-crm-prod
+host_instance: zetique-app-prod-001
+dashboard:
+  uid: zetique-crm-prod
+  title: 'Zetique CRM (prod)'
+metrics:
+  mode: none
+logs:
+  custom_pipeline: false
+links:
+  drilldown: true
+  app_url: https://app.zetique.com
+alerts:
+  - ZetiqueSynthetic503
+  - ZetiqueCadenceAudit
+  - ZetiqueScheduledCommandFailed
+  - ZetiqueUpcomingTasksSilent
+  - ZetiqueUpcomingTasksFailed
+  - ZetiqueCadenceAuditMissing
+  - ZetiqueCadenceAnomaly
+  - ZetiqueInvoiceGenerationMissing
+  - ZetiqueInvoiceGenerationFailed
+  - ZetiqueInvoiceGenerationReport
+  - ZetiqueAutomationActionFailed
+  - ZetiqueAutomationRunsFailed
+  - ZetiqueAutomationRunsSilent
+  - ZetiqueAuthLockout
+  - ZetiqueAuthFailureBurst
+  - ZetiqueMailReconcileFailed
+  - ZetiqueMailReconcileSilent
+  - ZetiqueMailStuckOrBounced
+  - ZetiqueOutboundScheduledPastDue
+  - ZetiqueConformanceRefreshSilent
+  - ZetiqueConformanceRefreshFailed
+  - ZetiqueOutboundSendDueSilent
+  - ZetiqueOutboundSendDueFailedBurst
+  - ZetiqueInvoicePaymentCheckSilent
+  - ZetiquePortalDriveScanSilent
+  - ZetiqueNotificationDigestsSilent
+  - ZetiqueNotificationDigestsFailed
+  - ZetiquePersonalAlertsSilent
+  - ZetiqueTimesheetReportSilent
+  - ZetiquePortalDeadlineRemindersSilent
+  - ZetiquePortalWeeklySummariesSilent
+  - ZetiqueDeadlineHorizonSilent
+  - ZetiqueTimersStopSilent
+  - ZetiqueQueueHealthSilent
+  - ZetiqueQueueDepthHigh
+  - ZetiqueQueueDepthLow
+  - ZetiqueQueueFailureSpike

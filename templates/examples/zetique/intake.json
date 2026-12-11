@@ -1,0 +1,29 @@
+{
+  "serviceName": "com.zetique.intake",
+  "sentry": {
+    "enabled": true,
+    "org": "zetique",
+    "project": "zetique-crm"
+  },
+  "grafana": {
+    "enabled": true,
+    "url": "https://grafana.sre.i890.ru",
+    "infraAlertNames": ["ZetiqueSynthetic503", "EndpointDown"]
+  },
+  "quality": {
+    "enabled": true,
+    "baselineFiles": [
+      "phpstan-baseline.neon",
+      ".jscpd/baseline-php.json",
+      ".jscpd/baseline-js.json"
+    ],
+    "workflowName": "Quality"
+  },
+  "deploy": {
+    "enabled": false,
+    "command": "make deploy-prod",
+    "healthUrl": "https://app.zetique.com/up",
+    "promqlProbe": "probe_success{probe_name=\"zetique-crm-prod\"}",
+    "publishWorkflowName": "Publish image"
+  }
+}

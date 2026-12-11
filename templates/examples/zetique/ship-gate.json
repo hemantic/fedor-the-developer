@@ -1,0 +1,14 @@
+{
+  "uiPathPrefixes": ["resources/js/", "resources/views/", "resources/css/"],
+  "forbiddenPathPrefixes": [
+    "database/migrations/",
+    "routes/",
+    "app/Policies/",
+    "config/",
+    "devops/",
+    "scripts/intake/",
+    "scripts/dispatch/"
+  ],
+  "forbiddenPathExact": ["Makefile", "Dockerfile", "Permission.php"],
+  "forbiddenPathSubstrings": [".env", "deploy-prod-roll"]
+}

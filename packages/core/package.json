@@ -1,0 +1,21 @@
+{
+  "name": "@fedor/core",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.js",
+    "./config": "./src/config.js",
+    "./paths": "./src/paths.js",
+    "./lock": "./src/lock.js",
+    "./env": "./src/env.js",
+    "./package-root": "./src/package-root.js"
+  },
+  "scripts": {
+    "test": "node --test src/**/*.test.js",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "zod": "^3.24.4"
+  }
+}

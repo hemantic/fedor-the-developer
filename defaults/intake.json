@@ -1,0 +1,31 @@
+{
+  "tickIntervalMs": 300000,
+  "maxOpen": 20,
+  "serviceName": "com.fedor.intake",
+  "quality": {
+    "enabled": false,
+    "baselineFiles": [],
+    "workflowName": "Quality",
+    "jobNamePattern": "jscpd|analyse|phpstan|lint"
+  },
+  "deploy": {
+    "enabled": false,
+    "command": null,
+    "healthUrl": null,
+    "promqlProbe": null,
+    "publishWorkflowName": "Publish image",
+    "defaultBranch": "main"
+  },
+  "grafana": {
+    "enabled": false,
+    "url": "",
+    "infraAlertNames": []
+  },
+  "sentry": {
+    "enabled": false,
+    "host": "https://sentry.io",
+    "org": "",
+    "project": "",
+    "minEvents": 1
+  }
+}

@@ -1,0 +1,50 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import test from 'node:test';
+import { clearConfigCache, deepMerge, loadFedorConfig } from './config.js';
+import { defaultsDir } from './package-root.js';
+
+test('deepMerge replaces arrays and merges objects', () => {
+  const merged = deepMerge(
+    { a: 1, nested: { x: 1, y: 2 }, list: [1] },
+    { nested: { y: 9 }, list: [2, 3] },
+  );
+  assert.deepEqual(merged, { a: 1, nested: { x: 1, y: 9 }, list: [2, 3] });
+});
+
+test('deepMerge respects replaceKeys wholesale', () => {
+  const merged = deepMerge(
+    { transitions: [{ from: 'a' }], other: 1 },
+    { transitions: [{ from: 'b' }], other: 2 },
+    new Set(['transitions']),
+  );
+  assert.deepEqual(merged.transitions, [{ from: 'b' }]);
+  assert.equal(merged.other, 2);
+});
+
+test('loadFedorConfig uses skill defaults', () => {
+  clearConfigCache();
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'fedor-cfg-'));
+  const cfg = loadFedorConfig(tmp, { skillDefaultsDir: defaultsDir() });
+  assert.equal(cfg.stateMachine.labels.go, 'go');
+  assert.equal(cfg.adapters.agent.kind, 'cursor-sdk');
+  assert.equal(cfg.intake.deploy.enabled, false);
+  assert.equal(cfg.intake.shipGate.forbiddenPathPrefixes.length, 0);
+});
+
+test('repo .fedor overlay wins over defaults', () => {
+  clearConfigCache();
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'fedor-cfg-'));
+  const fedor = path.join(tmp, '.fedor');
+  fs.mkdirSync(fedor);
+  fs.writeFileSync(
+    path.join(fedor, 'state-machine.json'),
+    JSON.stringify({ maxSlots: 2, labels: { go: 'start' } }),
+  );
+  const cfg = loadFedorConfig(tmp, { skillDefaultsDir: defaultsDir() });
+  assert.equal(cfg.stateMachine.maxSlots, 2);
+  assert.equal(cfg.stateMachine.labels.go, 'start');
+  assert.equal(cfg.stateMachine.labels.claimed, '1. claimed');
+});

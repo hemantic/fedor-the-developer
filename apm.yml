@@ -1,0 +1,15 @@
+name: fedor-the-developer
+version: 0.1.0
+description: GitHub issue dispatch and signal intake for local agent worktrees (Cursor + Claude Code).
+license: MIT
+authors:
+  - name: hemantic
+keywords:
+  - dispatch
+  - intake
+  - agents
+  - worktrees
+  - github
+targets:
+  - cursor
+  - claude-code

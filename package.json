@@ -1,0 +1,28 @@
+{
+  "name": "fedor-the-developer",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Harness-agnostic GitHub issue dispatch + intake for agent worktrees",
+  "engines": {
+    "node": ">=22"
+  },
+  "workspaces": [
+    "packages/*"
+  ],
+  "scripts": {
+    "test": "npm run test -w @fedor/core -w @fedor/dispatch -w @fedor/intake",
+    "typecheck": "npm run typecheck -w @fedor/core -w @fedor/dispatch -w @fedor/intake",
+    "lint": "eslint \"packages/*/src/**/*.{js,ts}\" \"packages/*/lib/**/*.{js,ts}\" \"packages/*/cli.js\" \"packages/*/run-agent*.js\" \"packages/*/provision-job.js\"",
+    "lint:fix": "npm run lint -- --fix",
+    "format": "prettier --write \"packages/**/*.{js,ts,json,md}\" \"defaults/**/*\" \"skills/**/*.md\" \"*.md\" \"*.json\" \"*.yml\"",
+    "format:check": "prettier --check \"packages/**/*.{js,ts,json,md}\" \"defaults/**/*\" \"skills/**/*.md\" \"*.md\" \"*.json\" \"*.yml\""
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.0",
+    "eslint": "^9.25.0",
+    "prettier": "^3.5.3",
+    "typescript": "^5.8.3",
+    "typescript-eslint": "^8.31.0"
+  }
+}

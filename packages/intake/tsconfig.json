@@ -1,0 +1,11 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "allowJs": true,
+    "checkJs": true,
+    "noImplicitAny": false,
+    "strict": false
+  },
+  "include": ["cli.js", "lib/**/*.js"],
+  "exclude": ["node_modules", "lib/**/*.test.js"]
+}

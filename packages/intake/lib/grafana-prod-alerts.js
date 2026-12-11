@@ -1,0 +1,45 @@
+/**
+ * Prod Grafana rule names from observability/prod/manifest.yml `alerts:`.
+ * Update both files when adding rules.
+ */
+export const GRAFANA_PROD_INFRA_ALERTS = new Set(['ZetiqueSynthetic503', 'EndpointDown']);
+
+export const GRAFANA_PROD_APP_ALERTS = new Set([
+  'ZetiqueCadenceAudit',
+  'ZetiqueScheduledCommandFailed',
+  'ZetiqueUpcomingTasksSilent',
+  'ZetiqueUpcomingTasksFailed',
+  'ZetiqueCadenceAuditMissing',
+  'ZetiqueCadenceAnomaly',
+  'ZetiqueInvoiceGenerationMissing',
+  'ZetiqueInvoiceGenerationFailed',
+  'ZetiqueInvoiceGenerationReport',
+  'ZetiqueAutomationActionFailed',
+  'ZetiqueAutomationRunsFailed',
+  'ZetiqueAutomationRunsSilent',
+  'ZetiqueAutomationRunsReport',
+  'ZetiqueAuthLockout',
+  'ZetiqueAuthFailureBurst',
+  'ZetiqueMailReconcileFailed',
+  'ZetiqueMailReconcileSilent',
+  'ZetiqueMailStuckOrBounced',
+  'ZetiqueOutboundScheduledPastDue',
+  'ZetiqueConformanceRefreshSilent',
+  'ZetiqueConformanceRefreshFailed',
+  'ZetiqueOutboundSendDueSilent',
+  'ZetiqueOutboundSendDueFailedBurst',
+  'ZetiqueInvoicePaymentCheckSilent',
+  'ZetiquePortalDriveScanSilent',
+  'ZetiqueNotificationDigestsSilent',
+  'ZetiqueNotificationDigestsFailed',
+  'ZetiquePersonalAlertsSilent',
+  'ZetiqueTimesheetReportSilent',
+  'ZetiquePortalDeadlineRemindersSilent',
+  'ZetiquePortalWeeklySummariesSilent',
+  'ZetiqueDeadlineHorizonSilent',
+  'ZetiqueTimersStopSilent',
+  'ZetiqueQueueHealthSilent',
+  'ZetiqueQueueDepthHigh',
+  'ZetiqueQueueDepthLow',
+  'ZetiqueQueueFailureSpike',
+]);

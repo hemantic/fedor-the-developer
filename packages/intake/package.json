@@ -1,0 +1,23 @@
+{
+  "name": "@fedor/intake",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "bin": {
+    "fedor-intake": "./cli.js"
+  },
+  "exports": {
+    ".": "./lib/index.js",
+    "./ship-gate": "./lib/ship-gate.js",
+    "./paths": "./lib/paths.js",
+    "./tick": "./lib/tick.js"
+  },
+  "scripts": {
+    "test": "node --test lib/*.test.js",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@fedor/core": "0.1.0",
+    "@fedor/dispatch": "0.1.0"
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "name": "@fedor/dispatch",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "bin": {
+    "fedor-dispatch": "./cli.js"
+  },
+  "exports": {
+    ".": "./lib/index.js",
+    "./decide": "./lib/decide.js",
+    "./merge": "./lib/merge.js",
+    "./registry": "./lib/registry.js",
+    "./pr-gate": "./lib/pr-gate.js",
+    "./lock": "./lib/lock.js",
+    "./paths": "./lib/paths.js",
+    "./labels": "./lib/labels.js"
+  },
+  "scripts": {
+    "test": "node --test lib/*.test.js",
+    "typecheck": "tsc -p tsconfig.json",
+    "tick": "node cli.js tick",
+    "status": "node cli.js status"
+  },
+  "dependencies": {
+    "@cursor/sdk": "1.5.6",
+    "@fedor/core": "0.1.0"
+  }
+}

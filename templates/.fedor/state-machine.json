@@ -1,0 +1,10 @@
+{
+  "maxSlots": 5,
+  "provisionCommand": null,
+  "worktreesBase": "fedor",
+  "ciGate": {
+    "workflowName": "CI",
+    "checkName": "check",
+    "statusContext": "CI / check"
+  }
+}

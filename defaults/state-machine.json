@@ -1,0 +1,35 @@
+{
+  "maxSlots": 5,
+  "maxResumes": 4,
+  "ciHoldMs": 120000,
+  "runTimeoutMin": 120,
+  "tickIntervalMs": 60000,
+  "model": "composer-2.5",
+  "capacityPhases": ["provisioning", "plan", "implement", "publishing", "awaiting_ci"],
+  "provisionCommand": null,
+  "serviceName": "com.fedor.dispatch",
+  "worktreesBase": "fedor",
+  "ciGate": {
+    "workflowName": "Quality",
+    "checkName": "check",
+    "statusContext": "Quality / check"
+  },
+  "labels": {
+    "go": "go",
+    "planRequired": "plan-required",
+    "approved": "approved",
+    "claimed": "1. claimed",
+    "plan": "2. plan",
+    "review": "3. review",
+    "ready": "4. ready",
+    "needsInput": "needs-input",
+    "blocked": "blocked",
+    "shipAuto": "ship:auto",
+    "renames": [
+      ["dispatch-claimed", "1. claimed"],
+      ["dispatch-plan", "2. plan"],
+      ["dispatch-review", "3. review"],
+      ["ready", "4. ready"]
+    ]
+  }
+}

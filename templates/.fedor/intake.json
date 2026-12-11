@@ -1,0 +1,6 @@
+{
+  "sentry": { "enabled": false },
+  "grafana": { "enabled": false },
+  "quality": { "enabled": false },
+  "deploy": { "enabled": false }
+}

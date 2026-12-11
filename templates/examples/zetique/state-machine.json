@@ -1,0 +1,10 @@
+{
+  "provisionCommand": "make setup-worktree",
+  "worktreesBase": "cursor",
+  "serviceName": "com.zetique.dispatch",
+  "ciGate": {
+    "workflowName": "Quality",
+    "checkName": "check",
+    "statusContext": "Quality / check"
+  }
+}

@@ -1,0 +1,33 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { clearDeadLaunchPid, normalizeRunStatus } from './agent.js';
+
+test('clearDeadLaunchPid drops a dead spawn pid without run-meta', () => {
+  const slot = { launch: { pid: 4242, startedAt: '2026-01-01T00:00:00.000Z' } };
+  assert.equal(
+    clearDeadLaunchPid(slot, null, () => false),
+    true,
+  );
+  assert.equal(slot.launch, undefined);
+  assert.equal(
+    clearDeadLaunchPid({ launch: { pid: 1 } }, { runId: 'run-1' }, () => false),
+    false,
+  );
+});
+
+test('a known run status passes through', () => {
+  for (const status of ['running', 'finished', 'error', 'cancelled', 'unknown']) {
+    assert.equal(normalizeRunStatus(status), status);
+  }
+});
+
+test('anything else becomes unknown, so decide can match exhaustively', () => {
+  // 'queued' and the American spelling are both plausible from the SDK; both
+  // used to flow into `decide` verbatim and match no branch.
+  assert.equal(normalizeRunStatus('queued'), 'unknown');
+  assert.equal(normalizeRunStatus('canceled'), 'unknown');
+  assert.equal(normalizeRunStatus(''), 'unknown');
+  assert.equal(normalizeRunStatus(undefined), 'unknown');
+  assert.equal(normalizeRunStatus(null), 'unknown');
+  assert.equal(normalizeRunStatus(7), 'unknown');
+});

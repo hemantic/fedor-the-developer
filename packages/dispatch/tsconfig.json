@@ -1,0 +1,14 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "allowJs": true,
+    "checkJs": true,
+    "noImplicitAny": false,
+    "strict": false,
+    "paths": {
+      "@cursor/sdk": ["./types/cursor-sdk.d.ts"]
+    }
+  },
+  "include": ["cli.js", "run-agent.js", "provision-job.js", "lib/**/*.js", "types/**/*.d.ts"],
+  "exclude": ["node_modules", "lib/**/*.test.js"]
+}
