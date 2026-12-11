@@ -26,26 +26,26 @@ import { readSlotJson } from './lib/worktree.js';
 
 function usage() {
   console.log(`Usage:
-  node scripts/dispatch/cli.js tick
-  node scripts/dispatch/cli.js status [--json]
-  node scripts/dispatch/cli.js health [--json]
-  node scripts/dispatch/cli.js why <issue> [--limit N]
-  node scripts/dispatch/cli.js chat <agent-id> [--worktree PATH] [--limit N] [--json]
-  node scripts/dispatch/cli.js summary [--json]
-  node scripts/dispatch/cli.js gc [--force] [--dry-run]
-  node scripts/dispatch/cli.js ensure-triple --title T --slug S [--body B] [--carry PATH]... [--plan] [--issue N] [--no-agent]
-  node scripts/dispatch/cli.js handoff [--worktree PATH]
-  node scripts/dispatch/cli.js release [--issue N] [--worktree PATH]
-  node scripts/dispatch/cli.js dev <issue>
-  node scripts/dispatch/cli.js stop-dev <issue>
-  node scripts/dispatch/cli.js land [issue] [--branch NAME] [--pr N]
-  node scripts/dispatch/cli.js merge [issue]   (alias for land)
-  node scripts/dispatch/cli.js queue
-  node scripts/dispatch/cli.js improve run [--force] [--dry-run]
-  node scripts/dispatch/cli.js improve status [--json]
-  node scripts/dispatch/cli.js improve goals [--priorities a,b,c] [--window-days N] [--notes TEXT]
-  node scripts/dispatch/cli.js daemon install|uninstall|run|status|logs
-  node scripts/dispatch/cli.js maintain backfill-park-class [--dry-run]
+  node packages/dispatch/cli.js tick
+  node packages/dispatch/cli.js status [--json]
+  node packages/dispatch/cli.js health [--json]
+  node packages/dispatch/cli.js why <issue> [--limit N]
+  node packages/dispatch/cli.js chat <agent-id> [--worktree PATH] [--limit N] [--json]
+  node packages/dispatch/cli.js summary [--json]
+  node packages/dispatch/cli.js gc [--force] [--dry-run]
+  node packages/dispatch/cli.js ensure-triple --title T --slug S [--body B] [--carry PATH]... [--plan] [--issue N] [--no-agent]
+  node packages/dispatch/cli.js handoff [--worktree PATH]
+  node packages/dispatch/cli.js release [--issue N] [--worktree PATH]
+  node packages/dispatch/cli.js dev <issue>
+  node packages/dispatch/cli.js stop-dev <issue>
+  node packages/dispatch/cli.js land [issue] [--branch NAME] [--pr N]
+  node packages/dispatch/cli.js merge [issue]   (alias for land)
+  node packages/dispatch/cli.js queue
+  node packages/dispatch/cli.js improve run [--force] [--dry-run]
+  node packages/dispatch/cli.js improve status [--json]
+  node packages/dispatch/cli.js improve goals [--priorities a,b,c] [--window-days N] [--notes TEXT]
+  node packages/dispatch/cli.js daemon install|uninstall|run|status|logs
+  node packages/dispatch/cli.js maintain backfill-park-class [--dry-run]
 `);
 }
 
@@ -370,7 +370,7 @@ async function main() {
       return;
     }
     if (sub === 'uninstall') {
-      const removed = uninstallDaemon();
+      const removed = uninstallDaemon(root);
       console.log(`Removed ${removed.daemon}`);
       console.log(`Removed ${removed.improve}`);
       return;

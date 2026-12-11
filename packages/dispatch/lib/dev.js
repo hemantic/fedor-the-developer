@@ -3,6 +3,7 @@ import { DISPATCH_BOT_MARKER } from './comments.js';
 import { commentIssue } from './gh.js';
 import { withLockAt } from './lock.js';
 import { lockPath } from './paths.js';
+import { commandArgv, projectHooks } from './project-command.js';
 import { findSlot, loadRegistry, saveRegistry, upsertSlot } from './registry.js';
 import { writeSlotJson } from './worktree.js';
 
@@ -23,10 +24,45 @@ export function choosePort(start, span = 300) {
 }
 
 /**
+ * `make dev` receives Make variables. Other commands can use {{APP_PORT}} and {{VITE_PORT}}.
+ *
+ * @param {string|null|undefined} command
+ * @param {number} appPort
+ * @param {number} vitePort
+ */
+function withPorts(command, appPort, vitePort) {
+  if (!command) {
+    return null;
+  }
+  if (command.includes('{{APP_PORT}}') || command.includes('{{VITE_PORT}}')) {
+    return command
+      .replaceAll('{{APP_PORT}}', String(appPort))
+      .replaceAll('{{VITE_PORT}}', String(vitePort));
+  }
+  if (command.trim().startsWith('make ')) {
+    const extra = [];
+    if (appPort) {
+      extra.push(`LOCAL_PORT=${appPort}`);
+    }
+    if (vitePort) {
+      extra.push(`LOCAL_VITE_PORT=${vitePort}`);
+    }
+    return extra.length > 0 ? `${command} ${extra.join(' ')}` : command;
+  }
+  return command;
+}
+
+/**
  * @param {string} root
  * @param {number} issue
  */
 export async function startSlotDev(root, issue) {
+  const commandTemplate = projectHooks(root).devCommand;
+  if (!commandTemplate) {
+    throw new Error(
+      'No devCommand in the fedor profile for this target. The Zetique profile uses "make dev".',
+    );
+  }
   const located = await withLockAt(lockPath(root), () => {
     const registry = loadRegistry(root);
     const slot = findSlot(registry, issue);
@@ -38,18 +74,19 @@ export async function startSlotDev(root, issue) {
 
   const appPort = choosePort(8001);
   const vitePort = choosePort(5173);
-  const result = spawnSync(
-    'make',
-    ['dev', `LOCAL_PORT=${appPort}`, `LOCAL_VITE_PORT=${vitePort}`],
-    {
-      cwd: located.worktree,
-      encoding: 'utf8',
-      maxBuffer: 20 * 1024 * 1024,
-    },
-  );
+  const command = withPorts(commandTemplate, appPort, vitePort);
+  const argv = commandArgv(command, located.worktree);
+  if (!argv) {
+    throw new Error('devCommand is empty');
+  }
+  const result = spawnSync(argv.cmd, argv.args, {
+    cwd: located.worktree,
+    encoding: 'utf8',
+    maxBuffer: 20 * 1024 * 1024,
+  });
   const raw = `${result.stdout || ''}\n${result.stderr || ''}`;
   if (result.status !== 0) {
-    throw new Error(`make dev failed:\n${raw}`);
+    throw new Error(`${command} failed:\n${raw}`);
   }
   const match = raw.match(/App URL:\s*(https?:\/\/\S+)/);
   const appUrl = match?.[1] || `http://localhost:${appPort}`;
@@ -100,13 +137,14 @@ export async function stopSlotDev(root, issue) {
     }
     return { worktree: found.worktree, port: found.port, vitePort: found.vitePort };
   });
-  const args = ['stop-dev'];
-  if (slot.port) {
-    args.push(`LOCAL_PORT=${slot.port}`);
+  const template = projectHooks(root).stopDevCommand;
+  if (!template) {
+    return { issue, stopped: false };
   }
-  if (slot.vitePort) {
-    args.push(`LOCAL_VITE_PORT=${slot.vitePort}`);
+  const command = withPorts(template, slot.port || 0, slot.vitePort || 0);
+  const argv = command ? commandArgv(command, slot.worktree) : null;
+  if (argv) {
+    spawnSync(argv.cmd, argv.args, { cwd: slot.worktree, encoding: 'utf8' });
   }
-  spawnSync('make', args, { cwd: slot.worktree, encoding: 'utf8' });
   return { issue, stopped: true };
 }

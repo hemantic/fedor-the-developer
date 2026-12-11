@@ -9,19 +9,22 @@ Multi-PR trains bisect only when combining the queued PRs likely caused the
 failure. Self-heal, metrics, and the daily improve job come with it.
 
 ```bash
-npm install   # from the skill repo
-export FEDOR_REPO_ROOT=/path/to/target/checkout
-node packages/dispatch/cli.js daemon install
-node packages/dispatch/cli.js status
+npm install   # from this repo
+make dispatch-install REPO=/path/to/target/checkout PROFILE=zetique
+make dispatch-status REPO=/path/to/target/checkout
 node packages/dispatch/cli.js health
 node packages/dispatch/cli.js why <issue>
 node packages/dispatch/cli.js land <issue>
 node packages/dispatch/cli.js queue
 ```
 
-`daemon install` writes `~/Library/LaunchAgents/com.fedor.dispatch.plist` and a
-daily `com.fedor.dispatch-improve` job. Override the label with
-`.fedor/state-machine.json` `serviceName`.
+`make dispatch-install` runs this package's `cli.js` and points it at `REPO`.
+On macOS it writes `~/Library/LaunchAgents/com.fedor.dispatch.plist` (label from
+the profile). On Linux it writes a systemd user service and a daily improve
+timer. The Zetique profile keeps `worktreesBase: cursor` and
+`provisionCommand: make setup-worktree`, and uses service name
+`com.fedor.dispatch` so it does not replace `com.zetique.dispatch`. Stop the
+target repo's daemon before both loops share that worktree state.
 
 State directory: `~/.fedor/worktrees/<app>/.dispatch`. Set
 `"worktreesBase": "cursor"` to use `~/.cursor/worktrees` instead. Env vars

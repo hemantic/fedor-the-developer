@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { dispatchCliInvocation } from './cli-command.js';
 import { ensureDir, slotDir } from './paths.js';
 
 /**
@@ -164,5 +165,5 @@ export function writeChatsJson(worktree, slot) {
  * One prompt line pointing at the on-disk catalog.
  */
 export function chatsCatalogLine() {
-  return 'Other chats for this slot are listed in `.dispatch/chats.json`. Their text is not in this prompt. Read one with `node scripts/dispatch/cli.js chat <id>` from this worktree when you need it.';
+  return `Other chats for this slot are listed in \`.dispatch/chats.json\`. Their text is not in this prompt. Read one with \`${dispatchCliInvocation()} chat <id>\` when you need it.`;
 }

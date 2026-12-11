@@ -1,7 +1,8 @@
 import { execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import { ensureDir, slotDir, slotJsonPath } from './paths.js';
+import { commandArgv, projectHooks } from './project-command.js';
+import { ensureDir, repoRoot, slotDir, slotJsonPath } from './paths.js';
 
 /**
  * Worktree directory exists but `git` cannot resolve a repository (broken gitlink).
@@ -90,32 +91,47 @@ export function addWorktree(root, branch, worktreePath) {
 }
 
 /**
+ * Run the profile provision command. Null is a no-op so a non-CRM target
+ * is not forced through `make setup-worktree`.
+ *
  * @param {string} worktreePath
+ * @param {string} [root]
  */
-export function setupWorktree(worktreePath) {
-  const result = spawnSync('make', ['setup-worktree'], {
+export function setupWorktree(worktreePath, root = repoRoot()) {
+  const command = projectHooks(root).provisionCommand;
+  const argv = command ? commandArgv(command, worktreePath) : null;
+  if (!argv) {
+    return;
+  }
+  const result = spawnSync(argv.cmd, argv.args, {
     cwd: worktreePath,
     encoding: 'utf8',
     maxBuffer: 20 * 1024 * 1024,
   });
   if (result.status !== 0) {
-    throw new Error(`make setup-worktree failed:\n${result.stderr || ''}\n${result.stdout || ''}`);
+    throw new Error(`${command} failed:\n${result.stderr || ''}\n${result.stdout || ''}`);
   }
 }
 
 /**
  * @param {string} worktreePath
+ * @param {string} [root]
  * @returns {{ appUrl: string, port: number|null, raw: string }}
  */
-export function startDev(worktreePath) {
-  const result = spawnSync('make', ['dev'], {
+export function startDev(worktreePath, root = repoRoot()) {
+  const command = projectHooks(root).devCommand;
+  const argv = command ? commandArgv(command, worktreePath) : null;
+  if (!argv) {
+    throw new Error('No devCommand in the fedor profile for this target.');
+  }
+  const result = spawnSync(argv.cmd, argv.args, {
     cwd: worktreePath,
     encoding: 'utf8',
     maxBuffer: 20 * 1024 * 1024,
   });
   const raw = `${result.stdout || ''}\n${result.stderr || ''}`;
   if (result.status !== 0) {
-    throw new Error(`make dev failed:\n${raw}`);
+    throw new Error(`${command} failed:\n${raw}`);
   }
   const match = raw.match(/App URL:\s*(https?:\/\/\S+)/);
   const appUrl = match?.[1] ?? '';
@@ -129,9 +145,15 @@ export function startDev(worktreePath) {
 
 /**
  * @param {string} worktreePath
+ * @param {string} [root]
  */
-export function stopDev(worktreePath) {
-  spawnSync('make', ['stop-dev'], {
+export function stopDev(worktreePath, root = repoRoot()) {
+  const command = projectHooks(root).stopDevCommand;
+  const argv = command ? commandArgv(command, worktreePath) : null;
+  if (!argv) {
+    return;
+  }
+  spawnSync(argv.cmd, argv.args, {
     cwd: worktreePath,
     encoding: 'utf8',
   });

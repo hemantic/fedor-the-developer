@@ -448,7 +448,7 @@ export function ciGate(root = repoRoot()) {
 
 /**
  * Shell command run after the worktree is created.
- * Null keeps the Zetique default (`make setup-worktree`) inside `worktree.js`.
+ * Null skips setup. The Zetique profile sets `make setup-worktree`.
  *
  * @param {string} [root]
  */

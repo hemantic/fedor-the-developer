@@ -39,6 +39,11 @@ export const StateMachineSchema = z.object({
   labels: LabelsSchema.default({}),
   ciGate: CiGateSchema.default({}),
   provisionCommand: z.string().nullable().default(null),
+  devCommand: z.string().nullable().default(null),
+  stopDevCommand: z.string().nullable().default(null),
+  formatCommand: z.string().nullable().default(null),
+  prepushCommand: z.string().nullable().default(null),
+  composerVendorGate: z.boolean().default(false),
   serviceName: z.string().default('com.fedor.dispatch'),
   worktreesBase: z
     .enum(['fedor', 'cursor'])

@@ -2,6 +2,7 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { ensureComposerVendorForPublish } from './composer-vendor.js';
+import { commandArgv, projectHooks } from './project-command.js';
 import { clearCiFailure } from './ci-fail.js';
 import { gh, ghJson } from './gh.js';
 import { ensureDir, slotDir } from './paths.js';
@@ -48,56 +49,76 @@ export function publishSlot(opts) {
   const callGh = opts.ghFn || gh;
   const callGhJson = opts.ghJsonFn || ghJson;
 
-  const vendor = ensureComposerVendorForPublish(worktree, run, opts.root);
-  if (!vendor.ok) {
-    return {
-      status: 'vendor-infra-failed',
-      vendorRepaired: vendor.repaired,
-      error: truncate(vendor.error || 'Composer vendor tree is unusable'),
-    };
+  const hooks = projectHooks(opts.root || worktree);
+
+  if (hooks.composerVendorGate) {
+    const vendor = ensureComposerVendorForPublish(
+      worktree,
+      run,
+      opts.root,
+      hooks.provisionCommand || 'make setup-worktree',
+    );
+    if (!vendor.ok) {
+      return {
+        status: 'vendor-infra-failed',
+        vendorRepaired: vendor.repaired,
+        error: truncate(vendor.error || 'Composer vendor tree is unusable'),
+      };
+    }
   }
 
   // Snapshot before format. SDK agents leave the fix uncommitted; the
   // dispatcher is what commits. A commit-only allowlist would treat that
   // work as stray Rector output and delete it.
-  const protectedPaths = snapshotDirtyPaths(worktree, run);
+  const protectedPaths = hooks.formatCommand ? snapshotDirtyPaths(worktree, run) : null;
 
-  // Machine-side format (includes Rector, which is not in CI). Agents rely on
-  // `.githooks/pre-commit` for Pint/Prettier and must not run `make format`.
-  const format = run('make', ['format'], { cwd: worktree, timeout: FORMAT_TIMEOUT_MS });
-  if (format.status !== 0) {
-    const output = `${format.stderr}\n${format.stdout}`.trim();
-    const timedOut = Boolean(format.timedOut);
-    return {
-      status: 'format-failed',
-      timedOut,
-      error: timedOut
-        ? truncate(
-            [`make format timed out after ${FORMAT_TIMEOUT_MS / 1000}s and was killed.`, output]
-              .filter(Boolean)
-              .join('\n'),
-          )
-        : truncate(output || 'make format failed'),
-    };
+  // Machine-side format. Null formatCommand skips it. Agents rely on
+  // `.githooks/pre-commit` for Pint/Prettier and must not run the format command.
+  if (hooks.formatCommand) {
+    const formatArgv = commandArgv(hooks.formatCommand, worktree);
+    const format = formatArgv
+      ? run(formatArgv.cmd, formatArgv.args, { cwd: worktree, timeout: FORMAT_TIMEOUT_MS })
+      : { status: 0, stdout: '', stderr: '', timedOut: false };
+    if (format.status !== 0) {
+      const output = `${format.stderr}\n${format.stdout}`.trim();
+      const timedOut = Boolean(format.timedOut);
+      return {
+        status: 'format-failed',
+        timedOut,
+        error: timedOut
+          ? truncate(
+              [
+                `${hooks.formatCommand} timed out after ${FORMAT_TIMEOUT_MS / 1000}s and was killed.`,
+                output,
+              ]
+                .filter(Boolean)
+                .join('\n'),
+            )
+          : truncate(output || `${hooks.formatCommand} failed`),
+      };
+    }
   }
 
   if (protectedPaths) {
     restoreFormatChangesOutsideBranch(worktree, run, protectedPaths);
   }
 
-  // Resolve prepush from the worktree. scripts/prepush.sh cds via dirname($0);
-  // an absolute path from the main checkout would gate the wrong tree and let
-  // jscpd only fail later inside the git pre-push hook (as push-failed).
-  const prepushScript = path.join(worktree, 'scripts/prepush.sh');
-  const prepush = run('bash', [prepushScript], {
-    cwd: worktree,
-    timeout: 600_000,
-  });
-  if (prepush.status !== 0) {
-    const log = truncate(`${prepush.stderr}\n${prepush.stdout}`.trim() || 'prepush failed', 16_384);
-    return failPrepush(worktree, log);
+  // Resolve a relative prepush script under the worktree. scripts/prepush.sh
+  // cds via dirname($0); a path from another checkout would gate the wrong tree.
+  if (hooks.prepushCommand) {
+    const prepushArgv = commandArgv(hooks.prepushCommand, worktree);
+    const prepush = prepushArgv
+      ? run(prepushArgv.cmd, prepushArgv.args, { cwd: worktree, timeout: 600_000 })
+      : { status: 0, stdout: '', stderr: '' };
+    if (prepush.status !== 0) {
+      const log = truncate(
+        `${prepush.stderr}\n${prepush.stdout}`.trim() || 'prepush failed',
+        16_384,
+      );
+      return failPrepush(worktree, log);
+    }
+    clearPrepushFailure(worktree);
   }
-  clearPrepushFailure(worktree);
 
   const dirty = isDirty(worktree, run);
   if (dirty) {

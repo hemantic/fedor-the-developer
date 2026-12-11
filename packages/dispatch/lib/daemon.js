@@ -1,8 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { ensureDispatchLabels } from './gh.js';
 import { observeAfterTick } from './heal.js';
 import { LockBusyError, pidAlive } from './lock.js';
@@ -13,21 +11,21 @@ import {
   improveHourLocal,
   improveLogPath,
   loadProjectEnv,
-  packageRoot,
   serviceName,
   tickIntervalMs,
 } from './paths.js';
 import { maybeBackfillParkClass } from './series-dependency.js';
+import {
+  cliJsPath,
+  renderLaunchdDaemon,
+  renderLaunchdImprove,
+  renderSystemdDaemon,
+  renderSystemdImprove,
+  renderSystemdImproveTimer,
+  serviceEnvironment,
+  unitPaths,
+} from './service-unit.js';
 import { tick } from './tick.js';
-
-const TEMPLATE = path.resolve(
-  path.dirname(fileURLToPath(import.meta.url)),
-  '../launchd/com.fedor.dispatch.plist',
-);
-const IMPROVE_TEMPLATE = path.resolve(
-  path.dirname(fileURLToPath(import.meta.url)),
-  '../launchd/com.fedor.dispatch-improve.plist',
-);
 
 /** @param {string} [root] */
 function labelFor(root) {
@@ -39,18 +37,8 @@ function improveLabelFor(root) {
   return `${serviceName(root)}-improve`;
 }
 
-/** @param {string} [root] */
-function plistPath(root) {
-  return path.join(os.homedir(), 'Library', 'LaunchAgents', `${labelFor(root)}.plist`);
-}
-
-/** @param {string} [root] */
-function improvePlistPath(root) {
-  return path.join(os.homedir(), 'Library', 'LaunchAgents', `${improveLabelFor(root)}.plist`);
-}
-
 function cliPath() {
-  return path.join(packageRoot(), 'cli.js');
+  return cliJsPath();
 }
 
 function domain() {
@@ -196,57 +184,150 @@ export async function runDaemon(root) {
 /**
  * @param {string} root
  */
-export function installDaemon(root) {
-  const template = fs.readFileSync(TEMPLATE, 'utf8');
-  const rendered = template
-    .replaceAll('__LABEL__', labelFor(root))
-    .replaceAll('__NODE__', process.execPath)
-    .replaceAll('__CLI__', cliPath())
-    .replaceAll('__ROOT__', root)
-    .replaceAll('__LOG__', daemonLogPath(root));
-  const dest = plistPath(root);
-  ensureDir(path.dirname(dest));
-  ensureDir(path.dirname(daemonLogPath(root)));
-  fs.writeFileSync(dest, rendered);
-  /** @type {string|null} */
-  let daemonError = null;
-  try {
-    bootstrapLaunchAgent(labelFor(root), dest);
-  } catch (err) {
-    daemonError = err?.message || String(err);
-  }
-
-  const improveDest = installImproveDaemon(root);
-  return { daemon: dest, improve: improveDest, daemonError };
+function unitSpec(root, log) {
+  return {
+    label: labelFor(root),
+    root,
+    log,
+    nodePath: process.execPath,
+    cliPath: cliPath(),
+    env: serviceEnvironment(root),
+    hour: improveHourLocal(),
+  };
 }
 
 /**
- * Daily self-improve agent (StartCalendarInterval).
+ * @param {string} root
+ */
+function installLaunchd(root) {
+  const units = unitPaths(root);
+  const rendered = renderLaunchdDaemon(unitSpec(root, daemonLogPath(root)));
+  ensureDir(units.directory);
+  ensureDir(path.dirname(daemonLogPath(root)));
+  fs.writeFileSync(units.daemon, rendered);
+  /** @type {string|null} */
+  let daemonError = null;
+  try {
+    bootstrapLaunchAgent(labelFor(root), units.daemon);
+  } catch (err) {
+    daemonError = err?.message || String(err);
+  }
+  /** @type {string} */
+  let improve = units.improve;
+  try {
+    improve = installImproveDaemon(root);
+  } catch (err) {
+    daemonError = daemonError || err?.message || String(err);
+  }
+  return { daemon: units.daemon, improve, timer: null, kind: 'launchd', daemonError };
+}
+
+/**
+ * @param {string} root
+ */
+function installSystemd(root) {
+  const units = unitPaths(root);
+  ensureDir(units.directory);
+  ensureDir(path.dirname(daemonLogPath(root)));
+  ensureDir(path.dirname(improveLogPath(root)));
+  fs.writeFileSync(units.daemon, renderSystemdDaemon(unitSpec(root, daemonLogPath(root))));
+  fs.writeFileSync(
+    units.improve,
+    renderSystemdImprove({
+      ...unitSpec(root, improveLogPath(root)),
+      label: improveLabelFor(root),
+    }),
+  );
+  if (!units.timer) {
+    throw new Error('systemd improve timer path is missing');
+  }
+  fs.writeFileSync(
+    units.timer,
+    renderSystemdImproveTimer({ label: improveLabelFor(root), hour: improveHourLocal() }),
+  );
+  /** @type {string|null} */
+  let daemonError = null;
+  try {
+    execFileSync('systemctl', ['--user', 'daemon-reload'], { stdio: 'inherit' });
+    execFileSync('systemctl', ['--user', 'enable', '--now', path.basename(units.daemon)], {
+      stdio: 'inherit',
+    });
+    execFileSync('systemctl', ['--user', 'enable', '--now', path.basename(units.timer)], {
+      stdio: 'inherit',
+    });
+  } catch (err) {
+    daemonError = err?.message || String(err);
+  }
+  return {
+    daemon: units.daemon,
+    improve: units.improve,
+    timer: units.timer,
+    kind: 'systemd',
+    daemonError,
+  };
+}
+
+/**
+ * @param {string} root
+ */
+export function installDaemon(root) {
+  if (process.platform === 'linux') {
+    return installSystemd(root);
+  }
+  return installLaunchd(root);
+}
+
+/**
+ * Daily self-improve agent. On Linux the timer unit is written by installDaemon.
  * @param {string} root
  */
 export function installImproveDaemon(root) {
-  const template = fs.readFileSync(IMPROVE_TEMPLATE, 'utf8');
+  if (process.platform === 'linux') {
+    return unitPaths(root).improve;
+  }
+  const units = unitPaths(root);
   const log = improveLogPath(root);
-  const rendered = template
-    .replaceAll('__LABEL__', improveLabelFor(root))
-    .replaceAll('__NODE__', process.execPath)
-    .replaceAll('__CLI__', cliPath())
-    .replaceAll('__ROOT__', root)
-    .replaceAll('__LOG__', log)
-    .replaceAll('__HOUR__', String(improveHourLocal()));
-  const dest = improvePlistPath(root);
-  ensureDir(path.dirname(dest));
+  ensureDir(units.directory);
   ensureDir(path.dirname(log));
-  fs.writeFileSync(dest, rendered);
-  bootstrapLaunchAgent(improveLabelFor(root), dest);
-  return dest;
+  fs.writeFileSync(
+    units.improve,
+    renderLaunchdImprove({
+      ...unitSpec(root, log),
+      label: improveLabelFor(root),
+    }),
+  );
+  bootstrapLaunchAgent(improveLabelFor(root), units.improve);
+  return units.improve;
+}
+
+/**
+ * @param {string} label
+ */
+function stopSystemdUnit(label) {
+  try {
+    execFileSync('systemctl', ['--user', 'disable', '--now', label], { stdio: 'ignore' });
+  } catch {
+    // not loaded, or systemd --user is unavailable
+  }
 }
 
 /** @param {string} [root] */
 export function uninstallDaemon(root) {
-  removeLaunchAgent(labelFor(root), plistPath(root));
-  removeLaunchAgent(improveLabelFor(root), improvePlistPath(root));
-  return { daemon: plistPath(root), improve: improvePlistPath(root) };
+  const units = unitPaths(root);
+  if (units.kind === 'systemd') {
+    stopSystemdUnit(path.basename(units.timer));
+    stopSystemdUnit(path.basename(units.daemon));
+    stopSystemdUnit(path.basename(units.improve));
+  } else {
+    removeLaunchAgent(labelFor(root), units.daemon);
+    removeLaunchAgent(improveLabelFor(root), units.improve);
+  }
+  for (const file of [units.daemon, units.improve, units.timer]) {
+    if (file && fs.existsSync(file)) {
+      fs.unlinkSync(file);
+    }
+  }
+  return { daemon: units.daemon, improve: units.improve, timer: units.timer, kind: units.kind };
 }
 
 /**
@@ -262,17 +343,24 @@ export function daemonState(root) {
       heartbeat = null;
     }
   }
+  const units = unitPaths(root);
   return {
+    kind: units.kind,
     label: labelFor(root),
-    plist: plistPath(root),
-    installed: fs.existsSync(plistPath(root)),
+    unit: units.daemon,
+    plist: units.daemon,
+    installed: fs.existsSync(units.daemon),
+    target: root,
+    configDir: process.env.FEDOR_CONFIG_DIR || null,
     log: daemonLogPath(root),
     heartbeat,
     running: Boolean(heartbeat?.pid && pidAlive(heartbeat.pid)),
     improve: {
       label: improveLabelFor(root),
-      plist: improvePlistPath(root),
-      installed: fs.existsSync(improvePlistPath(root)),
+      unit: units.improve,
+      plist: units.improve,
+      timer: units.timer,
+      installed: fs.existsSync(units.improve),
       log: improveLogPath(root),
       hourLocal: improveHourLocal(),
     },

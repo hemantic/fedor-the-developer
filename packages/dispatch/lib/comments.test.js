@@ -111,7 +111,8 @@ test('work prompts keep the dispatcher contract and leave how-to out', () => {
     assert.ok(prompt.includes('do not run `cli.js handoff`'));
     assert.ok(prompt.includes('dispatch SDK agent'));
     assert.ok(prompt.includes('.dispatch/chats.json'));
-    assert.ok(prompt.includes('cli.js chat'));
+    assert.ok(prompt.includes('packages/dispatch/cli.js'));
+    assert.ok(prompt.includes(' chat <id>'));
     assert.equal(prompt.includes('git fetch origin'), false);
     assert.equal(prompt.includes('review-changes in autonomous mode'), false);
     assert.equal(prompt.includes('Forward-only migrations'), false);

@@ -1097,7 +1097,7 @@ export function ensureMergeQueueTooling(root, opts = {}) {
   }
   const missing = mergeQueueToolingMissing(worktree);
   if (missing.missingPint || missing.missingRector) {
-    setup(worktree);
+    setup(worktree, root);
     result.ranSetup = true;
     const after = mergeQueueToolingMissing(worktree);
     result.ok = !after.missingPint && !after.missingRector;

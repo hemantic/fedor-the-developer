@@ -1,4 +1,5 @@
 import { inspectRunMeta, spawnAgentRun } from './agent.js';
+import { dispatchCliInvocation } from './cli-command.js';
 import { ensureDispatchLabels, gh } from './gh.js';
 import { LABEL_DISPATCH_IMPROVE } from './labels.js';
 import {
@@ -152,7 +153,7 @@ export function buildImprovePrompt(root, goals, analysis) {
     )
     .join('\n');
   return [
-    'You are the dispatch self-improve agent for Zetique CRM.',
+    'You are the dispatch self-improve agent for the target checkout.',
     'Once per day you diagnose the biggest dispatch bottleneck and open ONE GitHub issue.',
     'You do not implement the fix. You do not add the `go` label. You do not merge.',
     '',
@@ -170,7 +171,7 @@ export function buildImprovePrompt(root, goals, analysis) {
     '- If an open `dispatch-improve` issue already covers the same bottleneck id, write `no_change` and reference it.',
     '',
     `Read the brief at: ${briefAbs}`,
-    'Also useful: node scripts/dispatch/cli.js summary, health --json; heal launches under .dispatch/heal/.',
+    `Also useful: ${dispatchCliInvocation()} summary, health --json; heal launches under .dispatch/heal/.`,
     '',
     'Ranked candidates from the deterministic analyzer:',
     candidateLines || '- (none — consider no_change)',

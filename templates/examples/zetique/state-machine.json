@@ -1,7 +1,12 @@
 {
   "provisionCommand": "make setup-worktree",
+  "devCommand": "make dev",
+  "stopDevCommand": "make stop-dev",
+  "formatCommand": "make format",
+  "prepushCommand": "bash scripts/prepush.sh",
+  "composerVendorGate": true,
   "worktreesBase": "cursor",
-  "serviceName": "com.zetique.dispatch",
+  "serviceName": "com.fedor.dispatch",
   "ciGate": {
     "workflowName": "Quality",
     "checkName": "check",
