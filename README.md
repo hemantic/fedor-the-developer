@@ -78,8 +78,10 @@ Key knobs: state-machine labels/timeouts/CI gate/`provisionCommand`, adapters
 
 ## Skills
 
-Root `SKILL.md` plus `skills/dispatch-loop`, `issue-worker`, `intake-loop`,
-`ci-gate`, `review-changes`.
+Root `SKILL.md` plus `skills/dispatch-loop`, `issue-worker`, `intake-loop`.
+These are for the operator (install into Cursor or Claude with `npx skills`).
+Project process skills such as `ci-gate` and `review-changes` stay in the
+target repo. The dispatcher does not copy them into a worktree.
 
 ## Non-goals (v0.1)
 

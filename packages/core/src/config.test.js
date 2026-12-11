@@ -63,7 +63,8 @@ test('zetique example profile keeps CRM hooks and its own service name', () => {
   assert.equal(cfg.stateMachine.prepushCommand, 'bash scripts/prepush.sh');
   assert.equal(cfg.stateMachine.composerVendorGate, true);
   assert.equal(cfg.stateMachine.worktreesBase, 'cursor');
-  assert.equal(cfg.stateMachine.serviceName, 'com.fedor.dispatch');
+  assert.equal(cfg.stateMachine.serviceName, 'com.zetique-crm.dispatch');
+  assert.equal(cfg.intake.serviceName, 'com.zetique-crm.intake');
   assert.equal(cfg.stateMachine.ciGate.workflowName, 'Quality');
   assert.equal(cfg.intake.sentry.project, 'zetique-crm');
 });

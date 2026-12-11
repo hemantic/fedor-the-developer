@@ -19,12 +19,15 @@ node packages/dispatch/cli.js queue
 ```
 
 `make dispatch-install` runs this package's `cli.js` and points it at `REPO`.
-On macOS it writes `~/Library/LaunchAgents/com.fedor.dispatch.plist` (label from
-the profile). On Linux it writes a systemd user service and a daily improve
-timer. The Zetique profile keeps `worktreesBase: cursor` and
-`provisionCommand: make setup-worktree`, and uses service name
-`com.fedor.dispatch` so it does not replace `com.zetique.dispatch`. Stop the
-target repo's daemon before both loops share that worktree state.
+Each project gets its own unit. The default labels are `com.<app>.dispatch`,
+`com.<app>.intake`, and `com.<app>.dispatch-improve`, where `<app>` is the
+checkout directory name. The Zetique profile sets `com.zetique-crm.dispatch`
+and `com.zetique-crm.intake`, keeps `worktreesBase: cursor`, and keeps
+`provisionCommand: make setup-worktree`. A shared `com.fedor.dispatch` label
+is ignored so two projects cannot install the same unit. Installing writes a
+new plist or systemd unit; it does not reload a unit that is already loaded
+under the old shared name. Stop that old unit by hand before relying on the
+new label. On Linux the improve timer is a separate oneshot beside dispatch.
 
 State directory: `~/.fedor/worktrees/<app>/.dispatch`. Set
 `"worktreesBase": "cursor"` to use `~/.cursor/worktrees` instead. Env vars

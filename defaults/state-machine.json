@@ -12,7 +12,6 @@
   "formatCommand": null,
   "prepushCommand": null,
   "composerVendorGate": false,
-  "serviceName": "com.fedor.dispatch",
   "worktreesBase": "fedor",
   "ciGate": {
     "workflowName": "Quality",

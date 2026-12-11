@@ -1,5 +1,5 @@
 {
-  "serviceName": "com.zetique.intake",
+  "serviceName": "com.zetique-crm.intake",
   "sentry": {
     "enabled": true,
     "org": "zetique",

@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { packageRoot, serviceName } from './paths.js';
+import { improveServiceName, packageRoot, serviceName } from './paths.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
@@ -197,24 +197,27 @@ export function renderSystemdImproveTimer(spec) {
  */
 export function unitPaths(root) {
   const label = serviceName(root);
+  const improveLabel = improveServiceName(root);
   if (process.platform === 'linux') {
     const directory = path.join(os.homedir(), '.config', 'systemd', 'user');
     return {
       kind: 'systemd',
       label,
+      improveLabel,
       directory,
       daemon: path.join(directory, `${label}.service`),
-      improve: path.join(directory, `${label}-improve.service`),
-      timer: path.join(directory, `${label}-improve.timer`),
+      improve: path.join(directory, `${improveLabel}.service`),
+      timer: path.join(directory, `${improveLabel}.timer`),
     };
   }
   const directory = path.join(os.homedir(), 'Library', 'LaunchAgents');
   return {
     kind: 'launchd',
     label,
+    improveLabel,
     directory,
     daemon: path.join(directory, `${label}.plist`),
-    improve: path.join(directory, `${label}-improve.plist`),
+    improve: path.join(directory, `${improveLabel}.plist`),
     timer: null,
   };
 }

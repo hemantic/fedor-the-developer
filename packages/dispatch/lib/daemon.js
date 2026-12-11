@@ -11,6 +11,7 @@ import {
   improveHourLocal,
   improveLogPath,
   loadProjectEnv,
+  improveServiceName,
   serviceName,
   tickIntervalMs,
 } from './paths.js';
@@ -34,7 +35,7 @@ function labelFor(root) {
 
 /** @param {string} [root] */
 function improveLabelFor(root) {
-  return `${serviceName(root)}-improve`;
+  return improveServiceName(root);
 }
 
 function cliPath() {

@@ -11,6 +11,21 @@ import { isQualityOrBudgetParkClass } from './park-reason.js';
 import { seriesFollowUpCountFromEvents } from './series-dependency.js';
 
 /** @typedef {'manual_interventions'|'ci_iterations_to_green'|'tokens_per_task'} ImprovePriority */
+/** @typedef {'harness'|'project'} ImproveOwner */
+
+/**
+ * Where a bottleneck's fix lands. Harness fixes are the dispatcher checkout.
+ * Project fixes are that repo's process docs and skills. History is not mixed.
+ *
+ * @param {string} id
+ * @returns {ImproveOwner}
+ */
+export function improveOwner(id) {
+  if (id === 'ci_iteration_cost') {
+    return 'project';
+  }
+  return 'harness';
+}
 
 export const DEFAULT_PRIORITIES = /** @type {ImprovePriority[]} */ ([
   'manual_interventions',
@@ -249,7 +264,7 @@ export function analyzeDispatchImprove(root, opts = {}) {
         issuesWithFixCi.size
       : 0;
 
-  /** @type {Array<{ id: string, priority: ImprovePriority, score: number, title: string, evidence: string[] }>} */
+  /** @type {Array<{ id: string, owner: ImproveOwner, priority: ImprovePriority, score: number, title: string, evidence: string[] }>} */
   const candidates = [];
 
   const terminalBudgetBlockedInWindow = inWindow.filter(
@@ -266,6 +281,7 @@ export function analyzeDispatchImprove(root, opts = {}) {
       needsInputEvents.length > 0 ? classifiedParks.length / needsInputEvents.length : 0;
     candidates.push({
       id: 'manual_nudge_rate',
+      owner: improveOwner('manual_nudge_rate'),
       priority: 'manual_interventions',
       score:
         Math.max(followUpIssueShare, followUpShare) +
@@ -296,6 +312,7 @@ export function analyzeDispatchImprove(root, opts = {}) {
   if (avgFixCi >= 2 || fixCi >= 10 || publishFailRate >= 0.4) {
     candidates.push({
       id: 'ci_iteration_cost',
+      owner: improveOwner('ci_iteration_cost'),
       priority: 'ci_iterations_to_green',
       score: avgFixCi / 5 + publishFailRate + fixCi / 50,
       title: 'High iterations before green Quality / publish',
@@ -310,6 +327,7 @@ export function analyzeDispatchImprove(root, opts = {}) {
   if (avgTokens >= 8_000_000 || (tokenRows[0] && tokenRows[0].total >= 20_000_000)) {
     candidates.push({
       id: 'token_spend',
+      owner: improveOwner('token_spend'),
       priority: 'tokens_per_task',
       score: avgTokens / 50_000_000 + (tokenRows[0]?.total || 0) / 100_000_000,
       title: 'High token spend per dispatch issue',
@@ -334,6 +352,7 @@ export function analyzeDispatchImprove(root, opts = {}) {
   if (healFinished.length >= 4) {
     candidates.push({
       id: 'heal_churn',
+      owner: improveOwner('heal_churn'),
       priority: 'manual_interventions',
       score: Math.min(0.45, healFinished.length / 40),
       title: 'Frequent self-heal launches (control-plane churn)',
@@ -507,7 +526,7 @@ function formatThemeCounts(counts) {
 }
 
 /**
- * @param {Array<{ id: string, priority: ImprovePriority, score: number, title: string, evidence: string[] }>} candidates
+ * @param {Array<{ id: string, owner?: ImproveOwner, priority: ImprovePriority, score: number, title: string, evidence: string[] }>} candidates
  * @param {ImprovePriority[]} priorities
  */
 export function rankCandidates(candidates, priorities) {

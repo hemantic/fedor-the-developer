@@ -89,12 +89,14 @@ the slot moves to `awaiting_ci`; you do not watch the workflow.
 
 ## PR
 
-Include `Fixes #<n>`. First run `review-changes` (autonomous mode). That
-review posts its findings table as an issue comment. Then either:
+Include `Fixes #<n>`. First run the project's
+`.agents/skills/review-changes` (autonomous mode). That review posts its
+findings table as an issue comment. Then either:
 
 - **SDK / dispatch publish path:** write `outcome.json` and stop, or
-- **Chat handoff presentation:** follow `ci-gate` (format → prepush → push →
-  wait for Quality workflow success on `HEAD`).
+- **Chat handoff presentation:** follow the project's
+  `.agents/skills/ci-gate` (format → prepush → push → wait for Quality
+  workflow success on `HEAD`).
 
 ## Dev server
 

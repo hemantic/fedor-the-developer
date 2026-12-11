@@ -63,10 +63,14 @@ make dispatch-uninstall REPO=/path/to/zetique-crm
 ```
 
 The service runs `packages/dispatch/cli.js` from this repo. It does not call
-`scripts/dispatch` inside the target. On macOS the unit is launchd
-(`com.fedor.dispatch` for the Zetique profile). On Linux it is a systemd user
-service plus a daily improve timer. Stop the target repo's own dispatcher
-before sharing its worktree registry.
+`scripts/dispatch` inside the target. On macOS the unit is launchd. The
+Zetique profile uses `com.zetique-crm.dispatch` plus
+`com.zetique-crm.dispatch-improve`. Other checkouts get
+`com.<app>.dispatch` from the directory name. A shared `com.fedor.dispatch`
+label is not installed. On Linux it is a systemd user service plus a daily
+improve timer. Stop the target repo's own dispatcher before sharing its
+worktree registry. Reinstalling does not boot out a unit that is already
+loaded under the old shared name.
 
 ```bash
 node packages/dispatch/cli.js status

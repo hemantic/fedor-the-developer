@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { getFedorConfig } from '@fedor/core';
+import { getFedorConfig, serviceLabel } from '@fedor/core';
 import {
   mainCheckoutFromCwd as dispatchMainCheckout,
   repoRoot as dispatchRepoRoot,
@@ -32,7 +32,7 @@ export function worktreesBase(root = repoRoot()) {
 
 /** @param {string} [root] */
 export function serviceName(root = repoRoot()) {
-  return getFedorConfig(root).intake.serviceName || 'com.fedor.intake';
+  return serviceLabel(root, 'intake', getFedorConfig(root).intake.serviceName);
 }
 
 /**
