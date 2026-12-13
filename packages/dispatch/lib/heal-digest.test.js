@@ -93,3 +93,52 @@ test('shouldSpawnHealJudge stays quiet during main-guard pause', () => {
   };
   assert.equal(shouldSpawnHealJudge({ health, snap, softHints: [], playbookRemaining: [] }), false);
 });
+
+test('shouldSpawnHealJudge defers merge_queue_stall until DISPATCH_HEAL_STRIKES', () => {
+  const prev = process.env.DISPATCH_HEAL_STRIKES;
+  process.env.DISPATCH_HEAL_STRIKES = '2';
+  try {
+    const snap = baseSnap();
+    /** @type {import('./health.js').HealthReason} */
+    const mqStall = { code: 'merge_queue_stall', message: 'merge queue unfinished' };
+    /** @type {import('./health.js').HealthResult} */
+    const health = {
+      verdict: 'degraded',
+      reasons: [mqStall],
+      checkedAt: new Date().toISOString(),
+      progressing: false,
+    };
+    const base = { health, snap, softHints: [], playbookRemaining: [mqStall] };
+    assert.equal(shouldSpawnHealJudge({ ...base, strikes: 1 }), false);
+    assert.equal(shouldSpawnHealJudge({ ...base, strikes: 2 }), true);
+  } finally {
+    if (prev === undefined) {
+      delete process.env.DISPATCH_HEAL_STRIKES;
+    } else {
+      process.env.DISPATCH_HEAL_STRIKES = prev;
+    }
+  }
+});
+
+test('shouldSpawnHealJudge spawns immediately on false_needs_input', () => {
+  const snap = baseSnap();
+  /** @type {import('./health.js').HealthReason} */
+  const reason = { code: 'false_needs_input', message: '1 slot with green Quality' };
+  /** @type {import('./health.js').HealthResult} */
+  const health = {
+    verdict: 'degraded',
+    reasons: [reason],
+    checkedAt: new Date().toISOString(),
+    progressing: false,
+  };
+  assert.equal(
+    shouldSpawnHealJudge({
+      health,
+      snap,
+      softHints: [],
+      playbookRemaining: [reason],
+      strikes: 1,
+    }),
+    true,
+  );
+});

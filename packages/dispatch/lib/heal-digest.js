@@ -1,7 +1,7 @@
 import { inspectRunMeta, readRunMeta } from './agent.js';
 import { isFalseNeedsInput, mergeQueueByIssue } from './metrics-snapshot.js';
 import { isResumeBudgetPark } from './park-reason.js';
-import { stallAgeMs } from './paths.js';
+import { healStrikes, stallAgeMs } from './paths.js';
 import { slotWaiting } from './status.js';
 import { buildStatus } from './status.js';
 import { assertApprovedPath, safeExists } from './safe-fs.js';
@@ -87,17 +87,41 @@ export function collectSoftHints(snap, opts = {}) {
  *   strikes?: number,
  * }} input
  */
+/** Health reasons that should spawn heal on the first degraded strike. */
+const IMMEDIATE_HEAL_REASON_CODES = new Set([
+  'daemon_down',
+  'git_bare',
+  'false_needs_input',
+  'run_stale',
+  'outcome_invalid',
+]);
+
+/**
+ * @param {import('./health.js').HealthReason[]} reasons
+ */
+function hasImmediateHealReason(reasons) {
+  return reasons.some((r) => IMMEDIATE_HEAL_REASON_CODES.has(r.code));
+}
+
+/**
+ * @param {number} strikes
+ */
+function degradedStrikesMet(strikes) {
+  return strikes >= healStrikes();
+}
+
 export function shouldSpawnHealJudge(input) {
   const { health, snap, softHints, playbookRemaining } = input;
   const strikes = Number(input.strikes) || 0;
   if (ciMainGuardHealGated(health, snap, strikes)) {
     return false;
   }
+  const hardReasons = [...(health.reasons || []), ...playbookRemaining];
   if (playbookRemaining.length > 0) {
-    return true;
+    return hasImmediateHealReason(playbookRemaining) || degradedStrikesMet(strikes);
   }
   if (health.verdict === 'degraded') {
-    return true;
+    return hasImmediateHealReason(hardReasons) || degradedStrikesMet(strikes);
   }
   if (softHints.length > 0) {
     return true;
