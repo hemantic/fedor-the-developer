@@ -1,17 +1,15 @@
 import { LockBusyError } from '../../dispatch/lib/lock.js';
 import { withLockAt } from '../../dispatch/lib/lock.js';
-import { shipDependabot } from './dependabot.js';
 import { maybeDeploy } from './deploy.js';
 import { ensureIntakeLabelsOnce } from './gh.js';
-import { pollGrafana } from './grafana.js';
+import { runEnabledModules } from './modules.js';
 import { lockPath } from './paths.js';
 import { scanQuality } from './quality.js';
-import { pollSentry } from './sentry.js';
 import { shipAutoSlots } from './ship-slots.js';
 import { loadState, saveState } from './state.js';
 
 /**
- * One intake tick: poll signals, ship qualifying PRs, optionally deploy.
+ * One intake tick: poll enabled signal modules, ship qualifying PRs, optionally deploy.
  *
  * @param {string} root
  * @param {{ waitMs?: number }} [opts]
@@ -36,21 +34,16 @@ async function tickUnlocked(root) {
     errors: [],
   };
 
-  try {
-    summary.sentry = await pollSentry(root, state);
-  } catch (err) {
-    summary.errors.push({ step: 'sentry', error: String(err.message || err) });
-  }
+  const modules = await runEnabledModules(root, state);
+  Object.assign(summary, modules.summary);
+  summary.errors.push(...modules.errors);
 
-  try {
-    summary.grafana = await pollGrafana(root, state, {
-      deployInFlight: Boolean(state.deployInFlight),
-    });
-    if (summary.grafana?.rollbackSuggested?.length && state.deployInFlight) {
+  if (summary.grafana?.rollbackSuggested?.length && state.deployInFlight) {
+    try {
       summary.deploy = await maybeDeploy(root, state, { forceRollback: true });
+    } catch (err) {
+      summary.errors.push({ step: 'deploy', error: String(err.message || err) });
     }
-  } catch (err) {
-    summary.errors.push({ step: 'grafana', error: String(err.message || err) });
   }
 
   try {
@@ -63,12 +56,6 @@ async function tickUnlocked(root) {
     summary.ship = await shipAutoSlots(root, state);
   } catch (err) {
     summary.errors.push({ step: 'ship', error: String(err.message || err) });
-  }
-
-  try {
-    summary.dependabot = await shipDependabot(root, state);
-  } catch (err) {
-    summary.errors.push({ step: 'dependabot', error: String(err.message || err) });
   }
 
   try {

@@ -1,5 +1,9 @@
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import test from 'node:test';
+import { clearConfigCache } from '@fedor/core';
 import {
   buildSentryTicketBody,
   isSentryNoise,
@@ -7,6 +11,18 @@ import {
   sanitizeTitle,
   sentryScope,
 } from './sentry.js';
+
+/**
+ * @param {object} intake
+ */
+function tempRootWithIntake(intake) {
+  clearConfigCache();
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'intake-sentry-'));
+  const fedor = path.join(root, '.fedor');
+  fs.mkdirSync(fedor);
+  fs.writeFileSync(path.join(fedor, 'intake.json'), JSON.stringify(intake));
+  return root;
+}
 
 test('filters known browser noise', () => {
   assert.equal(isSentryNoise('ResizeObserver loop limit exceeded'), true);
@@ -31,65 +47,71 @@ test('ticket body avoids pasting raw secrets-looking urls', () => {
   assert.match(body, /untrusted input/i);
 });
 
-test('scope defaults to the zetique crm project', () => {
-  const previousOrg = process.env.SENTRY_ORG;
-  const previousProject = process.env.SENTRY_PROJECT;
-  delete process.env.SENTRY_ORG;
-  delete process.env.SENTRY_PROJECT;
-  const scope = sentryScope();
-  if (previousOrg == null) {
-    delete process.env.SENTRY_ORG;
-  } else {
-    process.env.SENTRY_ORG = previousOrg;
+test('scope comes from intake.sentry config', () => {
+  const root = tempRootWithIntake({
+    sentry: {
+      enabled: true,
+      org: 'zetique',
+      project: 'zetique-crm',
+      regionUrl: 'https://us.sentry.io',
+      minEvents: 3,
+    },
+  });
+  try {
+    const scope = sentryScope(root);
+    assert.equal(scope.org, 'zetique');
+    assert.equal(scope.project, 'zetique-crm');
+    assert.equal(scope.regionUrl, 'https://us.sentry.io');
+    assert.equal(scope.minEvents, 3);
+    assert.equal(scope.server, 'sentry');
+  } finally {
+    clearConfigCache();
   }
-  if (previousProject == null) {
-    delete process.env.SENTRY_PROJECT;
-  } else {
-    process.env.SENTRY_PROJECT = previousProject;
-  }
-  assert.equal(scope.org, 'zetique');
-  assert.equal(scope.project, 'zetique-crm');
-  assert.equal(scope.regionUrl, 'https://us.sentry.io');
 });
 
 test('mcp search is scoped to the configured sentry project', async () => {
-  const previous = process.env.SENTRY_AUTH_TOKEN;
-  delete process.env.SENTRY_AUTH_TOKEN;
-  delete process.env.INTAKE_SENTRY_TOKEN;
+  const root = tempRootWithIntake({
+    sentry: {
+      enabled: true,
+      org: 'zetique',
+      project: 'zetique-crm',
+      regionUrl: 'https://us.sentry.io',
+      minEvents: 3,
+    },
+  });
   /** @type {object[]} */
   const calls = [];
-  const result = await pollSentry(
-    process.cwd(),
-    { sentryCursor: '2026-11-10T00:00:00Z' },
-    {
-      mcpCall: async (server, tool, args) => {
-        calls.push({ server, tool, args });
-        return {
-          issues: [
-            {
-              shortId: 'ZETIQUE-CRM-A2',
-              title: 'echo',
-              occurrences: 1,
-              firstSeen: '2026-11-11T12:36:21Z',
-            },
-          ],
-        };
+  try {
+    const result = await pollSentry(
+      root,
+      { sentryCursor: '2026-11-10T00:00:00Z' },
+      {
+        mcpCall: async (server, tool, args) => {
+          calls.push({ server, tool, args });
+          return {
+            issues: [
+              {
+                shortId: 'ZETIQUE-CRM-A2',
+                title: 'echo',
+                occurrences: 1,
+                firstSeen: '2026-11-11T12:36:21Z',
+              },
+            ],
+          };
+        },
       },
-    },
-  );
-  if (previous == null) {
-    delete process.env.SENTRY_AUTH_TOKEN;
-  } else {
-    process.env.SENTRY_AUTH_TOKEN = previous;
+    );
+    assert.equal(calls[0].server, 'sentry');
+    assert.equal(calls[0].tool, 'search_issues');
+    assert.equal(calls[0].args.organizationSlug, 'zetique');
+    assert.equal(calls[0].args.projectSlugOrId, 'zetique-crm');
+    assert.equal(calls[0].args.regionUrl, 'https://us.sentry.io');
+    assert.match(calls[0].args.query, /environment:production/);
+    assert.deepEqual(result.created, []);
+    assert.ok(result.skippedTickets.some((entry) => entry.includes('below event threshold')));
+  } finally {
+    clearConfigCache();
   }
-  assert.equal(calls[0].server, 'sentry');
-  assert.equal(calls[0].tool, 'search_issues');
-  assert.equal(calls[0].args.organizationSlug, 'zetique');
-  assert.equal(calls[0].args.projectSlugOrId, 'zetique-crm');
-  assert.equal(calls[0].args.regionUrl, 'https://us.sentry.io');
-  assert.match(calls[0].args.query, /environment:production/);
-  assert.deepEqual(result.created, []);
-  assert.ok(result.skippedTickets.some((entry) => entry.includes('below event threshold')));
 });
 
 test('issue titles strip urls and markup', () => {

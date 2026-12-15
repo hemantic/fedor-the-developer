@@ -1,8 +1,10 @@
 import { execFileSync } from 'node:child_process';
-import { fetchJson, fetchText } from './http.js';
+import { getFedorConfig } from '@fedor/core';
+import { fetchText } from './http.js';
 import { createIssue, ghJson } from './gh.js';
-import { grafanaConfig } from './grafana.js';
+import { grafanaScope } from './grafana.js';
 import { LABEL_SHIP_REVIEW, LABEL_SOURCE_GRAFANA } from './labels.js';
+import { callMcpTool, McpAuthError } from './mcp.js';
 import { autoDeployEnabled } from './paths.js';
 import { saveState } from './state.js';
 
@@ -115,35 +117,63 @@ export function publishImageGreen(root, sha) {
 }
 
 /**
- * @param {{ fetchImpl?: typeof fetchText }} [opts]
+ * @param {{ root?: string, fetchImpl?: typeof fetchText }} [opts]
  */
 export async function checkAppUp(opts = {}) {
+  const root = opts.root || process.cwd();
+  const healthUrl = getFedorConfig(root).intake.deploy.healthUrl;
+  if (!healthUrl) {
+    return false;
+  }
   const fetchImpl = opts.fetchImpl || fetchText;
-  const text = await fetchImpl('https://app.zetique.com/up', { soft: true, timeoutMs: 20_000 });
+  const text = await fetchImpl(healthUrl, { soft: true, timeoutMs: 20_000 });
   return Boolean(text != null);
 }
 
 /**
- * @param {{ fetchImpl?: typeof fetchJson, requireProbe?: boolean }} [opts]
+ * Probe production via the harness Grafana MCP server (same module as alert intake).
+ *
+ * @param {{ root?: string, mcpCall?: typeof callMcpTool, requireProbe?: boolean }} [opts]
  */
 export async function checkProbeSuccess(opts = {}) {
-  const config = grafanaConfig();
-  if (!config) {
+  const root = opts.root || process.cwd();
+  const cfg = getFedorConfig(root);
+  const scope = grafanaScope(root);
+  const promql = cfg.intake.deploy.promqlProbe;
+  if (!scope.enabled || !promql) {
     if (opts.requireProbe) {
-      return { ok: false, reason: 'GRAFANA token required for auto-deploy probe check' };
+      return { ok: false, reason: 'Grafana module or promqlProbe required for auto-deploy probe check' };
     }
-    return { ok: true, skipped: 'no grafana token; probe check skipped' };
+    return { ok: true, skipped: 'grafana probe skipped (module disabled or no promqlProbe)' };
   }
-  const fetchImpl = opts.fetchImpl || fetchJson;
-  const query = encodeURIComponent('probe_success{probe_name="zetique-crm-prod"}');
-  const url = `${config.url}/api/v1/query?query=${query}`;
-  const payload = /** @type {any} */ (
-    await fetchImpl(url, {
-      headers: { Authorization: `Bearer ${config.token}`, Accept: 'application/json' },
-      soft: true,
-    })
-  );
-  const value = payload?.data?.result?.[0]?.value?.[1];
+
+  const mcpCall = opts.mcpCall || callMcpTool;
+  let payload;
+  try {
+    payload = await mcpCall(
+      scope.server,
+      'grafana_api_request',
+      {
+        endpoint: `/api/v1/query?query=${encodeURIComponent(promql)}`,
+        method: 'GET',
+      },
+      { repoRoot: root },
+    );
+  } catch (error) {
+    if (
+      error instanceof McpAuthError ||
+      error?.code === 'MCP_MISSING' ||
+      error?.code === 'MCP_AUTH'
+    ) {
+      if (opts.requireProbe) {
+        return { ok: false, reason: error.message || 'Grafana MCP unavailable' };
+      }
+      return { ok: true, skipped: error.message || 'Grafana MCP unavailable' };
+    }
+    throw error;
+  }
+
+  const value = unwrapPromQueryValue(payload);
   if (value == null) {
     return { ok: false, reason: 'probe_success metric missing' };
   }
@@ -151,6 +181,20 @@ export async function checkProbeSuccess(opts = {}) {
     ok: String(value) === '1',
     reason: String(value) === '1' ? null : `probe_success=${value}`,
   };
+}
+
+/**
+ * @param {any} payload
+ */
+function unwrapPromQueryValue(payload) {
+  const layers = [payload, payload?.data, payload?.data?.data];
+  for (const layer of layers) {
+    const value = layer?.data?.result?.[0]?.value?.[1] ?? layer?.result?.[0]?.value?.[1];
+    if (value != null) {
+      return value;
+    }
+  }
+  return null;
 }
 
 /**
@@ -248,8 +292,8 @@ export async function maybeDeploy(root, state, opts = {}) {
     saveState(state, root);
     deployStarted = true;
     runDeployProd(root, tag);
-    const up = await checkAppUp();
-    const probe = await checkProbeSuccess({ requireProbe: true });
+    const up = await checkAppUp({ root });
+    const probe = await checkProbeSuccess({ root, requireProbe: true });
     if (!up || !probe.ok) {
       return rollback(
         root,

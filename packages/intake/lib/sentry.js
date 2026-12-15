@@ -1,38 +1,21 @@
-import { intakeSources } from '../sources.js';
-import { fetchJson } from './http.js';
+import { getFedorConfig } from '@fedor/core';
 import { upsertIntakeIssue } from './issues.js';
 import { callMcpTool, McpAuthError } from './mcp.js';
-import { sentryEventThreshold } from './paths.js';
 
 /**
- * @returns {{ org: string, project: string, host: string, server: string, regionUrl: string }}
+ * @param {string} [root]
+ * @returns {{ org: string, project: string, host: string, server: string, regionUrl: string, minEvents: number }}
  */
-export function sentryScope() {
+export function sentryScope(root = process.cwd()) {
+  const sentry = getFedorConfig(root).intake.sentry;
   return {
-    org:
-      process.env.SENTRY_ORG ||
-      process.env.INTAKE_SENTRY_ORG ||
-      intakeSources.sentry.organizationSlug,
-    project:
-      process.env.SENTRY_PROJECT ||
-      process.env.INTAKE_SENTRY_PROJECT ||
-      intakeSources.sentry.project,
-    host: (
-      process.env.SENTRY_HOST ||
-      process.env.INTAKE_SENTRY_HOST ||
-      intakeSources.sentry.regionUrl
-    ).replace(/\/$/, ''),
-    server: intakeSources.sentry.server,
-    regionUrl: intakeSources.sentry.regionUrl,
+    org: sentry.org || '',
+    project: sentry.project || '',
+    host: (sentry.host || 'https://sentry.io').replace(/\/$/, ''),
+    server: sentry.server || 'sentry',
+    regionUrl: sentry.regionUrl || sentry.host || '',
+    minEvents: sentry.minEvents ?? 1,
   };
-}
-
-export function sentryConfig() {
-  const token = process.env.SENTRY_AUTH_TOKEN || process.env.INTAKE_SENTRY_TOKEN || '';
-  if (!token) {
-    return null;
-  }
-  return { token, ...sentryScope() };
 }
 
 /**
@@ -115,20 +98,20 @@ export function sanitizeTitle(title) {
 
 /**
  * Poll Sentry for new unresolved production issues and open GitHub tickets.
- * Project scope comes from `sources.js`. A REST token is optional; otherwise
- * the named Sentry MCP server is called.
+ * Project scope comes from `intake.sentry` in fedor config. Auth is the harness
+ * MCP server named by `intake.sentry.server`.
  *
  * @param {string} root
  * @param {import('./state.js').IntakeState} state
- * @param {{ fetchImpl?: typeof fetchJson, mcpCall?: typeof callMcpTool }} [opts]
+ * @param {{ mcpCall?: typeof callMcpTool }} [opts]
  */
 export async function pollSentry(root, state, opts = {}) {
-  const scope = sentryScope();
+  const scope = sentryScope(root);
   const since = state.sentryCursor || new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
   const search = `is:unresolved environment:production firstSeen:>${since}`;
   let issues;
   try {
-    issues = await loadSentryIssues(scope, search, opts);
+    issues = await loadSentryIssues(scope, search, opts, root);
   } catch (error) {
     if (
       error instanceof McpAuthError ||
@@ -140,7 +123,7 @@ export async function pollSentry(root, state, opts = {}) {
     throw error;
   }
 
-  const threshold = sentryEventThreshold();
+  const threshold = scope.minEvents;
   /** @type {number[]} */
   const created = [];
   /** @type {number[]} */
@@ -195,33 +178,15 @@ export async function pollSentry(root, state, opts = {}) {
 /**
  * @param {ReturnType<typeof sentryScope>} scope
  * @param {string} search
- * @param {{ fetchImpl?: typeof fetchJson, mcpCall?: typeof callMcpTool }} opts
+ * @param {{ mcpCall?: typeof callMcpTool }} opts
+ * @param {string} root
  */
-async function loadSentryIssues(scope, search, opts) {
-  if (opts.mcpCall) {
-    return issuesFromMcp(
-      await opts.mcpCall(scope.server, 'search_issues', sentryMcpArgs(scope, search)),
-    );
-  }
-  const config = sentryConfig();
-  if (config) {
-    const fetchImpl = opts.fetchImpl || fetchJson;
-    const url =
-      `${config.host}/api/0/projects/${config.org}/${config.project}/issues/` +
-      `?query=${encodeURIComponent(search)}&sort=date&limit=25`;
-    return fetchImpl(url, {
-      headers: {
-        Authorization: `Bearer ${config.token}`,
-        Accept: 'application/json',
-      },
-      soft: true,
-    });
-  }
-  if (opts.fetchImpl) {
-    return opts.fetchImpl('http://sentry.invalid/issues', { soft: true });
-  }
+async function loadSentryIssues(scope, search, opts, root) {
+  const mcpCall = opts.mcpCall || callMcpTool;
   return issuesFromMcp(
-    await callMcpTool(scope.server, 'search_issues', sentryMcpArgs(scope, search)),
+    await mcpCall(scope.server, 'search_issues', sentryMcpArgs(scope, search), {
+      repoRoot: root,
+    }),
   );
 }
 

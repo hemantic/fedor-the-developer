@@ -1,23 +1,21 @@
-import { intakeSources } from '../sources.js';
-import { fetchJson } from './http.js';
+import { getFedorConfig } from '@fedor/core';
 import { GRAFANA_PROD_APP_ALERTS, GRAFANA_PROD_INFRA_ALERTS } from './grafana-prod-alerts.js';
 import { upsertIntakeIssue } from './issues.js';
 import { callMcpTool, McpAuthError } from './mcp.js';
 
 /**
- * @returns {{ url: string, token: string } | null}
+ * @param {string} [root]
+ * @returns {{ server: string, url: string, app: string, composeProject: string, enabled: boolean }}
  */
-export function grafanaConfig() {
-  const url = (
-    process.env.GRAFANA_URL ||
-    process.env.INTAKE_GRAFANA_URL ||
-    'https://grafana.sre.i890.ru'
-  ).replace(/\/$/, '');
-  const token = process.env.GRAFANA_SERVICE_ACCOUNT_TOKEN || process.env.INTAKE_GRAFANA_TOKEN || '';
-  if (!token) {
-    return null;
-  }
-  return { url, token };
+export function grafanaScope(root = process.cwd()) {
+  const grafana = getFedorConfig(root).intake.grafana;
+  return {
+    server: grafana.server || 'grafana',
+    url: (grafana.url || '').replace(/\/$/, ''),
+    app: grafana.app || '',
+    composeProject: grafana.composeProject || '',
+    enabled: Boolean(grafana.enabled),
+  };
 }
 
 /**
@@ -99,12 +97,12 @@ export function buildGrafanaTicketBody(alert, kind) {
  * @param {object} alert
  * @param {{ app?: string, composeProject?: string }} [scope]
  */
-export function alertInScope(alert, scope = intakeSources.grafana) {
+export function alertInScope(alert, scope) {
   const labels = alert.labels || {};
-  if (scope.app && labels.app === scope.app) {
+  if (scope?.app && labels.app === scope.app) {
     return true;
   }
-  return Boolean(scope.composeProject && labels.compose_project === scope.composeProject);
+  return Boolean(scope?.composeProject && labels.compose_project === scope.composeProject);
 }
 
 /**
@@ -129,12 +127,13 @@ export function extractGrafanaAlerts(payload) {
 /**
  * @param {string} root
  * @param {import('./state.js').IntakeState} state
- * @param {{ fetchImpl?: typeof fetchJson, mcpCall?: typeof callMcpTool, deployInFlight?: boolean }} [opts]
+ * @param {{ mcpCall?: typeof callMcpTool, deployInFlight?: boolean }} [opts]
  */
 export async function pollGrafana(root, state, opts = {}) {
+  const scope = grafanaScope(root);
   let payload;
   try {
-    payload = await loadGrafanaPayload(opts);
+    payload = await loadGrafanaPayload(scope, opts, root);
   } catch (error) {
     if (
       error instanceof McpAuthError ||
@@ -166,7 +165,7 @@ export async function pollGrafana(root, state, opts = {}) {
     const fingerprint = String(alert.fingerprint || name);
     const labels = alert.labels || {};
 
-    if (!alertInScope(alert)) {
+    if (!alertInScope(alert, scope)) {
       skippedTickets.push(`scope:${name}`);
       continue;
     }
@@ -213,33 +212,19 @@ function emptyGrafana(skipped) {
 }
 
 /**
- * @param {{ fetchImpl?: typeof fetchJson, mcpCall?: typeof callMcpTool }} opts
+ * @param {ReturnType<typeof grafanaScope>} scope
+ * @param {{ mcpCall?: typeof callMcpTool }} opts
+ * @param {string} root
  */
-async function loadGrafanaPayload(opts) {
-  if (opts.mcpCall) {
-    return opts.mcpCall(intakeSources.grafana.server, 'grafana_api_request', {
+async function loadGrafanaPayload(scope, opts, root) {
+  const mcpCall = opts.mcpCall || callMcpTool;
+  return mcpCall(
+    scope.server,
+    'grafana_api_request',
+    {
       endpoint: '/api/prometheus/grafana/api/v1/alerts',
       method: 'GET',
-    });
-  }
-  const config = grafanaConfig();
-  if (config) {
-    const fetchImpl = opts.fetchImpl || fetchJson;
-    return fetchImpl(`${config.url}/api/prometheus/grafana/api/v1/alerts`, {
-      headers: {
-        Authorization: `Bearer ${config.token}`,
-        Accept: 'application/json',
-      },
-      soft: true,
-    });
-  }
-  if (opts.fetchImpl) {
-    return opts.fetchImpl('http://grafana.invalid/api/prometheus/grafana/api/v1/alerts', {
-      soft: true,
-    });
-  }
-  return callMcpTool(intakeSources.grafana.server, 'grafana_api_request', {
-    endpoint: '/api/prometheus/grafana/api/v1/alerts',
-    method: 'GET',
-  });
+    },
+    { repoRoot: root },
+  );
 }

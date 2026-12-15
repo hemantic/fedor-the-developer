@@ -69,4 +69,19 @@ test('zetique example profile keeps CRM hooks and its own service name', () => {
   assert.equal(cfg.intake.serviceName, 'com.zetique-crm.intake');
   assert.equal(cfg.stateMachine.ciGate.workflowName, 'Quality');
   assert.equal(cfg.intake.sentry.project, 'zetique-crm');
+  assert.equal(cfg.intake.sentry.regionUrl, 'https://us.sentry.io');
+  assert.equal(cfg.intake.grafana.app, 'zetique-crm');
+  assert.equal(cfg.intake.grafana.composeProject, 'zetique-crm-prod');
+  assert.equal(cfg.intake.dependabot.enabled, true);
+});
+
+test('defaults keep dependabot on and external inputs off', () => {
+  clearConfigCache();
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'fedor-cfg-dep-'));
+  const cfg = loadFedorConfig(tmp, { skillDefaultsDir: defaultsDir() });
+  assert.equal(cfg.intake.dependabot.enabled, true);
+  assert.equal(cfg.intake.sentry.enabled, false);
+  assert.equal(cfg.intake.grafana.enabled, false);
+  assert.equal(cfg.intake.sentry.server, 'sentry');
+  assert.equal(cfg.intake.grafana.server, 'grafana');
 });

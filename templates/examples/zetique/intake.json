@@ -2,13 +2,22 @@
   "serviceName": "com.zetique-crm.intake",
   "sentry": {
     "enabled": true,
+    "server": "sentry",
     "org": "zetique",
-    "project": "zetique-crm"
+    "project": "zetique-crm",
+    "regionUrl": "https://us.sentry.io",
+    "minEvents": 3
   },
   "grafana": {
     "enabled": true,
+    "server": "grafana",
     "url": "https://grafana.sre.i890.ru",
+    "app": "zetique-crm",
+    "composeProject": "zetique-crm-prod",
     "infraAlertNames": ["ZetiqueSynthetic503", "EndpointDown"]
+  },
+  "dependabot": {
+    "enabled": true
   },
   "quality": {
     "enabled": true,

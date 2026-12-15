@@ -1,6 +1,7 @@
 {
   "sentry": { "enabled": false },
   "grafana": { "enabled": false },
+  "dependabot": { "enabled": true },
   "quality": { "enabled": false },
   "deploy": { "enabled": false }
 }

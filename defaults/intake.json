@@ -17,14 +17,22 @@
   },
   "grafana": {
     "enabled": false,
+    "server": "grafana",
     "url": "",
+    "app": "",
+    "composeProject": "",
     "infraAlertNames": []
   },
   "sentry": {
     "enabled": false,
+    "server": "sentry",
     "host": "https://sentry.io",
+    "regionUrl": "",
     "org": "",
     "project": "",
     "minEvents": 1
+  },
+  "dependabot": {
+    "enabled": true
   }
 }

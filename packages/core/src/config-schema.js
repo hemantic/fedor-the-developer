@@ -104,16 +104,25 @@ export const DeploySchema = z.object({
 
 export const GrafanaSchema = z.object({
   enabled: z.boolean().default(false),
+  server: z.string().default('grafana'),
   url: z.string().default(''),
+  app: z.string().default(''),
+  composeProject: z.string().default(''),
   infraAlertNames: z.array(z.string()).default([]),
 });
 
 export const SentrySchema = z.object({
   enabled: z.boolean().default(false),
+  server: z.string().default('sentry'),
   host: z.string().default('https://sentry.io'),
+  regionUrl: z.string().default(''),
   org: z.string().default(''),
   project: z.string().default(''),
   minEvents: z.number().int().nonnegative().default(1),
+});
+
+export const DependabotSchema = z.object({
+  enabled: z.boolean().default(true),
 });
 
 export const IntakeSchema = z.object({
@@ -125,6 +134,7 @@ export const IntakeSchema = z.object({
   deploy: DeploySchema.default({}),
   grafana: GrafanaSchema.default({}),
   sentry: SentrySchema.default({}),
+  dependabot: DependabotSchema.default({}),
 });
 
 export const PromptsSchema = z.object({

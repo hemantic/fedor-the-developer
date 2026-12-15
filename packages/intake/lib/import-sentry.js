@@ -4,7 +4,7 @@ import { loadState, saveState } from './state.js';
 
 /**
  * Normalize one issue blob from Sentry MCP (`search_issues` / `get_sentry_resource`)
- * or the REST API into the shape `buildSentryTicketBody` expects.
+ * into the shape `buildSentryTicketBody` expects.
  *
  * @param {object} raw
  */
@@ -28,7 +28,7 @@ export function normalizeSentryIssue(raw) {
 
 /**
  * Import issues collected via the Sentry MCP / `sentry-debug-issue` skill.
- * Prefer this over the REST poller when Cursor MCP is already authenticated.
+ * Use for one-off imports when the Sentry module is off or MCP is unavailable from the daemon.
  *
  * @param {string} root
  * @param {object[]} issues

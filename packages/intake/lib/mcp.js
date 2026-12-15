@@ -2,7 +2,6 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { cursorMcpBearer } from './cursor-auth.js';
 
 export class McpAuthError extends Error {
   /**
@@ -77,21 +76,59 @@ function encodeMessage(message) {
 }
 
 /**
+ * Resolve a named MCP server from harness config. Auth credentials belong in
+ * the server definition (stdio env or HTTP headers) — intake never decrypts
+ * IDE OAuth stores.
+ *
+ * Search order: INTAKE_MCP_CONFIG, ~/.cursor/mcp.json, Cursor plugin cache,
+ * ~/.claude.json, `<repo>/.mcp.json`. First match wins.
+ *
  * @param {string} name
- * @param {{ home?: string, configPath?: string }} [opts]
+ * @param {{ home?: string, configPath?: string, repoRoot?: string }} [opts]
  */
 export function resolveMcpServer(name, opts = {}) {
   const home = opts.home || os.homedir();
-  const configPath =
-    opts.configPath || process.env.INTAKE_MCP_CONFIG || path.join(home, '.cursor', 'mcp.json');
-  const fromFile = readServer(configPath, name);
-  if (fromFile) {
-    return fromFile;
+  for (const file of mcpConfigCandidates(home, opts)) {
+    const found = readServer(file, name);
+    if (found) {
+      return found;
+    }
   }
+  return null;
+}
+
+/**
+ * @param {string} home
+ * @param {{ configPath?: string, repoRoot?: string }} opts
+ * @returns {string[]}
+ */
+function mcpConfigCandidates(home, opts) {
+  /** @type {string[]} */
+  const files = [];
+  const explicit = opts.configPath || process.env.INTAKE_MCP_CONFIG;
+  if (explicit) {
+    files.push(explicit);
+  }
+  files.push(path.join(home, '.cursor', 'mcp.json'));
+  files.push(...pluginMcpConfigPaths(home));
+  files.push(path.join(home, '.claude.json'));
+  if (opts.repoRoot) {
+    files.push(path.join(opts.repoRoot, '.mcp.json'));
+  }
+  return files;
+}
+
+/**
+ * @param {string} home
+ * @returns {string[]}
+ */
+function pluginMcpConfigPaths(home) {
   const cache = path.join(home, '.cursor', 'plugins', 'cache', 'cursor-public');
   if (!fs.existsSync(cache)) {
-    return null;
+    return [];
   }
+  /** @type {string[]} */
+  const files = [];
   for (const vendor of fs.readdirSync(cache)) {
     const vendorDir = path.join(cache, vendor);
     let versions = [];
@@ -101,13 +138,10 @@ export function resolveMcpServer(name, opts = {}) {
       continue;
     }
     for (const version of versions) {
-      const found = readServer(path.join(vendorDir, version, 'mcp.json'), name);
-      if (found) {
-        return found;
-      }
+      files.push(path.join(vendorDir, version, 'mcp.json'));
     }
   }
-  return null;
+  return files;
 }
 
 /**
@@ -118,7 +152,12 @@ function readServer(file, name) {
   if (!fs.existsSync(file)) {
     return null;
   }
-  const parsed = JSON.parse(fs.readFileSync(file, 'utf8'));
+  let parsed;
+  try {
+    parsed = JSON.parse(fs.readFileSync(file, 'utf8'));
+  } catch {
+    return null;
+  }
   const server = parsed?.mcpServers?.[name];
   if (!server) {
     return null;
@@ -153,7 +192,7 @@ export function unwrapToolResult(result) {
  * @param {string} serverName
  * @param {string} toolName
  * @param {object} args
- * @param {{ home?: string, configPath?: string, server?: object, useCursorAuth?: boolean, fetchImpl?: typeof fetch, spawnImpl?: typeof spawn }} [opts]
+ * @param {{ home?: string, configPath?: string, repoRoot?: string, server?: object, fetchImpl?: typeof fetch, spawnImpl?: typeof spawn }} [opts]
  */
 export async function callMcpTool(serverName, toolName, args, opts = {}) {
   const server = opts.server || resolveMcpServer(serverName, opts);
@@ -165,9 +204,7 @@ export async function callMcpTool(serverName, toolName, args, opts = {}) {
     throw error;
   }
   if (server.url) {
-    return callHttp(server, toolName, args, opts.fetchImpl || fetch, {
-      useCursorAuth: opts.useCursorAuth ?? !opts.fetchImpl,
-    });
+    return callHttp(server, toolName, args, opts.fetchImpl || fetch);
   }
   if (!server.command) {
     const error = /** @type {NodeJS.ErrnoException} */ (
@@ -184,20 +221,13 @@ export async function callMcpTool(serverName, toolName, args, opts = {}) {
  * @param {string} toolName
  * @param {object} args
  * @param {typeof fetch} fetchImpl
- * @param {{ useCursorAuth?: boolean }} [opts]
  */
-async function callHttp(server, toolName, args, fetchImpl, opts = {}) {
+async function callHttp(server, toolName, args, fetchImpl) {
   const headers = {
     'Content-Type': 'application/json',
     Accept: 'application/json, text/event-stream',
     ...(server.headers || {}),
   };
-  if (!headers.Authorization && !headers.authorization && opts.useCursorAuth !== false) {
-    const token = await cursorMcpBearer(server.url);
-    if (token) {
-      headers.Authorization = `Bearer ${token}`;
-    }
-  }
   const opened = await postRpc(fetchImpl, server, headers, {
     jsonrpc: '2.0',
     id: 1,
@@ -205,7 +235,7 @@ async function callHttp(server, toolName, args, fetchImpl, opts = {}) {
     params: {
       protocolVersion: '2024-11-05',
       capabilities: {},
-      clientInfo: { name: 'zetique-intake', version: '1' },
+      clientInfo: { name: 'fedor-intake', version: '1' },
     },
   });
   const session = opened.session;
@@ -362,7 +392,7 @@ function callStdio(server, toolName, args, spawnImpl) {
       await request(1, 'initialize', {
         protocolVersion: '2024-11-05',
         capabilities: {},
-        clientInfo: { name: 'zetique-intake', version: '1' },
+        clientInfo: { name: 'fedor-intake', version: '1' },
       });
       child.stdin.write(encodeMessage({ jsonrpc: '2.0', method: 'notifications/initialized' }));
       const result = await request(2, 'tools/call', { name: toolName, arguments: args });

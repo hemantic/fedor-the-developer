@@ -54,6 +54,32 @@ test('resolves a user server before a plugin server', () => {
   assert.equal(resolveMcpServer('missing', { home }), null);
 });
 
+test('falls back to Claude and repo mcp configs', () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'intake-mcp-claude-'));
+  const repoRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'intake-mcp-repo-'));
+  fs.writeFileSync(
+    path.join(home, '.claude.json'),
+    JSON.stringify({ mcpServers: { sentry: { command: 'npx', args: ['@sentry/mcp'] } } }),
+  );
+  fs.writeFileSync(
+    path.join(repoRoot, '.mcp.json'),
+    JSON.stringify({
+      mcpServers: {
+        grafana: {
+          url: 'https://grafana.example/mcp',
+          headers: { Authorization: 'Bearer glsa_test' },
+        },
+      },
+    }),
+  );
+  assert.equal(resolveMcpServer('sentry', { home }).command, 'npx');
+  assert.equal(resolveMcpServer('grafana', { home, repoRoot }).url, 'https://grafana.example/mcp');
+  assert.equal(
+    resolveMcpServer('grafana', { home, repoRoot }).headers.Authorization,
+    'Bearer glsa_test',
+  );
+});
+
 test('http 401 is an auth error and does not include the response body', async () => {
   await assert.rejects(
     () =>

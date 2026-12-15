@@ -1,8 +1,8 @@
 # @fedor/intake
 
-Signal intake and ship gate ported from Zetique CRM `scripts/intake`: Sentry,
-Grafana, quality scan, `ship:auto` enqueue onto the dispatch merge queue,
-Dependabot, optional deploy train.
+Signal intake and ship gate ported from Zetique CRM `scripts/intake`: pluggable
+Sentry / Grafana / Dependabot inputs, quality scan, `ship:auto` enqueue onto the
+dispatch merge queue, optional deploy train.
 
 ```bash
 export FEDOR_REPO_ROOT=/path/to/target/checkout
@@ -15,7 +15,21 @@ Launchd label defaults to `com.<app>.intake` (`intake.serviceName` in
 State sits next to dispatch: `~/.fedor/worktrees/<app>/.intake` (or
 `~/.cursor/worktrees/<app>/.intake` when the profile uses `worktreesBase: cursor`).
 
-Ship rules are the current Zetique policy in `lib/ship-gate.js`. Project
-sources (Sentry org, Grafana alerts) are `sources.js`.
+## Modules
+
+External inputs are toggled in `intake.json`:
+
+| Module       | Config key              | Access                                      |
+| ------------ | ----------------------- | ------------------------------------------- |
+| Sentry       | `sentry.enabled`        | Harness MCP server (`sentry.server`)        |
+| Grafana      | `grafana.enabled`       | Harness MCP server (`grafana.server`)       |
+| Dependabot   | `dependabot.enabled`    | GitHub via `gh` (same as dispatch)          |
+
+Auth for Sentry/Grafana lives in the harness MCP definition (`mcp.json`: stdio
+`env` or HTTP `headers`). Intake never stores or refreshes OAuth tokens. Scope
+(org, project, Grafana `app` labels) is also in `intake.json` — see
+`templates/examples/zetique/intake.json`.
+
+Ship rules are the current Zetique policy in `lib/ship-gate.js`.
 
 Operator skill: `skills/intake-loop`.

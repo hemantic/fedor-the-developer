@@ -73,11 +73,6 @@ export function maxOpenIntakeIssues() {
   return Number.isFinite(n) && n > 0 ? n : 3;
 }
 
-export function sentryEventThreshold() {
-  const n = Number.parseInt(process.env.INTAKE_SENTRY_MIN_EVENTS ?? '3', 10);
-  return Number.isFinite(n) && n > 0 ? n : 3;
-}
-
 export function autoDeployEnabled() {
   const value = process.env.INTAKE_AUTO_DEPLOY ?? '';
   return value === '1' || value.toLowerCase() === 'true' || value.toLowerCase() === 'yes';
