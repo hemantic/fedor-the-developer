@@ -58,6 +58,7 @@ prepush, and dev commands and stores state under `~/.cursor/worktrees`.
 ```bash
 make dispatch-install REPO=/path/to/zetique-crm
 make dispatch-status REPO=/path/to/zetique-crm
+make dispatch-fleet
 make dispatch-foreground REPO=/path/to/zetique-crm
 make dispatch-uninstall REPO=/path/to/zetique-crm
 ```
@@ -73,6 +74,8 @@ worktree registry. Reinstalling does not boot out a unit that is already
 loaded under the old shared name.
 
 ```bash
+node packages/dispatch/cli.js fleet
+node packages/dispatch/cli.js fleet com.zetique-crm.dispatch
 node packages/dispatch/cli.js status
 node packages/dispatch/cli.js health [--json]
 node packages/dispatch/cli.js why <issue>
@@ -85,9 +88,12 @@ node packages/dispatch/cli.js daemon logs
 node packages/dispatch/cli.js daemon uninstall
 ```
 
-`status` prints daemon health, main-guard, merge-queue depth, slots, and the
-needs-you list. `health` prints a read-only pipeline verdict (does not launch
-heal or rewrite metrics). `why` prints the event log for one issue.
+`fleet` lists every dispatcher on this machine (units + `~/.fedor/dispatchers.json`)
+without needing `REPO` or the current directory. A label or unique path suffix
+prints full `status` for that checkout. `status` prints daemon health,
+main-guard, merge-queue depth, slots, and the needs-you list for one repo.
+`health` prints a read-only pipeline verdict (does not launch heal or rewrite
+metrics). `why` prints the event log for one issue.
 
 ## Capacity and rate limits
 

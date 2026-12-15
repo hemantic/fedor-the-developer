@@ -8,6 +8,12 @@ PROFILE="${PROFILE:-zetique}"
 REPO="${REPO:-${FEDOR_REPO_ROOT:-}}"
 CMD="${1:-status}"
 
+# Machine-wide overview: no REPO / profile required.
+if [[ "$CMD" == "fleet" ]]; then
+  shift || true
+  exec node "$ROOT/packages/dispatch/cli.js" fleet "$@"
+fi
+
 if [[ -z "$REPO" ]]; then
   echo "Set REPO or FEDOR_REPO_ROOT to the target checkout." >&2
   echo "Example: REPO=/path/to/zetique-crm $0 install" >&2
@@ -41,6 +47,7 @@ case "$CMD" in
     ;;
   *)
     echo "Usage: PROFILE=zetique REPO=/path/to/checkout $0 install|uninstall|status|daemon-status|foreground" >&2
+    echo "       $0 fleet [label-or-path] [--json] [--queue]" >&2
     exit 1
     ;;
 esac

@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
+import { registerFleetEntry, unregisterFleetEntry } from './fleet.js';
 import { ensureDispatchLabels } from './gh.js';
 import { observeAfterTick } from './heal.js';
 import { LockBusyError, pidAlive } from './lock.js';
@@ -119,12 +120,23 @@ function sleepInterruptible(ms, shouldStop) {
 
 /**
  * Loop until SIGTERM. launchd restarts the process if it exits.
+ * Foreground runs (no unit file) register in ~/.fedor/dispatchers.json so
+ * `fleet` can see them without a service manager.
  *
  * @param {string} root
  */
 export async function runDaemon(root) {
   loadProjectEnv(root);
   ensureDispatchLabels(root);
+  const foreground = !fs.existsSync(unitPaths(root).daemon);
+  if (foreground) {
+    registerFleetEntry({
+      root,
+      label: labelFor(root),
+      configDir: process.env.FEDOR_CONFIG_DIR || null,
+      mode: 'foreground',
+    });
+  }
   let stop = false;
   const requestStop = () => {
     stop = true;
@@ -133,51 +145,61 @@ export async function runDaemon(root) {
   process.on('SIGINT', requestStop);
   writeHeartbeat(root, { startedAt: new Date().toISOString(), lastTickAt: null });
 
-  while (!stop) {
-    const started = Date.now();
-    /** @type {'ok'|'error'|'lock_skip'|'rate_limited'} */
-    let tickResult = 'ok';
-    /** @type {Record<string, any>} */
-    let summary = {};
-    try {
-      summary = await tick(root, { waitMs: 0 });
-      if (summary.rateLimited) {
-        tickResult = 'rate_limited';
+  try {
+    while (!stop) {
+      const started = Date.now();
+      /** @type {'ok'|'error'|'lock_skip'|'rate_limited'} */
+      let tickResult = 'ok';
+      /** @type {Record<string, any>} */
+      let summary = {};
+      try {
+        summary = await tick(root, { waitMs: 0 });
+        if (summary.rateLimited) {
+          tickResult = 'rate_limited';
+        }
+        console.log(JSON.stringify({ at: new Date().toISOString(), ...summary }));
+      } catch (err) {
+        if (err instanceof LockBusyError) {
+          tickResult = 'lock_skip';
+          summary = { skipped: 'lock' };
+          console.log(JSON.stringify({ at: new Date().toISOString(), skipped: 'lock' }));
+        } else {
+          tickResult = 'error';
+          summary = { errors: [{ step: 'tick', error: err?.message || String(err) }] };
+          console.error(err?.message || err);
+        }
       }
-      console.log(JSON.stringify({ at: new Date().toISOString(), ...summary }));
-    } catch (err) {
-      if (err instanceof LockBusyError) {
-        tickResult = 'lock_skip';
-        summary = { skipped: 'lock' };
-        console.log(JSON.stringify({ at: new Date().toISOString(), skipped: 'lock' }));
-      } else {
-        tickResult = 'error';
-        summary = { errors: [{ step: 'tick', error: err?.message || String(err) }] };
-        console.error(err?.message || err);
-      }
-    }
-    const durationMs = Date.now() - started;
-    writeHeartbeat(root, {
-      lastTickAt: new Date().toISOString(),
-      lastDurationMs: durationMs,
-    });
-    try {
-      observeAfterTick(root, {
-        tickResult,
-        summary,
-        durationMs,
-        claimable: summary.claimable,
+      const durationMs = Date.now() - started;
+      writeHeartbeat(root, {
+        lastTickAt: new Date().toISOString(),
+        lastDurationMs: durationMs,
       });
-    } catch (err) {
-      console.error(`dispatch metrics/heal: ${err?.message || err}`);
+      try {
+        observeAfterTick(root, {
+          tickResult,
+          summary,
+          durationMs,
+          claimable: summary.claimable,
+        });
+      } catch (err) {
+        console.error(`dispatch metrics/heal: ${err?.message || err}`);
+      }
+      try {
+        maybeBackfillParkClass(root);
+      } catch (err) {
+        console.error(`dispatch backfill-park-class: ${err?.message || err}`);
+      }
+      if (!stop) {
+        await sleepInterruptible(tickIntervalMs(), () => stop);
+      }
     }
-    try {
-      maybeBackfillParkClass(root);
-    } catch (err) {
-      console.error(`dispatch backfill-park-class: ${err?.message || err}`);
-    }
-    if (!stop) {
-      await sleepInterruptible(tickIntervalMs(), () => stop);
+  } finally {
+    if (foreground) {
+      try {
+        unregisterFleetEntry(root);
+      } catch {
+        // catalog cleanup is best-effort
+      }
     }
   }
 }
@@ -272,10 +294,15 @@ function installSystemd(root) {
  * @param {string} root
  */
 export function installDaemon(root) {
-  if (process.platform === 'linux') {
-    return installSystemd(root);
-  }
-  return installLaunchd(root);
+  const result =
+    process.platform === 'linux' ? installSystemd(root) : installLaunchd(root);
+  registerFleetEntry({
+    root,
+    label: labelFor(root),
+    configDir: process.env.FEDOR_CONFIG_DIR || null,
+    mode: 'installed',
+  });
+  return result;
 }
 
 /**
@@ -327,6 +354,11 @@ export function uninstallDaemon(root) {
     if (file && fs.existsSync(file)) {
       fs.unlinkSync(file);
     }
+  }
+  try {
+    unregisterFleetEntry(root);
+  } catch {
+    // catalog cleanup is best-effort
   }
   return { daemon: units.daemon, improve: units.improve, timer: units.timer, kind: units.kind };
 }

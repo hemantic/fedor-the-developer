@@ -236,7 +236,7 @@ export function buildStatus(root, opts = {}) {
     rateLimitReason: rateLimitPaused(registry.infra) ? registry.infra.rateLimitReason : null,
     rateLimitRemaining,
     active: activeSlotCount(registry),
-    maxSlots: maxSlots(),
+    maxSlots: maxSlots(root),
     slots,
     needsYou,
     mainGuard: mergeQueue.mainGuard,

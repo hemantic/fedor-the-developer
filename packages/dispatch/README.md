@@ -13,6 +13,9 @@ failure. Self-heal, metrics, and the daily improve job come with it.
 npm install   # from this repo
 make dispatch-install REPO=/path/to/target/checkout PROFILE=zetique
 make dispatch-status REPO=/path/to/target/checkout
+make dispatch-fleet
+node packages/dispatch/cli.js fleet
+node packages/dispatch/cli.js fleet com.zetique-crm.dispatch
 node packages/dispatch/cli.js health
 node packages/dispatch/cli.js why <issue>
 node packages/dispatch/cli.js land <issue>
@@ -29,6 +32,12 @@ is ignored so two projects cannot install the same unit. Installing writes a
 new plist or systemd unit; it does not reload a unit that is already loaded
 under the old shared name. Stop that old unit by hand before relying on the
 new label. On Linux the improve timer is a separate oneshot beside dispatch.
+
+`fleet` (and `make dispatch-fleet`) lists every dispatcher on the machine from
+launchd/systemd units plus `~/.fedor/dispatchers.json`. It does not need
+`REPO` or the current checkout. Pass a label or unique path suffix for the
+full per-repo `status` of one dispatcher. `--queue` adds the GitHub `go`
+queue (off by default).
 
 State directory: `~/.fedor/worktrees/<app>/.dispatch`. Set
 `"worktreesBase": "cursor"` to use `~/.cursor/worktrees` instead. Env vars

@@ -11,6 +11,7 @@ import {
 import { startSlotDev, stopSlotDev } from './lib/dev.js';
 import { ensureTriple } from './lib/ensure-triple.js';
 import { readEvents } from './lib/events.js';
+import { buildFleetReport, fleetMemberStatus, formatFleet } from './lib/fleet.js';
 import { handoff, releaseToAgent } from './lib/handoff.js';
 import { runHealthCommand } from './lib/heal.js';
 import { improveStatus, loadImproveGoals, runImprove, writeImproveGoals } from './lib/improve.js';
@@ -28,6 +29,7 @@ function usage() {
   console.log(`Usage:
   node packages/dispatch/cli.js tick
   node packages/dispatch/cli.js status [--json]
+  node packages/dispatch/cli.js fleet [label-or-path] [--json] [--queue]
   node packages/dispatch/cli.js health [--json]
   node packages/dispatch/cli.js why <issue> [--limit N]
   node packages/dispatch/cli.js chat <agent-id> [--worktree PATH] [--limit N] [--json]
@@ -93,6 +95,27 @@ async function main() {
   if (!cmd || cmd === '--help' || cmd === '-h') {
     usage();
     process.exit(cmd ? 0 : 1);
+  }
+
+  // Machine-wide view: ignore cwd / FEDOR_REPO_ROOT and do not load a project .env.
+  if (cmd === 'fleet') {
+    const selector = process.argv[3] && !process.argv[3].startsWith('--') ? process.argv[3] : null;
+    if (selector) {
+      const detail = fleetMemberStatus(selector, { queue: flag('--queue') });
+      if (flag('--json')) {
+        console.log(JSON.stringify({ member: detail.member, status: detail.status }, null, 2));
+      } else {
+        console.log(detail.text);
+      }
+      return;
+    }
+    const report = buildFleetReport({ queue: flag('--queue') });
+    if (flag('--json')) {
+      console.log(JSON.stringify(report, null, 2));
+    } else {
+      console.log(formatFleet(report));
+    }
+    return;
   }
 
   const root = repoRoot();

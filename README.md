@@ -9,8 +9,9 @@ Claude Code, and other agentskills-compatible harnesses.
 - **Dispatch:** claim issues labeled `go`, provision git worktrees, run agents
   (Cursor SDK or BB), publish, wait for CI, Codex review, and land through a
   merge queue. Includes metrics, self-heal, and a daily improve job.
-- **Intake:** Sentry/Grafana/quality signals → issues; `ship:auto` enqueues
-  land; Dependabot; optional deploy train.
+- **Intake:** Pluggable Sentry/Grafana/Dependabot modules → issues; quality
+  signals; `ship:auto` enqueue; optional deploy train. Auth for Sentry/Grafana
+  is the harness MCP server config.
 
 ## Install
 
@@ -42,6 +43,7 @@ npm install
 # macOS: launchd. Linux: systemd --user. Does not stop a daemon installed from the target repo.
 make dispatch-install REPO=/path/to/zetique-crm
 make dispatch-status REPO=/path/to/zetique-crm
+make dispatch-fleet                                  # every dispatcher on this machine
 make dispatch-foreground REPO=/path/to/zetique-crm   # no service manager
 make dispatch-uninstall REPO=/path/to/zetique-crm
 ```
