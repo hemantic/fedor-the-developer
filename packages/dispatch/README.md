@@ -1,10 +1,11 @@
 # @fedor/dispatch
 
 Local GitHub issue dispatcher, ported from the current Zetique CRM control
-plane (`scripts/dispatch`): claim `go`, provision worktrees, run Cursor SDK
-agents, publish, wait for Quality, review with Codex, and land through the
-merge queue. A red train classifies the Quality failure, may format-repair the
-candidate once, and sends shared `origin/main` failures to a supervisor agent.
+plane (`scripts/dispatch`): claim `go`, provision worktrees, run agents
+(Cursor SDK by default, or BB via `adapters.agent.kind: bb`), publish, wait for
+Quality, review with Codex, and land through the merge queue. A red train
+classifies the Quality failure, may format-repair the candidate once, and sends
+shared `origin/main` failures to a supervisor agent.
 Multi-PR trains bisect only when combining the queued PRs likely caused the
 failure. Self-heal, metrics, and the daily improve job come with it.
 
@@ -35,3 +36,11 @@ State directory: `~/.fedor/worktrees/<app>/.dispatch`. Set
 override the JSON knobs. Phase logic lives in `lib/decide.js`.
 
 Operator skill: `skills/dispatch-loop`.
+
+### BB agent backend
+
+Set `"kind": "bb"` under `adapters.agent` and fill `adapters.agent.bb.provider`
+(required). Fedor still creates the git worktree; BB attaches a thread with
+`--environment <worktree>` so it does not own or delete that directory. Binary
+resolution: `FEDOR_BB_COMMAND`, then `adapters.agent.bb.command`, then `bb` on
+`PATH`, then `~/.bb/bin/bb`. See `templates/.fedor/adapters.bb.json`.

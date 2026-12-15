@@ -15,7 +15,7 @@ import { spawnAgentRun, startAgentRun, stopLocalRun } from '../agent.js';
 import { agentAdapterKind } from '../paths.js';
 
 /**
- * Thin port over the existing spawn/start helpers (SDK or CLI via agentAdapterKind).
+ * Thin port over the existing spawn/start helpers (cursor-sdk, cursor-cli, or bb).
  * @returns {AgentRunnerPort}
  */
 export function createDefaultAgentAdapter() {
@@ -42,6 +42,10 @@ export function createCursorCliAdapter() {
   return createDefaultAgentAdapter();
 }
 
+export function createBbAdapter() {
+  return createDefaultAgentAdapter();
+}
+
 /** @type {AgentRunnerPort | null} */
 let active = null;
 
@@ -53,7 +57,7 @@ export function getAgentRunner(_root = process.cwd()) {
   if (active) {
     return active;
   }
-  // kind is read so config is exercised; both kinds share the same spawn path today
+  // kind selects the watcher inside startAgentRun / spawnAgentRun
   void agentAdapterKind(_root);
   active = createDefaultAgentAdapter();
   return active;

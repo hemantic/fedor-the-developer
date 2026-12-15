@@ -6,9 +6,9 @@ Claude Code, and other agentskills-compatible harnesses.
 
 ## What it does
 
-- **Dispatch:** claim issues labeled `go`, provision git worktrees, run Cursor
-  SDK agents, publish, wait for CI, Codex review, and land through a merge
-  queue. Includes metrics, self-heal, and a daily improve job.
+- **Dispatch:** claim issues labeled `go`, provision git worktrees, run agents
+  (Cursor SDK or BB), publish, wait for CI, Codex review, and land through a
+  merge queue. Includes metrics, self-heal, and a daily improve job.
 - **Intake:** Sentry/Grafana/quality signals → issues; `ship:auto` enqueues
   land; Dependabot; optional deploy train.
 
@@ -66,7 +66,9 @@ Copy starter overlays from `templates/.fedor/`. A Zetique-shaped example lives i
 `templates/examples/zetique/`.
 
 Key knobs: state-machine labels/timeouts/CI gate/`provisionCommand`, adapters
-(`gh` path, `cursor-sdk` vs `cursor-cli`), intake collectors, ship-gate paths.
+(`gh` path, `cursor-sdk` / `cursor-cli` / `bb`), intake collectors, ship-gate paths.
+For BB, copy `templates/.fedor/adapters.bb.json` into `<repo>/.fedor/adapters.json`
+and set `adapters.agent.bb.provider` (for example `codex` or `claude-code`).
 
 ## Packages
 

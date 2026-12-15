@@ -455,6 +455,52 @@ export function agentCliCommand(root = repoRoot()) {
   );
 }
 
+/**
+ * BB adapter settings from `.fedor/adapters.json`.
+ *
+ * @param {string} [root]
+ * @returns {{
+ *   command: string,
+ *   provider: string,
+ *   model: string,
+ *   permissionMode: 'accept-edits'|'auto'|'full',
+ *   projectId: string,
+ *   serverUrl: string,
+ * }}
+ */
+export function bbAdapterConfig(root = repoRoot()) {
+  try {
+    const bb = getFedorConfig(root).adapters.agent.bb || {};
+    return {
+      command: bb.command || 'bb',
+      provider: bb.provider || '',
+      model: bb.model || '',
+      permissionMode: bb.permissionMode || 'full',
+      projectId: bb.projectId || '',
+      serverUrl: bb.serverUrl || '',
+    };
+  } catch {
+    return {
+      command: 'bb',
+      provider: '',
+      model: '',
+      permissionMode: 'full',
+      projectId: '',
+      serverUrl: '',
+    };
+  }
+}
+
+/** Cached BB project id for this dispatch home. @param {string} [root] */
+export function bbProjectCachePath(root = repoRoot()) {
+  return path.join(dispatchHome(root), 'bb-project.json');
+}
+
+/** File lock while ensuring a BB project. @param {string} [root] */
+export function bbProjectLockPath(root = repoRoot()) {
+  return path.join(dispatchHome(root), 'bb-project.lock');
+}
+
 /** @param {string} [root] */
 export function ciGate(root = repoRoot()) {
   return stateMachine(root).ciGate;

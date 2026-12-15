@@ -58,7 +58,7 @@ See `templates/` for a starter `.fedor/` overlay and a Zetique-shaped example.
 ## Adapters
 
 - **GitHub:** `gh` CLI (`adapters.github.command`, or `FEDOR_GH_COMMAND`)
-- **Agent:** `cursor-sdk` (default, needs `CURSOR_API_KEY`) or `cursor-cli` (`adapters.agent.command` / `FEDOR_AGENT_COMMAND`)
+- **Agent:** `cursor-sdk` (default, needs `CURSOR_API_KEY`), `cursor-cli` (`adapters.agent.command` / `FEDOR_AGENT_COMMAND`), or `bb` ([getbb.app](https://getbb.app); set `adapters.agent.bb.provider`, optional `FEDOR_BB_COMMAND`)
 
 ## Repo rules
 

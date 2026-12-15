@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { clearDeadLaunchPid, normalizeRunStatus } from './agent.js';
+import { clearDeadLaunchPid, isInfraRunError, normalizeRunStatus } from './agent.js';
 
 test('clearDeadLaunchPid drops a dead spawn pid without run-meta', () => {
   const slot = { launch: { pid: 4242, startedAt: '2026-01-01T00:00:00.000Z' } };
@@ -30,4 +30,12 @@ test('anything else becomes unknown, so decide can match exhaustively', () => {
   assert.equal(normalizeRunStatus(undefined), 'unknown');
   assert.equal(normalizeRunStatus(null), 'unknown');
   assert.equal(normalizeRunStatus(7), 'unknown');
+});
+
+test('isInfraRunError recognizes bb server and provider gaps', () => {
+  assert.equal(isInfraRunError('bb server unreachable: server_unreachable'), true);
+  assert.equal(isInfraRunError('adapters.agent.bb.provider is required when kind is bb'), true);
+  assert.equal(isInfraRunError('bb binary not found (/missing/bb)'), true);
+  assert.equal(isInfraRunError('Timed out waiting for agent run to start (run-meta.json)'), true);
+  assert.equal(isInfraRunError('the agent wrote a bad plan'), false);
 });

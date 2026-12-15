@@ -60,9 +60,19 @@ export const AdaptersSchema = z.object({
     .default({}),
   agent: z
     .object({
-      kind: z.enum(['cursor-sdk', 'cursor-cli']).default('cursor-sdk'),
+      kind: z.enum(['cursor-sdk', 'cursor-cli', 'bb']).default('cursor-sdk'),
       command: z.string().default('cursor'),
       apiKeyEnv: z.string().default('CURSOR_API_KEY'),
+      bb: z
+        .object({
+          command: z.string().default('bb'),
+          provider: z.string().default(''),
+          model: z.string().default(''),
+          permissionMode: z.enum(['accept-edits', 'auto', 'full']).default('full'),
+          projectId: z.string().default(''),
+          serverUrl: z.string().default(''),
+        })
+        .default({}),
     })
     .default({}),
 });

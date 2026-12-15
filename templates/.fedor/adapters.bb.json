@@ -1,0 +1,19 @@
+{
+  "github": {
+    "kind": "gh-cli",
+    "command": "gh"
+  },
+  "agent": {
+    "kind": "bb",
+    "command": "cursor",
+    "apiKeyEnv": "CURSOR_API_KEY",
+    "bb": {
+      "command": "bb",
+      "provider": "codex",
+      "model": "",
+      "permissionMode": "full",
+      "projectId": "",
+      "serverUrl": ""
+    }
+  }
+}

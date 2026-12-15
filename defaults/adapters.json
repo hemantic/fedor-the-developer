@@ -6,6 +6,14 @@
   "agent": {
     "kind": "cursor-sdk",
     "command": "cursor",
-    "apiKeyEnv": "CURSOR_API_KEY"
+    "apiKeyEnv": "CURSOR_API_KEY",
+    "bb": {
+      "command": "bb",
+      "provider": "",
+      "model": "",
+      "permissionMode": "full",
+      "projectId": "",
+      "serverUrl": ""
+    }
   }
 }

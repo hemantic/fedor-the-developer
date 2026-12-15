@@ -2,11 +2,13 @@ import { execFileSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { bbTranscriptTail, readBbThreadMessages, stopBbThread } from './bb.js';
 import { chatsCatalogLine } from './chats.js';
 import { DISPATCH_AGENT_MARKER, DISPATCH_NEEDS_INPUT_MARKER } from './comments.js';
 import { pidAlive } from './lock.js';
 import { clearOutcome } from './outcome.js';
 import {
+  agentAdapterKind,
   ensureDir,
   mergeQueueSupervisorOutcomePath,
   modelId,
@@ -17,6 +19,7 @@ import {
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const RUN_AGENT = path.resolve(__dirname, '../run-agent.js');
+const RUN_AGENT_BB = path.resolve(__dirname, '../run-agent-bb.js');
 
 const RUN_STALE_MS = 5 * 60 * 1000;
 
@@ -35,14 +38,19 @@ function agentFooter() {
 }
 
 /**
- * Every dispatcher prompt is the SDK agent. The issue-worker skill also
+ * Every dispatcher prompt is the owned agent. The issue-worker skill also
  * matches a worktree with slot.json and tells a chat to run handoff first.
  * That step must not win over this prompt.
  */
-export function sdkAgentLines(issue) {
+export function sdkAgentLines(issue, root = repoRoot()) {
   const prefix = Number.isInteger(issue) ? `#${issue} ` : '#N ';
+  const kind = agentAdapterKind(root);
+  const identity =
+    kind === 'bb'
+      ? 'You are the dispatch agent. Stay the dispatch owner: do not run `cli.js handoff` and do not change `.dispatch/slot.json` owner to `chat`.'
+      : 'You are the dispatch SDK agent. Stay the SDK owner: do not run `cli.js handoff` and do not change `.dispatch/slot.json` owner to `chat`.';
   return [
-    'You are the dispatch SDK agent. Stay the SDK owner: do not run `cli.js handoff` and do not change `.dispatch/slot.json` owner to `chat`.',
+    identity,
     `Work only in this worktree. Commit subjects start with "${prefix}".`,
     'Do not open, update, merge, or wait on the pull request or GitHub Actions. The dispatcher publishes and watches CI.',
     chatsCatalogLine(),
@@ -277,6 +285,24 @@ function pushRunMetaArgs(args, meta) {
   }
 }
 
+function runAgentScript(root = repoRoot()) {
+  return agentAdapterKind(root) === 'bb' ? RUN_AGENT_BB : RUN_AGENT;
+}
+
+/**
+ * BB ignores Cursor/composer model ids from strongerModel launches.
+ * The watcher reads adapters.agent.bb.model itself.
+ *
+ * @param {string | undefined} model
+ * @param {string} [root]
+ */
+function modelForLaunch(model, root = repoRoot()) {
+  if (agentAdapterKind(root) === 'bb') {
+    return undefined;
+  }
+  return model;
+}
+
 /**
  * Spawn a detached local SDK run. Returns as soon as meta has agentId/runId
  * or after a short timeout with whatever is available.
@@ -293,7 +319,11 @@ export async function startAgentRun({
   stage,
   issue,
 }) {
-  requireApiKey();
+  const root = repoRoot();
+  const kind = agentAdapterKind(root);
+  if (kind !== 'bb') {
+    requireApiKey();
+  }
   ensureDir(slotDir(worktree));
   clearOutcome(worktree);
   const promptFile = promptPath(worktree);
@@ -304,7 +334,7 @@ export async function startAgentRun({
   }
 
   const args = [
-    RUN_AGENT,
+    runAgentScript(root),
     '--worktree',
     worktree,
     '--prompt-file',
@@ -312,7 +342,16 @@ export async function startAgentRun({
     '--meta-file',
     metaFile,
   ];
-  pushRunMetaArgs(args, { agentId, model, promptKind, stage, issue });
+  if (kind === 'bb') {
+    args.push('--root', root);
+  }
+  pushRunMetaArgs(args, {
+    agentId,
+    model: modelForLaunch(model, root),
+    promptKind,
+    stage,
+    issue,
+  });
 
   const child = spawn(process.execPath, args, {
     detached: true,
@@ -330,10 +369,10 @@ export async function startAgentRun({
           return { agentId: meta.agentId, runId: meta.runId };
         }
         if (meta.status === 'error') {
-          throw new Error(meta.error || 'SDK run failed to start');
+          throw new Error(meta.error || 'agent run failed to start');
         }
       } catch (err) {
-        if (err.message.includes('SDK run failed')) {
+        if (/agent run failed|SDK run failed/i.test(err.message)) {
           throw err;
         }
       }
@@ -341,7 +380,7 @@ export async function startAgentRun({
     await new Promise((r) => setTimeout(r, 250));
   }
 
-  throw new Error('Timed out waiting for SDK run to start (run-meta.json)');
+  throw new Error('Timed out waiting for agent run to start (run-meta.json)');
 }
 
 /**
@@ -467,7 +506,11 @@ export function spawnAgentRun({
   metaFile: metaFileOpt,
   clearSlotOutcome = true,
 }) {
-  requireApiKey();
+  const root = repoRoot();
+  const kind = agentAdapterKind(root);
+  if (kind !== 'bb') {
+    requireApiKey();
+  }
   const promptFile = promptFileOpt || promptPath(worktree);
   const metaFile = metaFileOpt || metaPath(worktree);
   ensureDir(path.dirname(promptFile));
@@ -481,7 +524,7 @@ export function spawnAgentRun({
     fs.unlinkSync(metaFile);
   }
   const args = [
-    RUN_AGENT,
+    runAgentScript(root),
     '--worktree',
     worktree,
     '--prompt-file',
@@ -489,9 +532,12 @@ export function spawnAgentRun({
     '--meta-file',
     metaFile,
   ];
+  if (kind === 'bb') {
+    args.push('--root', root);
+  }
   pushRunMetaArgs(args, {
     agentId,
-    model,
+    model: modelForLaunch(model, root),
     promptKind,
     stage: stage || promptKind || undefined,
     issue,
@@ -504,7 +550,7 @@ export function spawnAgentRun({
   });
   child.unref();
   if (!child.pid) {
-    throw new Error('Failed to spawn the SDK run');
+    throw new Error('Failed to spawn the agent run');
   }
   return { pid: child.pid };
 }
@@ -528,7 +574,7 @@ export async function sendFollowUp(opts) {
  * @param {string} [message]
  */
 export function isInfraRunError(message) {
-  return /CURSOR_API_KEY|Timed out waiting for SDK|run process exited|run heartbeat is stale|ECONNRESET|ECONNREFUSED|ENOTFOUND|EAI_AGAIN|fetch failed|network|socket/i.test(
+  return /CURSOR_API_KEY|Timed out waiting for (?:SDK|agent)|run process exited|run heartbeat is stale|ECONNRESET|ECONNREFUSED|ENOTFOUND|EAI_AGAIN|fetch failed|network|socket|server_unreachable|bb server|bb binary not found|adapters\.agent\.bb\.provider/i.test(
     message || '',
   );
 }
@@ -596,6 +642,12 @@ export function inspectRunMeta(meta, now = Date.now(), opts = {}) {
  * @param {{ agentId: string, runId?: string, worktree: string }} opts
  */
 export async function cancelActiveRun(opts) {
+  const root = repoRoot();
+  if (agentAdapterKind(root) === 'bb' || readRunMeta(opts.worktree)?.kind === 'bb') {
+    stopBbThread(opts.agentId || opts.runId, { root });
+    return;
+  }
+
   const { Agent } = await loadSdk();
   const apiKey = requireApiKey();
   // @cursor/sdk types omit agentId and apiKey on the local-runtime calls.
@@ -647,7 +699,7 @@ export function stopLocalRun(worktree) {
     } catch {
       command = '';
     }
-    if (command.includes('run-agent.js')) {
+    if (command.includes('run-agent.js') || command.includes('run-agent-bb.js')) {
       try {
         process.kill(-pid, 'SIGKILL');
       } catch {
@@ -657,6 +709,13 @@ export function stopLocalRun(worktree) {
           // already gone
         }
       }
+    }
+  }
+  if (meta?.kind === 'bb' && meta?.agentId) {
+    try {
+      stopBbThread(meta.agentId, { root: repoRoot() });
+    } catch {
+      // best effort
     }
   }
   if (meta?.status === 'running') {
@@ -770,6 +829,10 @@ export async function transcriptTail({ agentId, worktree, maxChars = 8000 }) {
   if (!agentId) {
     return '';
   }
+  const root = repoRoot();
+  if (agentAdapterKind(root) === 'bb' || readRunMeta(worktree)?.kind === 'bb') {
+    return bbTranscriptTail({ threadId: agentId, root, maxChars });
+  }
   try {
     const { Agent } = await loadSdk();
     const apiKey = requireApiKey();
@@ -802,6 +865,10 @@ export async function transcriptTail({ agentId, worktree, maxChars = 8000 }) {
 export async function readAgentChatMessages(opts) {
   if (!opts.agentId) {
     throw new Error('agent id is required');
+  }
+  const root = repoRoot();
+  if (agentAdapterKind(root) === 'bb' || readRunMeta(opts.worktree || '')?.kind === 'bb') {
+    return readBbThreadMessages(opts.agentId, { root, limit: opts.limit ?? 200 });
   }
   const { Agent } = await loadSdk();
   const apiKey = requireApiKey();
