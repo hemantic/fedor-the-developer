@@ -3,6 +3,7 @@ import { withLockAt } from '../../dispatch/lib/lock.js';
 import { shipDependabot } from './dependabot.js';
 import { maybeDeploy } from './deploy.js';
 import { ensureIntakeLabelsOnce } from './gh.js';
+import { pollAikido } from './aikido.js';
 import { pollGrafana } from './grafana.js';
 import { lockPath } from './paths.js';
 import { scanQuality } from './quality.js';
@@ -29,6 +30,7 @@ async function tickUnlocked(root) {
   const summary = {
     sentry: null,
     grafana: null,
+    aikido: null,
     quality: null,
     ship: null,
     dependabot: null,
@@ -51,6 +53,12 @@ async function tickUnlocked(root) {
     }
   } catch (err) {
     summary.errors.push({ step: 'grafana', error: String(err.message || err) });
+  }
+
+  try {
+    summary.aikido = await pollAikido(root, state);
+  } catch (err) {
+    summary.errors.push({ step: 'aikido', error: String(err.message || err) });
   }
 
   try {

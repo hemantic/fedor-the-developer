@@ -26,5 +26,11 @@
     "org": "",
     "project": "",
     "minEvents": 1
+  },
+  "aikido": {
+    "enabled": false,
+    "baseUrl": "https://app.aikido.dev/api/public/v1",
+    "repoName": "",
+    "severities": ["critical", "high"]
   }
 }

@@ -10,7 +10,7 @@ description: >-
 # Intake Loop
 
 Local companion to `dispatch-loop`. Opens GitHub issues from Sentry, Grafana,
-and quality signals; merges qualifying `ship:auto` and Dependabot PRs; optionally
+Aikido, and quality signals; merges qualifying `ship:auto` and Dependabot PRs; optionally
 deploys when the train is clean. Run commands from this skill repo with
 `FEDOR_REPO_ROOT` set to the target checkout. Architecture:
 [packages/intake/README.md](../../packages/intake/README.md).
@@ -22,6 +22,9 @@ deploys when the train is clean. Run commands from this skill repo with
 - Project scope is only [packages/intake/sources.js](../../packages/intake/sources.js):
   Sentry org `zetique`, project `zetique-crm`; Grafana `app=zetique-crm`
 - Optional REST fallback: `SENTRY_AUTH_TOKEN`, `GRAFANA_SERVICE_ACCOUNT_TOKEN`
+- Aikido (Zetique profile): `AIKIDO_CLIENT_ID` and `AIKIDO_CLIENT_SECRET` from the
+  Aikido integrations page. The daemon exchanges them for a bearer token. Do
+  not commit either value.
 - Optional: `INTAKE_AUTO_DEPLOY=1` and `INTAKE_PROD_SHA` to seed the deploy train
 
 ## Start and stop
