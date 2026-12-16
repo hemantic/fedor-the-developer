@@ -342,10 +342,9 @@ export function ensureBbProject(opts = {}) {
     }
 
     const name = opts.name || appName(root);
-    const created = runJson(
-      ['project', 'create', '--name', name, '--root', repoPath, '--json'],
-      { root },
-    );
+    const created = runJson(['project', 'create', '--name', name, '--root', repoPath, '--json'], {
+      root,
+    });
     const id = created?.id;
     if (!id) {
       throw new Error('bb project create returned no id');

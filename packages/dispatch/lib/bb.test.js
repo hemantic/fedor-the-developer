@@ -72,23 +72,20 @@ test('buildSpawnArgs requires provider and omits empty model', () => {
     title: 'fedor #12',
   });
   assert.ok(!withoutModel.includes('--model'));
-  assert.deepEqual(
-    withoutModel.slice(0, 12),
-    [
-      'thread',
-      'spawn',
-      '--project',
-      'proj_1',
-      '--provider',
-      'codex',
-      '--environment',
-      '/tmp/wt',
-      '--permission-mode',
-      'full',
-      '--prompt-file',
-      '/tmp/prompt.txt',
-    ],
-  );
+  assert.deepEqual(withoutModel.slice(0, 12), [
+    'thread',
+    'spawn',
+    '--project',
+    'proj_1',
+    '--provider',
+    'codex',
+    '--environment',
+    '/tmp/wt',
+    '--permission-mode',
+    'full',
+    '--prompt-file',
+    '/tmp/prompt.txt',
+  ]);
   assert.ok(withoutModel.includes('--title'));
   assert.ok(withoutModel.includes('fedor #12'));
   assert.ok(withoutModel.includes('--json'));
