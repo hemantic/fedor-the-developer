@@ -1,6 +1,8 @@
 #!/usr/bin/env node
 import { readAgentChatMessages } from './lib/agent.js';
 import { cleanupOrphans } from './lib/cleanup-orphans.js';
+import { createLiveSnapshot } from './lib/dashboard.js';
+import { startDashboardServer } from './lib/dashboard-server.js';
 import {
   daemonState,
   installDaemon,
@@ -30,6 +32,7 @@ function usage() {
   node packages/dispatch/cli.js tick
   node packages/dispatch/cli.js status [--json]
   node packages/dispatch/cli.js fleet [label-or-path] [--json] [--queue]
+  node packages/dispatch/cli.js dashboard [--port N] [--host ADDR] [--interval MS] [--queue-interval MS]
   node packages/dispatch/cli.js health [--json]
   node packages/dispatch/cli.js why <issue> [--limit N]
   node packages/dispatch/cli.js chat <agent-id> [--worktree PATH] [--limit N] [--json]
@@ -61,6 +64,18 @@ function opt(name) {
     return null;
   }
   return process.argv[idx + 1] ?? null;
+}
+
+function numberOpt(name, fallback, min, max) {
+  const raw = opt(name);
+  if (raw == null) {
+    return fallback;
+  }
+  const value = Number(raw);
+  if (!Number.isInteger(value) || value < min || value > max) {
+    throw new Error(`${name} must be an integer from ${min} to ${max}`);
+  }
+  return value;
 }
 
 /**
@@ -114,6 +129,29 @@ async function main() {
       console.log(JSON.stringify(report, null, 2));
     } else {
       console.log(formatFleet(report));
+    }
+    return;
+  }
+
+  if (cmd === 'dashboard') {
+    const host = opt('--host') || '127.0.0.1';
+    if (/[\s/]/.test(host)) {
+      throw new Error('--host must be a hostname or IP');
+    }
+    const dashboard = startDashboardServer({
+      host,
+      port: numberOpt('--port', 4317, 1, 65535),
+      intervalMs: numberOpt('--interval', 1000, 250, 60_000),
+      snapshot: createLiveSnapshot({
+        queueIntervalMs: numberOpt('--queue-interval', 30_000, 5_000, 10 * 60_000),
+      }),
+    });
+    const url = await dashboard.ready;
+    console.log(url);
+    if (host !== '127.0.0.1' && host !== 'localhost' && host !== '::1') {
+      console.error(
+        'Dashboard has no authentication. Bind it to localhost unless you mean to expose it.',
+      );
     }
     return;
   }

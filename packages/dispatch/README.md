@@ -39,6 +39,12 @@ launchd/systemd units plus `~/.fedor/dispatchers.json`. It does not need
 full per-repo `status` of one dispatcher. `--queue` adds the GitHub `go`
 queue (off by default).
 
+`make dispatch-dashboard` (or `node packages/dispatch/cli.js dashboard`) serves
+a read-only page at <http://127.0.0.1:4317> for every dispatcher on the
+machine. Local state streams about once a second. The GitHub `go` queue
+refreshes in the background, about every 30 seconds, so a slow `gh` cannot
+stall the page. There is no authentication; keep the bind address on localhost.
+
 State directory: `~/.fedor/worktrees/<app>/.dispatch`. Set
 `"worktreesBase": "cursor"` to use `~/.cursor/worktrees` instead. Env vars
 (`DISPATCH_MAX_IN_FLIGHT`, `DISPATCH_MODEL`, `DISPATCH_CODEX_REVIEW_MODEL`, …)

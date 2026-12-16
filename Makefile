@@ -3,7 +3,7 @@
 PROFILE ?= zetique
 REPO ?=
 
-.PHONY: dispatch-install dispatch-uninstall dispatch-status dispatch-daemon-status dispatch-foreground dispatch-fleet
+.PHONY: dispatch-install dispatch-uninstall dispatch-status dispatch-daemon-status dispatch-foreground dispatch-fleet dispatch-dashboard
 
 dispatch-install: ## Install launchd (macOS) or systemd --user (Linux) for REPO
 	PROFILE="$(PROFILE)" REPO="$(REPO)" bash scripts/dispatch-launch.sh install
@@ -22,3 +22,6 @@ dispatch-foreground: ## Run the daemon in the foreground (no service manager)
 
 dispatch-fleet: ## Machine-wide status for every installed dispatcher (no REPO)
 	bash scripts/dispatch-launch.sh fleet
+
+dispatch-dashboard: ## Live web dashboard for every dispatcher on this machine (no REPO)
+	bash scripts/dispatch-launch.sh dashboard

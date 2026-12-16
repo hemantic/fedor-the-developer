@@ -44,6 +44,7 @@ npm install
 make dispatch-install REPO=/path/to/zetique-crm
 make dispatch-status REPO=/path/to/zetique-crm
 make dispatch-fleet                                  # every dispatcher on this machine
+make dispatch-dashboard                              # live web view, http://127.0.0.1:4317
 make dispatch-foreground REPO=/path/to/zetique-crm   # no service manager
 make dispatch-uninstall REPO=/path/to/zetique-crm
 ```

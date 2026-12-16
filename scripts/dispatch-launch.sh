@@ -9,9 +9,9 @@ REPO="${REPO:-${FEDOR_REPO_ROOT:-}}"
 CMD="${1:-status}"
 
 # Machine-wide overview: no REPO / profile required.
-if [[ "$CMD" == "fleet" ]]; then
+if [[ "$CMD" == "fleet" || "$CMD" == "dashboard" ]]; then
   shift || true
-  exec node "$ROOT/packages/dispatch/cli.js" fleet "$@"
+  exec node "$ROOT/packages/dispatch/cli.js" "$CMD" "$@"
 fi
 
 if [[ -z "$REPO" ]]; then
@@ -48,6 +48,7 @@ case "$CMD" in
   *)
     echo "Usage: PROFILE=zetique REPO=/path/to/checkout $0 install|uninstall|status|daemon-status|foreground" >&2
     echo "       $0 fleet [label-or-path] [--json] [--queue]" >&2
+    echo "       $0 dashboard [--port N] [--host ADDR]" >&2
     exit 1
     ;;
 esac

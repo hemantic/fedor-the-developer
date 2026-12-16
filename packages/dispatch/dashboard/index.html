@@ -1,0 +1,1043 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Dispatch</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        --bg: #10120e;
+        --surface: #191c15;
+        --inset: #12150f;
+        --line: rgba(236, 231, 216, 0.1);
+        --text: #ece7d8;
+        --muted: #9a9584;
+        --faint: #6d6a5e;
+        --amber: #e6b34d;
+        --persimmon: #e07a5f;
+        --olive: #c6d36b;
+        --steel: #8fbfc4;
+        --good: #9cba7a;
+        --shadow: 0 16px 40px rgba(0, 0, 0, 0.28);
+        --sans: "Avenir Next", "Segoe UI", sans-serif;
+        --serif: "Iowan Old Style", Palatino, "Palatino Linotype", serif;
+        --mono: "SF Mono", ui-monospace, "Cascadia Mono", monospace;
+      }
+      * { box-sizing: border-box; }
+      html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); }
+      body {
+        font-family: var(--sans);
+        font-size: 14px;
+        line-height: 1.45;
+        min-height: 100%;
+      }
+      button, input { font: inherit; color: inherit; }
+      button { cursor: pointer; }
+      h1, h2, p { margin: 0; }
+      header {
+        display: flex;
+        align-items: center;
+        gap: 28px;
+        padding: 16px 22px;
+        border-bottom: 1px solid var(--line);
+        background: var(--bg);
+        position: sticky;
+        top: 0;
+        z-index: 2;
+      }
+      header::before {
+        content: "";
+        position: absolute;
+        left: 0;
+        right: 0;
+        top: 0;
+        height: 3px;
+        background: var(--amber);
+      }
+      .brand { display: flex; align-items: center; gap: 12px; min-width: 180px; }
+      .mark {
+        width: 18px;
+        height: 18px;
+        background: var(--amber);
+        clip-path: polygon(0 0, 100% 0, 100% 68%, 68% 100%, 0 100%);
+      }
+      .kicker {
+        font-family: var(--mono);
+        font-size: 11px;
+        letter-spacing: 0.18em;
+        color: var(--muted);
+      }
+      h1 { font-family: var(--serif); font-size: 28px; font-weight: 500; letter-spacing: -0.03em; }
+      .meta { color: var(--muted); font-variant-numeric: tabular-nums; }
+      .live {
+        margin-left: auto;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-family: var(--mono);
+        font-size: 12px;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: var(--faint);
+      }
+      .dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: var(--faint);
+      }
+      .live.on { color: var(--olive); }
+      .live.on .dot { background: var(--olive); animation: pulse 1.8s ease-in-out infinite; }
+      .live.off { color: var(--persimmon); }
+      .live.off .dot { background: var(--persimmon); }
+      @keyframes pulse { 50% { opacity: 0.35; } }
+      .stamp { font-family: var(--mono); font-size: 12px; color: var(--faint); font-variant-numeric: tabular-nums; }
+      .shell { display: grid; grid-template-columns: 280px 1fr; height: calc(100vh - 73px); }
+      aside, main { min-height: 0; overflow: auto; }
+      aside { border-right: 1px solid var(--line); padding: 14px 10px 24px; }
+      main { padding: 22px 26px 48px; }
+      .fleet-item {
+        display: block;
+        width: 100%;
+        text-align: left;
+        background: transparent;
+        border: 0;
+        border-left: 2px solid transparent;
+        padding: 10px 12px;
+        margin-bottom: 4px;
+      }
+      .fleet-item:hover { background: rgba(236, 231, 216, 0.03); }
+      .fleet-item.active { border-left-color: var(--amber); background: var(--surface); }
+      .fleet-name { display: flex; justify-content: space-between; gap: 8px; font-weight: 600; }
+      .fleet-path, .sub, .hint { color: var(--muted); font-size: 12px; }
+      .fleet-path {
+        font-family: var(--mono);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .pill {
+        font-family: var(--mono);
+        font-size: 10px;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        color: var(--muted);
+      }
+      .pill.running { color: var(--olive); }
+      .pill.stopped, .pill.degraded { color: var(--persimmon); }
+      .pill.paused { color: var(--amber); }
+      .section { margin-top: 26px; }
+      .section h2 {
+        font-family: var(--mono);
+        font-size: 11px;
+        font-weight: 500;
+        letter-spacing: 0.16em;
+        text-transform: uppercase;
+        color: var(--faint);
+        margin-bottom: 10px;
+      }
+      .hero { display: flex; justify-content: space-between; gap: 24px; align-items: flex-end; }
+      .hero h2.who {
+        font-family: var(--serif);
+        font-size: 36px;
+        font-weight: 500;
+        letter-spacing: -0.03em;
+        text-transform: none;
+        color: var(--text);
+        margin: 0;
+      }
+      .who-path { font-family: var(--mono); color: var(--muted); font-size: 12px; margin-top: 4px; }
+      .stats { display: flex; gap: 22px; font-variant-numeric: tabular-nums; }
+      .stat b { display: block; font-family: var(--serif); font-size: 28px; font-weight: 500; }
+      .stat span { color: var(--muted); font-size: 12px; }
+      .meter { margin-top: 14px; height: 3px; background: #2a2e24; }
+      .meter span { display: block; height: 100%; background: var(--amber); }
+      .banners { display: flex; flex-direction: column; gap: 8px; margin-top: 16px; }
+      .banner {
+        padding: 10px 12px;
+        background: var(--surface);
+        border-left: 2px solid var(--amber);
+        color: var(--text);
+      }
+      .banner.bad { border-left-color: var(--persimmon); }
+      .banner a, .issue-link { color: var(--amber); text-decoration: none; }
+      .banner a:hover, .issue-link:hover { text-decoration: underline; }
+      .needs { display: flex; flex-wrap: wrap; gap: 8px; }
+      .chip, .issue-link, .quiet {
+        font-family: var(--mono);
+        font-size: 12px;
+      }
+      .chip {
+        border: 1px solid var(--line);
+        background: var(--inset);
+        padding: 6px 8px;
+      }
+      .chip.human { border-color: rgba(224, 122, 95, 0.45); }
+      table { width: 100%; border-collapse: collapse; }
+      th {
+        text-align: left;
+        font-family: var(--mono);
+        font-size: 10px;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        color: var(--faint);
+        font-weight: 500;
+        padding: 0 8px 8px;
+      }
+      td { padding: 9px 8px; border-top: 1px solid var(--line); vertical-align: top; }
+      tr.selected td { background: rgba(230, 179, 77, 0.06); }
+      tr.human td:first-child { box-shadow: inset 2px 0 0 var(--persimmon); }
+      .row-btn {
+        background: none;
+        border: 0;
+        padding: 0;
+        text-align: left;
+        width: 100%;
+      }
+      .phase { font-family: var(--mono); font-size: 12px; }
+      .phase.human { color: var(--persimmon); }
+      .phase.agent { color: var(--amber); }
+      .phase.wait { color: var(--steel); }
+      .phase.quiet { color: var(--faint); }
+      .mono { font-family: var(--mono); font-size: 12px; font-variant-numeric: tabular-nums; }
+      .detail {
+        margin-top: 8px;
+        padding: 14px 16px;
+        background: var(--surface);
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+        gap: 8px 18px;
+      }
+      .detail div { min-width: 0; }
+      .detail dt { color: var(--faint); font-family: var(--mono); font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase; }
+      .detail dd { margin: 2px 0 0; word-break: break-word; }
+      .split { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; }
+      .days { display: flex; gap: 28px; }
+      .day b { font-family: var(--serif); font-size: 22px; font-weight: 500; }
+      .filters { display: flex; justify-content: space-between; gap: 12px; align-items: center; margin-bottom: 8px; }
+      #slot-filter {
+        background: var(--inset);
+        border: 1px solid var(--line);
+        padding: 7px 10px;
+        min-width: 220px;
+        outline: none;
+      }
+      #slot-filter:focus { border-color: var(--amber); }
+      .log, .events { font-family: var(--mono); font-size: 12px; }
+      .event { display: grid; grid-template-columns: 92px 52px 140px 1fr; gap: 10px; padding: 6px 0; border-top: 1px solid var(--line); }
+      .log {
+        white-space: pre-wrap;
+        background: var(--inset);
+        padding: 12px;
+        color: var(--muted);
+        max-height: 280px;
+        overflow: auto;
+      }
+      details { margin-top: 28px; }
+      summary { cursor: pointer; color: var(--muted); font-family: var(--mono); font-size: 12px; }
+      pre.raw {
+        white-space: pre-wrap;
+        word-break: break-word;
+        background: var(--inset);
+        padding: 12px;
+        max-height: 420px;
+        overflow: auto;
+        font-family: var(--mono);
+        font-size: 12px;
+        color: var(--muted);
+      }
+      .empty {
+        padding: 28px 0;
+        color: var(--muted);
+        max-width: 52ch;
+      }
+      .footnote { margin-top: 28px; color: var(--faint); font-size: 12px; max-width: 70ch; }
+      @media (max-width: 900px) {
+        .shell { grid-template-columns: 1fr; height: auto; }
+        aside { border-right: 0; border-bottom: 1px solid var(--line); max-height: 240px; }
+        .split, .hero, .days { display: block; }
+        .stats { margin-top: 16px; }
+        .event { grid-template-columns: 1fr; gap: 2px; }
+        header { flex-wrap: wrap; }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="brand">
+        <span class="mark" aria-hidden="true"></span>
+        <div>
+          <p class="kicker">Fedor</p>
+          <h1>Dispatch</h1>
+        </div>
+      </div>
+      <p class="meta" id="meta">reading the machine…</p>
+      <p class="live" id="live"><span class="dot"></span> <span id="live-text">connecting</span></p>
+      <p class="stamp" id="stamp"></p>
+    </header>
+    <div class="shell">
+      <aside id="fleet"></aside>
+      <main id="main"></main>
+    </div>
+    <script>
+      const HUMAN = new Set(['awaiting_approve', 'needs_input', 'awaiting_series', 'review', 'blocked']);
+      const AGENT = new Set(['plan', 'implement']);
+      const WAIT = new Set(['provisioning', 'awaiting_ci', 'publishing', 'landing']);
+      const state = {
+        selected: location.hash.length > 1 ? decodeURIComponent(location.hash.slice(1)) : '',
+        issue: null,
+        filter: '',
+        raw: false,
+        sig: '',
+      };
+      let current = null;
+
+      function esc(value) {
+        return String(value ?? '')
+          .replaceAll('&', '&amp;')
+          .replaceAll('<', '&lt;')
+          .replaceAll('>', '&gt;')
+          .replaceAll('"', '&quot;')
+          .replaceAll("'", '&#39;');
+      }
+
+      function signature(snapshot) {
+        return JSON.stringify(snapshot, (key, value) => {
+          if (key === 'generatedAt' || key === 'lastTickAgeSec' || key === 'tickAgeSeconds') {
+            return undefined;
+          }
+          return value;
+        });
+      }
+
+      function rel(iso) {
+        if (!iso) return '—';
+        const then = Date.parse(iso);
+        if (!Number.isFinite(then)) return '—';
+        const seconds = Math.max(0, Math.round((Date.now() - then) / 1000));
+        if (seconds < 60) return seconds + 's ago';
+        const minutes = Math.round(seconds / 60);
+        if (minutes < 60) return minutes + 'm ago';
+        const hours = Math.round(minutes / 60);
+        if (hours < 48) return hours + 'h ago';
+        return Math.round(hours / 24) + 'd ago';
+      }
+
+      function clock(iso) {
+        const then = Date.parse(iso || '');
+        if (!Number.isFinite(then)) return '—';
+        return new Date(then).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      }
+
+      function duration(ms) {
+        if (ms == null || !Number.isFinite(Number(ms))) return '—';
+        const n = Number(ms);
+        if (n < 1000) return Math.round(n) + 'ms';
+        return (n / 1000).toFixed(1) + 's';
+      }
+
+      function shortSha(value) {
+        return value ? String(value).slice(0, 7) : '—';
+      }
+
+      function phaseClass(phase) {
+        if (HUMAN.has(phase)) return 'human';
+        if (AGENT.has(phase)) return 'agent';
+        if (WAIT.has(phase)) return 'wait';
+        return 'quiet';
+      }
+
+      function safeHttp(url) {
+        try {
+          const parsed = new URL(String(url));
+          if (parsed.protocol === 'http:' || parsed.protocol === 'https:') return parsed.href;
+        } catch {
+          return '';
+        }
+        return '';
+      }
+
+      function issueHref(github, number) {
+        if (!github || number == null) return '';
+        return (
+          'https://github.com/' +
+          encodeURIComponent(github.owner) +
+          '/' +
+          encodeURIComponent(github.repo) +
+          '/issues/' +
+          encodeURIComponent(number)
+        );
+      }
+
+      function prHref(github, number) {
+        if (!github || number == null) return '';
+        return (
+          'https://github.com/' +
+          encodeURIComponent(github.owner) +
+          '/' +
+          encodeURIComponent(github.repo) +
+          '/pull/' +
+          encodeURIComponent(number)
+        );
+      }
+
+      function linkIssue(github, number) {
+        const href = issueHref(github, number);
+        const label = '#' + esc(number);
+        return href
+          ? '<a class="issue-link" href="' + esc(href) + '" target="_blank" rel="noreferrer">' + label + '</a>'
+          : label;
+      }
+
+      function daemonText(row) {
+        if (row.daemon === 'running') {
+          const age = row.lastTickAgeSec == null ? '' : ' · tick ' + row.lastTickAgeSec + 's ago';
+          const pid = row.heartbeat?.pid ? ' pid ' + row.heartbeat.pid : '';
+          return 'running' + pid + age;
+        }
+        if (row.daemon === 'stopped') return 'stopped';
+        if (row.daemon === 'foreground') return 'not running';
+        return 'not installed';
+      }
+
+      function paintHeader(snapshot) {
+        const rows = snapshot.dispatchers || [];
+        const needs = rows.reduce((sum, row) => sum + (row.needsYou?.length || 0), 0);
+        document.getElementById('meta').textContent =
+          rows.length + (rows.length === 1 ? ' dispatcher' : ' dispatchers') + ' · ' + needs + ' need you';
+        document.getElementById('stamp').textContent = snapshot.generatedAt ? clock(snapshot.generatedAt) : '';
+      }
+
+      function patchAges(snapshot) {
+        for (const node of document.querySelectorAll('[data-tick]')) {
+          const row = (snapshot.dispatchers || []).find((item) => item.root === node.dataset.tick);
+          if (!row) continue;
+          node.textContent = daemonText(row);
+        }
+        paintHeader(snapshot);
+      }
+
+      function activeRow(snapshot) {
+        const rows = snapshot.dispatchers || [];
+        return rows.find((row) => row.root === state.selected) || rows[0] || null;
+      }
+
+      function renderFleet(snapshot) {
+        const rows = snapshot.dispatchers || [];
+        const selected = activeRow(snapshot);
+        if (!rows.length) {
+          return '<p class="empty">No dispatchers on this machine.</p>';
+        }
+        return rows
+          .map((row) => {
+            const active = selected && selected.root === row.root;
+            const verdict = row.health?.verdict || '';
+            return (
+              '<button type="button" class="fleet-item' +
+              (active ? ' active' : '') +
+              '" data-select="root" data-root="' +
+              esc(row.root) +
+              '"><div class="fleet-name"><span>' +
+              esc(row.shortLabel) +
+              '</span><span class="pill ' +
+              esc(row.daemon) +
+              '">' +
+              esc(row.daemon === 'foreground' ? 'idle' : row.daemon) +
+              '</span></div><div class="fleet-path" title="' +
+              esc(row.root) +
+              '">' +
+              esc(row.name) +
+              '</div><div class="sub">' +
+              esc(row.active) +
+              '/' +
+              esc(row.maxSlots) +
+              ' active' +
+              (row.needsYou?.length ? ' · ' + row.needsYou.length + ' need you' : '') +
+              (verdict ? ' · ' + esc(verdict) : '') +
+              '</div></button>'
+            );
+          })
+          .join('');
+      }
+
+      function banners(row) {
+        const items = [];
+        if (row.statusError) items.push(['bad', 'Status unreadable: ' + row.statusError]);
+        if (row.heavyError) items.push(['bad', 'Health unreadable: ' + row.heavyError]);
+        for (const conflict of row.conflicts || []) items.push(['bad', conflict]);
+        if (row.pausedUntil) items.push(['', 'SDK starts paused until ' + row.pausedUntil]);
+        if (row.rateLimitedUntil) {
+          items.push(['', 'GitHub rate limit until ' + row.rateLimitedUntil + (row.rateLimitReason ? ' — ' + row.rateLimitReason : '')]);
+        }
+        const guard = row.mergeQueue?.mainGuard;
+        if (guard?.pausedClaiming) {
+          items.push(['', 'Main health paused claiming' + (guard.reason ? ': ' + guard.reason : '') + ' (' + shortSha(guard.expectedSha) + ')']);
+        }
+        if (!items.length) return '';
+        return (
+          '<div class="banners">' +
+          items
+            .map((item) => '<div class="banner ' + item[0] + '">' + esc(item[1]) + '</div>')
+            .join('') +
+          '</div>'
+        );
+      }
+
+      function needsYou(row) {
+        if (!row.needsYou?.length) return '';
+        return (
+          '<section class="section"><h2>Needs you</h2><div class="needs">' +
+          row.needsYou
+            .map(
+              (slot) =>
+                '<button type="button" class="chip human" data-select="issue" data-issue="' +
+                esc(slot.issue) +
+                '">' +
+                esc('#' + slot.issue) +
+                ' ' +
+                esc(slot.phase) +
+                ' · ' +
+                esc(slot.waiting) +
+                '</button>',
+            )
+            .join('') +
+          '</div></section>'
+        );
+      }
+
+      function slotMatches(slot, query) {
+        if (!query) return true;
+        const hay = [slot.issue, slot.phase, slot.owner, slot.branch, slot.waiting, slot.parkClass, slot.lastGate, slot.agentId]
+          .join(' ')
+          .toLowerCase();
+        return hay.includes(query);
+      }
+
+      function slotsTable(row) {
+        const query = state.filter.trim().toLowerCase();
+        const slots = (row.slots || []).filter((slot) => slotMatches(slot, query));
+        const head =
+          '<div class="filters"><h2>Slots</h2><input id="slot-filter" type="search" placeholder="Filter slots" value="' +
+          esc(state.filter) +
+          '" autocomplete="off" /></div>';
+        if (!row.slots?.length) return '<section class="section">' + head + '<p class="hint">No slots.</p></section>';
+        if (!slots.length) return '<section class="section">' + head + '<p class="hint">No slots match.</p></section>';
+        const body = slots
+          .map((slot) => {
+            const selected = state.issue === slot.issue ? ' selected' : '';
+            const human = HUMAN.has(slot.phase) ? ' human' : '';
+            return (
+              '<tr class="' +
+              selected +
+              human +
+              '"><td class="mono">' +
+              (issueHref(row.github, slot.issue)
+                ? '<a class="issue-link" data-select="issue" data-issue="' +
+                  esc(slot.issue) +
+                  '" href="' +
+                  issueHref(row.github, slot.issue) +
+                  '" target="_blank" rel="noreferrer">#' +
+                  esc(slot.issue) +
+                  '</a>'
+                : '<button type="button" class="row-btn" data-select="issue" data-issue="' +
+                  esc(slot.issue) +
+                  '">#' +
+                  esc(slot.issue) +
+                  '</button>') +
+              '</td><td class="phase ' +
+              phaseClass(slot.phase) +
+              '">' +
+              esc(slot.phase) +
+              '</td><td>' +
+              esc(slot.owner) +
+              '</td><td>' +
+              esc(slot.waiting) +
+              '</td><td class="mono">' +
+              esc(slot.lastGate || '—') +
+              '</td><td class="mono">' +
+              esc(slot.run?.status || '—') +
+              '</td><td class="mono">' +
+              esc(slot.branch || '—') +
+              '</td></tr>'
+            );
+          })
+          .join('');
+        return (
+          '<section class="section">' +
+          head +
+          '<table><thead><tr><th>Issue</th><th>Phase</th><th>Owner</th><th>Waiting on</th><th>Gate</th><th>Run</th><th>Branch</th></tr></thead><tbody>' +
+          body +
+          '</tbody></table>' +
+          slotDetail(row) +
+          '</section>'
+        );
+      }
+
+      function field(label, value) {
+        if (value == null || value === '' || value === false) return '';
+        return '<div><dt>' + esc(label) + '</dt><dd>' + esc(value) + '</dd></div>';
+      }
+
+      function slotDetail(row) {
+        const slot = (row.slots || []).find((item) => item.issue === state.issue);
+        if (!slot) return '';
+        const provision = slot.provision
+          ? [slot.provision.status, slot.provision.error, slot.provision.nextAttemptAt ? 'retry ' + slot.provision.nextAttemptAt : '']
+              .filter(Boolean)
+              .join(' · ')
+          : '';
+        const chats = (slot.chats || [])
+          .map((chat) => [chat.role, chat.kind, chat.model, chat.id].filter(Boolean).join(' '))
+          .join(' · ');
+        const appHref = safeHttp(slot.appUrl);
+        const app = appHref
+          ? '<div><dt>App</dt><dd><a class="issue-link" href="' + esc(appHref) + '" target="_blank" rel="noreferrer">' + esc(appHref) + '</a></dd></div>'
+          : field('App', slot.appUrl);
+        return (
+          '<div class="detail" id="slot-detail">' +
+          field('Waiting', slot.waiting) +
+          field('Worktree', slot.worktree) +
+          app +
+          field('Ports', [slot.port, slot.vitePort].filter((item) => item != null).join(' / ')) +
+          field('Agent', slot.agentId) +
+          field('Run id', slot.runId) +
+          field('Run', slot.run ? [slot.run.status, slot.run.error, slot.run.timedOut ? 'timed out' : '', slot.run.infra ? 'infra' : ''].filter(Boolean).join(' · ') : '') +
+          field('Resumes', slot.resumesUsed + ' ci · ' + slot.prepushResumesUsed + ' prepush · ' + slot.conflictResumesUsed + ' conflict') +
+          field('Failure', [slot.lastFailureClass, slot.parkClass, slot.parkDetail].filter(Boolean).join(' · ')) +
+          field('Needs input', slot.needsInputReason) +
+          field('Series', slot.seriesDependsOn ? 'after #' + slot.seriesDependsOn : '') +
+          field('Provision', provision) +
+          field('Quality', slot.qualityRunStatus) +
+          field('CI since', slot.awaitingCiSince || slot.ciPendingSince) +
+          field('Review sha', slot.reviewGreenSha ? shortSha(slot.reviewGreenSha) : '') +
+          field('Merge queue', slot.mergeQueue ? slot.mergeQueue.state : '') +
+          field('Drop', slot.mergeQueueDrop ? slot.mergeQueueDrop.kind + ': ' + slot.mergeQueueDrop.detail : '') +
+          field('Claimed', slot.claimedAt ? rel(slot.claimedAt) : '') +
+          field('Chats', chats) +
+          field('Fast', slot.fast ? 'yes' : '') +
+          field('CI last chance', slot.ciLastChanceUsed ? 'used' : '') +
+          field('PR conflicting', slot.prConflicting ? 'yes' : '') +
+          '</div>'
+        );
+      }
+
+      function mergeQueue(row) {
+        const mq = row.mergeQueue;
+        if (!mq) return '<section class="section"><h2>Merge queue</h2><p class="hint">No queue file.</p></section>';
+        const active = mq.active
+          ? '<p>Active ' +
+            esc(mq.active.mode) +
+            ' ' +
+            (mq.active.issues || []).map((issue) => linkIssue(row.github, issue)).join(', ') +
+            ' · ' +
+            esc(shortSha(mq.active.candidateSha)) +
+            (mq.active.failureClass ? ' · ' + esc(mq.active.failureClass) : '') +
+            '</p>'
+          : '<p class="hint">Train idle.</p>';
+        const supervisor = mq.trainSupervisor
+          ? '<p class="sub">Supervisor ' +
+            esc(mq.trainSupervisor.status) +
+            (mq.trainSupervisor.failureSummary ? ' — ' + esc(mq.trainSupervisor.failureSummary) : '') +
+            '</p>'
+          : '';
+        const meta =
+          '<p class="sub">Depth ' +
+          esc(mq.depth) +
+          (mq.provenSha ? ' · proven ' + esc(shortSha(mq.provenSha)) : '') +
+          (mq.nextBatchSize != null ? ' · next batch ' + esc(mq.nextBatchSize) : '') +
+          (mq.queueNonEmptySince ? ' · busy since ' + esc(rel(mq.queueNonEmptySince)) : '') +
+          '</p>';
+        const rows = (mq.items || [])
+          .map((item) => {
+            const pr = item.pr ? prHref(row.github, item.pr) : '';
+            const prCell = pr
+              ? '<a class="issue-link" href="' + esc(pr) + '" target="_blank" rel="noreferrer">#' + esc(item.pr) + '</a>'
+              : '—';
+            return (
+              '<tr><td>' +
+              linkIssue(row.github, item.issue) +
+              '</td><td>' +
+              prCell +
+              '</td><td class="mono">' +
+              esc(item.status) +
+              '</td><td class="mono">' +
+              esc(item.branch || '—') +
+              '</td><td class="mono">' +
+              esc(item.enqueuedAt ? rel(item.enqueuedAt) : '—') +
+              '</td><td>' +
+              esc(item.error || '') +
+              '</td></tr>'
+            );
+          })
+          .join('');
+        const table = rows
+          ? '<table><thead><tr><th>Issue</th><th>PR</th><th>Status</th><th>Branch</th><th>Enqueued</th><th>Error</th></tr></thead><tbody>' +
+            rows +
+            '</tbody></table>'
+          : '<p class="hint">Queue empty.</p>';
+        return '<section class="section"><h2>Merge queue</h2>' + active + supervisor + meta + table + '</section>';
+      }
+
+      function goQueue(row) {
+        const queue = row.queue || {};
+        let body = '';
+        if (queue.pending && !queue.items) body = '<p class="hint">Asking GitHub for the go queue…</p>';
+        else if (!queue.items && queue.error) body = '<p class="hint">' + esc(queue.error) + '</p>';
+        else if (!queue.items) body = '<p class="hint">Go queue not loaded yet.</p>';
+        else if (!queue.items.length) body = '<p class="hint">Go queue empty.</p>';
+        else {
+          body =
+            '<table><thead><tr><th>Issue</th><th>Title</th><th>Hold</th><th>Opened</th></tr></thead><tbody>' +
+            queue.items
+              .map(
+                (issue) =>
+                  '<tr><td>' +
+                  linkIssue(row.github, issue.number) +
+                  '</td><td>' +
+                  esc(issue.title) +
+                  '</td><td class="mono">' +
+                  esc(issue.hold || '—') +
+                  '</td><td class="mono">' +
+                  esc(issue.createdAt ? rel(issue.createdAt) : '—') +
+                  '</td></tr>',
+              )
+              .join('') +
+            '</tbody></table>';
+        }
+        const note = queue.error && queue.items ? '<p class="sub">' + esc(queue.error) + '</p>' : '';
+        const when = queue.fetchedAt ? '<p class="sub">Checked ' + esc(rel(queue.fetchedAt)) + '</p>' : '';
+        return '<section class="section"><h2>Go queue</h2>' + note + when + body + '</section>';
+      }
+
+      function summaryBlock(row) {
+        const summary = row.summary;
+        if (!summary && !row.summaryError) return '';
+        if (!summary) return '<section class="section"><h2>Today</h2><p class="hint">' + esc(row.summaryError) + '</p></section>';
+        function day(title, data) {
+          const fails = Object.entries(data?.ciFailureClasses || [])
+            .map(([name, count]) => name + ' ' + count)
+            .join(', ');
+          return (
+            '<div class="day"><p class="kicker">' +
+            esc(title) +
+            '</p><p><b>' +
+            esc(data?.landed ?? 0) +
+            '</b> landed</p><p class="sub">' +
+            esc(data?.claimed ?? 0) +
+            ' claimed · ' +
+            esc(data?.reviewed ?? 0) +
+            ' reviewed · ' +
+            esc(data?.needsYou ?? 0) +
+            ' needs-you</p><p class="sub">CI ' +
+            esc(fails || 'none') +
+            '</p></div>'
+          );
+        }
+        return '<section class="section"><h2>Day</h2><div class="days">' + day('Today', summary.today) + day('Yesterday', summary.yesterday) + '</div></section>';
+      }
+
+      function gauges(row) {
+        const g = row.gauges;
+        if (!g) return '';
+        const cells = [
+          ['Claimable', g.claimable],
+          ['Stalls', g.stallSlots],
+          ['False needs-input', g.falseNeedsInput],
+          ['Stale runs', g.runStale],
+          ['Bad outcomes', g.outcomeInvalid],
+          ['Awaiting CI', g.awaitingCi],
+          ['Landing', g.landing],
+          ['Queue depth', g.mqDepth],
+          ['Git bare', g.gitBare ? 'yes' : 'no'],
+          ['Tokens', g.tokensAvailable ? 'available' : 'empty'],
+        ];
+        return (
+          '<section class="section"><h2>Gauges</h2><div class="needs">' +
+          cells
+            .map((cell) => '<span class="chip">' + esc(cell[0]) + ' ' + esc(cell[1]) + '</span>')
+            .join('') +
+          '</div></section>'
+        );
+      }
+
+      function counters(row) {
+        const source = row.counters;
+        if (!source) return '';
+        const lines = [];
+        for (const [group, value] of Object.entries(source)) {
+          if (typeof value === 'number') {
+            if (value) lines.push([group, String(value)]);
+            continue;
+          }
+          if (!value || typeof value !== 'object') continue;
+          for (const [key, count] of Object.entries(value)) {
+            if (count) lines.push([group + ' ' + key, String(count)]);
+          }
+        }
+        if (!lines.length) return '';
+        return (
+          '<section class="section"><h2>Counters</h2><div class="needs">' +
+          lines.map((line) => '<span class="chip">' + esc(line[0]) + ' ' + esc(line[1]) + '</span>').join('') +
+          '</div></section>'
+        );
+      }
+
+      function healthBlock(row) {
+        const health = row.health;
+        if (!health) return '';
+        const reasons = (health.reasons || [])
+          .map((reason) => '<li>' + esc(reason.code) + ' — ' + esc(reason.message) + '</li>')
+          .join('');
+        return (
+          '<section class="section"><h2>Health</h2><p class="pill ' +
+          esc(health.verdict) +
+          '">' +
+          esc(health.verdict) +
+          '</p><p class="sub">Strikes ' +
+          esc(health.strikes ?? 0) +
+          (health.healInFlight ? ' · heal running' : '') +
+          (health.lastHealAt ? ' · last heal ' + esc(rel(health.lastHealAt)) : '') +
+          '</p>' +
+          (reasons ? '<ul>' + reasons + '</ul>' : '<p class="hint">No reasons.</p>') +
+          '</section>'
+        );
+      }
+
+      function improveBlock(row) {
+        const improve = row.improve;
+        if (!improve) return '';
+        const priorities = (improve.goals?.priorities || []).join(', ') || 'none';
+        const last = improve.last
+          ? esc(improve.last.status || 'unknown') +
+            (improve.last.bottleneckId ? ' · ' + esc(improve.last.bottleneckId) : '') +
+            (improve.last.summary ? ' — ' + esc(improve.last.summary) : '') +
+            (improve.last.at ? ' · ' + esc(rel(improve.last.at)) : '')
+          : 'no run yet';
+        return (
+          '<section class="section"><h2>Improve</h2><p>' +
+          last +
+          '</p><p class="sub">Priorities ' +
+          esc(priorities) +
+          (improve.goals?.windowDays ? ' · ' + esc(improve.goals.windowDays) + 'd window' : '') +
+          (improve.briefExists ? ' · brief on disk' : '') +
+          '</p>' +
+          (improve.goals?.notes ? '<p class="sub">' + esc(improve.goals.notes) + '</p>' : '') +
+          '</section>'
+        );
+      }
+
+      function eventsBlock(row) {
+        if (!row.events?.length) return '<section class="section"><h2>Events</h2><p class="hint">No events yet.</p></section>';
+        const lines = row.events
+          .map((event) => {
+            const detail = Object.entries(event.detail || {})
+              .map(([key, value]) => key + '=' + value)
+              .join('  ');
+            return (
+              '<div class="event"><span>' +
+              esc(clock(event.at)) +
+              '</span><span>' +
+              (event.issue != null ? linkIssue(row.github, event.issue) : '') +
+              '</span><span class="phase">' +
+              esc(event.type) +
+              '</span><span class="sub">' +
+              esc(detail) +
+              '</span></div>'
+            );
+          })
+          .join('');
+        return '<section class="section"><h2>Events</h2><div class="events">' + lines + '</div></section>';
+      }
+
+      function logBlock(row) {
+        if (!row.log?.length) return '';
+        return '<section class="section"><h2>Daemon log</h2><pre class="log">' + esc(row.log.join('\n')) + '</pre></section>';
+      }
+
+      function claimsBlock(row) {
+        const claims = (row.claims || []).filter((claim) => claim.blocked || claim.nextAttemptAt || claim.error);
+        if (!claims.length) return '';
+        return (
+          '<section class="section"><h2>Claim holds</h2><div class="needs">' +
+          claims
+            .map(
+              (claim) =>
+                '<span class="chip">' +
+                esc('#' + claim.issue) +
+                ' ' +
+                esc(claim.blocked ? 'blocked' : claim.nextAttemptAt || claim.error || '') +
+                '</span>',
+            )
+            .join('') +
+          '</div></section>'
+        );
+      }
+
+      function renderMain(snapshot) {
+        if (snapshot.error && !(snapshot.dispatchers || []).length) {
+          return '<p class="empty">' + esc(snapshot.error) + '</p>';
+        }
+        const row = activeRow(snapshot);
+        if (!row) {
+          return '<p class="empty">No dispatchers on this machine. Install one with <span class="mono">make dispatch-install REPO=/path/to/checkout</span>, or run the daemon in the foreground so it joins the fleet catalog.</p>';
+        }
+        document.title = 'Dispatch · ' + row.shortLabel;
+        const fill = row.maxSlots > 0 ? Math.min(100, Math.round((row.active / row.maxSlots) * 100)) : 0;
+        const started = row.heartbeat?.startedAt ? ' · up since ' + rel(row.heartbeat.startedAt) : '';
+        const tick = row.heartbeat?.lastDurationMs != null ? ' · last tick ' + duration(row.heartbeat.lastDurationMs) : '';
+        return (
+          '<div class="hero"><div><h2 class="who">' +
+          esc(row.shortLabel) +
+          '</h2><p class="who-path">' +
+          esc(row.label || 'no unit label') +
+          ' · ' +
+          esc(row.root) +
+          '</p></div><div class="stats"><div class="stat"><b>' +
+          esc(row.active) +
+          '<span style="font-size:16px;color:var(--muted)">/' +
+          esc(row.maxSlots) +
+          '</span></b><span>slots</span></div><div class="stat"><b class="phase ' +
+          (row.health?.verdict === 'degraded'
+            ? 'human'
+            : row.health?.verdict === 'paused'
+              ? 'agent'
+              : row.health?.verdict === 'progressing'
+                ? 'wait'
+                : 'quiet') +
+          '">' +
+          esc(row.health?.verdict || row.daemon) +
+          '</b><span>health</span></div></div></div><p class="sub"><span data-tick="' +
+          esc(row.root) +
+          '">' +
+          esc(daemonText(row)) +
+          '</span>' +
+          esc(started + tick) +
+          '</p><div class="meter" aria-hidden="true"><span style="width:' +
+          fill +
+          '%"></span></div>' +
+          banners(row) +
+          needsYou(row) +
+          slotsTable(row) +
+          '<div class="split">' +
+          mergeQueue(row) +
+          goQueue(row) +
+          '</div>' +
+          summaryBlock(row) +
+          gauges(row) +
+          healthBlock(row) +
+          counters(row) +
+          claimsBlock(row) +
+          improveBlock(row) +
+          eventsBlock(row) +
+          logBlock(row) +
+          '<details id="raw"' +
+          (state.raw ? ' open' : '') +
+          '><summary>Full snapshot</summary><pre class="raw">' +
+          esc(JSON.stringify(row, null, 2)) +
+          '</pre></details>' +
+          '<p class="footnote">Local files refresh about once a second. Health and the day totals refresh every few seconds. The GitHub go queue refreshes about every 30 seconds and never blocks the page. This server only reads.</p>'
+        );
+      }
+
+      function render(snapshot) {
+        const fleet = document.getElementById('fleet');
+        const main = document.getElementById('main');
+        const fleetTop = fleet.scrollTop;
+        const mainTop = main.scrollTop;
+        const caret = document.activeElement && document.activeElement.id === 'slot-filter' ? document.activeElement.selectionStart : null;
+        fleet.innerHTML = renderFleet(snapshot);
+        main.innerHTML = renderMain(snapshot);
+        fleet.scrollTop = fleetTop;
+        main.scrollTop = mainTop;
+        bind(caret);
+      }
+
+      function bind(caret) {
+        for (const button of document.querySelectorAll('[data-select="root"]')) {
+          button.addEventListener('click', () => {
+            state.selected = button.dataset.root || '';
+            state.issue = null;
+            history.replaceState(null, '', '#' + encodeURIComponent(state.selected));
+            if (current) render(current);
+          });
+        }
+        for (const button of document.querySelectorAll('[data-select="issue"]')) {
+          button.addEventListener('click', (event) => {
+            event.stopPropagation();
+            const issue = Number(button.dataset.issue);
+            state.issue = state.issue === issue ? null : issue;
+            const href = button.getAttribute('href');
+            const paint = () => {
+              if (!current) return;
+              render(current);
+              if (state.issue != null) {
+                document.getElementById('slot-detail')?.scrollIntoView({ block: 'nearest' });
+              }
+            };
+            if (href) {
+              setTimeout(paint, 0);
+              return;
+            }
+            paint();
+          });
+        }
+        const filter = document.getElementById('slot-filter');
+        if (filter) {
+          filter.addEventListener('input', () => {
+            state.filter = filter.value;
+            const start = filter.selectionStart;
+            if (current) render(current);
+            const next = document.getElementById('slot-filter');
+            if (next) {
+              next.focus();
+              next.setSelectionRange(start, start);
+            }
+          });
+          if (caret != null) {
+            filter.focus();
+            filter.setSelectionRange(caret, caret);
+          }
+        }
+        document.getElementById('raw')?.addEventListener('toggle', (event) => {
+          state.raw = event.target.open;
+        });
+      }
+
+      function setLive(mode, text) {
+        const node = document.getElementById('live');
+        node.className = 'live' + (mode ? ' ' + mode : '');
+        document.getElementById('live-text').textContent = text;
+      }
+
+      function apply(snapshot) {
+        current = snapshot;
+        const sig = signature(snapshot);
+        if (sig !== state.sig) {
+          state.sig = sig;
+          render(snapshot);
+        } else {
+          patchAges(snapshot);
+        }
+        paintHeader(snapshot);
+        setLive('on', 'live');
+      }
+
+      fetch('/api/snapshot')
+        .then((response) => response.json())
+        .then(apply)
+        .catch(() => setLive('off', 'offline'));
+
+      const source = new EventSource('/api/stream');
+      source.onopen = () => setLive('on', 'live');
+      source.onerror = () => setLive('off', 'reconnecting');
+      source.onmessage = (event) => {
+        try {
+          apply(JSON.parse(event.data));
+        } catch {
+          setLive('off', 'bad frame');
+        }
+      };
+    </script>
+  </body>
+</html>
