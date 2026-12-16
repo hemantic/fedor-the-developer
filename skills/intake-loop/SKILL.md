@@ -3,26 +3,29 @@ name: intake-loop
 description: >-
   Runs the local signal intake and ship gate for Zetique CRM. Use when starting
   or operating the intake daemon, checking intake status, importing Sentry
-  issues via the Sentry MCP / sentry-debug-issue skill, enabling Grafana or
-  Dependabot modules, or debugging autonomous merge / deploy.
+  issues via the Sentry MCP / sentry-debug-issue skill, polling Aikido via the
+  aikido-issues skill, enabling Grafana or Dependabot modules, or debugging
+  autonomous merge / deploy.
 ---
 
 # Intake Loop
 
-Local companion to `dispatch-loop`. Opens GitHub issues from enabled Sentry and
-Grafana modules; merges qualifying `ship:auto` and Dependabot PRs; optionally
-deploys when the train is clean. Run commands from this skill repo with
-`FEDOR_REPO_ROOT` set to the target checkout. Architecture:
+Local companion to `dispatch-loop`. Opens GitHub issues from enabled Sentry,
+Grafana, and Aikido modules; merges qualifying `ship:auto` and Dependabot PRs;
+optionally deploys when the train is clean. Run commands from this skill repo
+with `FEDOR_REPO_ROOT` set to the target checkout. Architecture:
 [packages/intake/README.md](../../packages/intake/README.md).
 
 ## Prerequisites
 
 - `gh` authenticated to this repo
-- Harness MCP servers for any enabled Sentry/Grafana module (credentials in the
-  MCP server definition — stdio env or HTTP headers). Intake does not log in.
+- Harness MCP servers for any enabled Sentry/Grafana/Aikido module (credentials
+  in the MCP server definition — stdio env or HTTP headers). Intake does not
+  log in. For Aikido, run `/aikido:setup` once so the `aikido` MCP server can
+  authenticate itself.
 - Project scope in `.fedor/intake.json` (or a profile under
   `templates/examples/`): Sentry org/project/`regionUrl`, Grafana `app` /
-  `composeProject`
+  `composeProject`, Aikido `repoName`
 - Optional: `INTAKE_AUTO_DEPLOY=1` and `INTAKE_PROD_SHA` to seed the deploy train
 
 ## Modules
@@ -33,6 +36,7 @@ Toggle inputs in `intake.json`:
 {
   "sentry": { "enabled": true, "org": "…", "project": "…", "regionUrl": "…" },
   "grafana": { "enabled": true, "app": "…", "composeProject": "…" },
+  "aikido": { "enabled": true, "repoName": "…", "severities": ["high", "critical"] },
   "dependabot": { "enabled": true }
 }
 ```
@@ -90,3 +94,15 @@ Dispatch claims them on the next tick.
 
 `import-sentry` remains for a one-off list when the daemon module is off or the
 MCP server is unavailable from launchd.
+
+## Collect Aikido → tickets
+
+When `aikido.enabled` is true, each tick calls `aikido_issues_list` on the
+named MCP server (`aikido.server`, default `aikido`) — the same tool the
+`aikido-issues` skill uses. Scope comes from `intake.aikido` (`repoName`,
+optional `repoBranchName` / `workspaceName`, `severities`, `issueTypes`).
+
+Tickets get `source:aikido`. Dependency bumps (`open_source`) are `ship:auto`
++ `go`; surface/cloud findings are `ship:review` without `go`; other code
+findings are `ship:auto` + `go`. Agents should re-fetch detail with
+`aikido_issues_list` + `issue_id` when needed.

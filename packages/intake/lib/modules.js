@@ -1,4 +1,5 @@
 import { getFedorConfig } from '@fedor/core';
+import { pollAikido } from './aikido.js';
 import { shipDependabot } from './dependabot.js';
 import { pollGrafana } from './grafana.js';
 import { pollSentry } from './sentry.js';
@@ -12,7 +13,7 @@ import { pollSentry } from './sentry.js';
 
 /**
  * @type {Array<{
- *   id: 'sentry' | 'grafana' | 'dependabot',
+ *   id: 'sentry' | 'grafana' | 'aikido' | 'dependabot',
  *   enabled: (cfg: FedorConfig) => boolean,
  *   run: (ctx: { root: string, state: import('./state.js').IntakeState }) => Promise<object>,
  * }>}
@@ -30,6 +31,11 @@ export const intakeModules = [
       pollGrafana(root, state, {
         deployInFlight: Boolean(state.deployInFlight),
       }),
+  },
+  {
+    id: 'aikido',
+    enabled: (cfg) => Boolean(cfg.intake.aikido.enabled),
+    run: ({ root, state }) => pollAikido(root, state),
   },
   {
     id: 'dependabot',

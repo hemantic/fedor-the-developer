@@ -24,6 +24,7 @@ export { shipDependabot } from './dependabot.js';
 export { pollSentry } from './sentry.js';
 export { importSentryIssues } from './import-sentry.js';
 export { pollGrafana } from './grafana.js';
+export { pollAikido } from './aikido.js';
 export { intakeModules, runEnabledModules } from './modules.js';
 export { scanQuality } from './quality.js';
 export { maybeDeploy, deployTrainOk, commitsSinceProd } from './deploy.js';

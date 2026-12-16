@@ -16,6 +16,14 @@
     "composeProject": "zetique-crm-prod",
     "infraAlertNames": ["ZetiqueSynthetic503", "EndpointDown"]
   },
+  "aikido": {
+    "enabled": true,
+    "server": "aikido",
+    "repoName": "zetique-crm",
+    "repoBranchName": "main",
+    "severities": ["high", "critical"],
+    "maxPages": 1
+  },
   "dependabot": {
     "enabled": true
   },

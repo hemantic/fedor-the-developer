@@ -82,7 +82,7 @@ test('enabled module runs once', async () => {
   }
 });
 
-test('zetique profile enables sentry grafana and dependabot by default', () => {
+test('zetique profile enables sentry grafana aikido and dependabot by default', () => {
   clearConfigCache();
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'intake-zetique-mod-'));
   try {
@@ -91,11 +91,14 @@ test('zetique profile enables sentry grafana and dependabot by default', () => {
     });
     assert.equal(cfg.intake.sentry.enabled, true);
     assert.equal(cfg.intake.grafana.enabled, true);
+    assert.equal(cfg.intake.aikido.enabled, true);
+    assert.equal(cfg.intake.aikido.repoName, 'zetique-crm');
     assert.equal(cfg.intake.dependabot.enabled, true);
     assert.equal(cfg.intake.sentry.regionUrl, 'https://us.sentry.io');
     assert.equal(cfg.intake.grafana.app, 'zetique-crm');
     assert.equal(cfg.intake.grafana.composeProject, 'zetique-crm-prod');
-    assert.equal(intakeModules.length, 3);
+    assert.equal(intakeModules.length, 4);
+    assert.ok(intakeModules.some((mod) => mod.id === 'aikido'));
   } finally {
     clearConfigCache();
   }

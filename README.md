@@ -9,9 +9,9 @@ Claude Code, and other agentskills-compatible harnesses.
 - **Dispatch:** claim issues labeled `go`, provision git worktrees, run agents
   (Cursor SDK or BB), publish, wait for CI, Codex review, and land through a
   merge queue. Includes metrics, self-heal, and a daily improve job.
-- **Intake:** Pluggable Sentry/Grafana/Dependabot modules → issues; quality
-  signals; `ship:auto` enqueue; optional deploy train. Auth for Sentry/Grafana
-  is the harness MCP server config.
+- **Intake:** Pluggable Sentry/Grafana/Aikido/Dependabot modules → issues;
+  quality signals; `ship:auto` enqueue; optional deploy train. Auth for
+  Sentry/Grafana/Aikido is the harness MCP server config.
 
 ## Install
 

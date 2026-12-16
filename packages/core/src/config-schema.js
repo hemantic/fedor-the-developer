@@ -125,6 +125,19 @@ export const DependabotSchema = z.object({
   enabled: z.boolean().default(true),
 });
 
+export const AikidoSchema = z.object({
+  enabled: z.boolean().default(false),
+  server: z.string().default('aikido'),
+  repoName: z.string().default(''),
+  repoBranchName: z.string().default(''),
+  workspaceName: z.string().default(''),
+  severities: z
+    .array(z.enum(['low', 'medium', 'high', 'critical']))
+    .default(['high', 'critical']),
+  issueTypes: z.array(z.string()).default([]),
+  maxPages: z.number().int().positive().default(1),
+});
+
 export const IntakeSchema = z.object({
   tickIntervalMs: z.number().int().min(5000).default(300_000),
   maxOpen: z.number().int().positive().default(20),
@@ -135,6 +148,7 @@ export const IntakeSchema = z.object({
   grafana: GrafanaSchema.default({}),
   sentry: SentrySchema.default({}),
   dependabot: DependabotSchema.default({}),
+  aikido: AikidoSchema.default({}),
 });
 
 export const PromptsSchema = z.object({

@@ -34,5 +34,15 @@
   },
   "dependabot": {
     "enabled": true
+  },
+  "aikido": {
+    "enabled": false,
+    "server": "aikido",
+    "repoName": "",
+    "repoBranchName": "",
+    "workspaceName": "",
+    "severities": ["high", "critical"],
+    "issueTypes": [],
+    "maxPages": 1
   }
 }

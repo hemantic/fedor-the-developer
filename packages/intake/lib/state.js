@@ -8,6 +8,7 @@ import { ensureDir, statePath } from './paths.js';
  * @property {string | null} lastQualityScanAt
  * @property {string | null} sentryCursor
  * @property {string | null} grafanaCursor
+ * @property {string | null} aikidoCursor
  * @property {string | null} prodSha
  * @property {string | null} previousProdSha
  * @property {string[]} autoShippedShas
@@ -28,6 +29,7 @@ export function emptyState() {
     lastQualityScanAt: null,
     sentryCursor: null,
     grafanaCursor: null,
+    aikidoCursor: null,
     prodSha: process.env.INTAKE_PROD_SHA || null,
     previousProdSha: null,
     autoShippedShas: [],

@@ -27,6 +27,7 @@ async function tickUnlocked(root) {
   const summary = {
     sentry: null,
     grafana: null,
+    aikido: null,
     quality: null,
     ship: null,
     dependabot: null,

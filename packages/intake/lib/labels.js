@@ -5,6 +5,7 @@ export const LABEL_REVIEW = '3. review';
 export const LABEL_SOURCE_SENTRY = 'source:sentry';
 export const LABEL_SOURCE_GRAFANA = 'source:grafana';
 export const LABEL_SOURCE_QUALITY = 'source:quality';
+export const LABEL_SOURCE_AIKIDO = 'source:aikido';
 
 export const LABEL_SHIP_AUTO = 'ship:auto';
 export const LABEL_SHIP_REVIEW = 'ship:review';
@@ -27,6 +28,11 @@ export const INTAKE_LABELS = [
     description: 'Opened from a codebase quality signal',
   },
   {
+    name: LABEL_SOURCE_AIKIDO,
+    color: 'B60205',
+    description: 'Opened from an Aikido security feed finding',
+  },
+  {
     name: LABEL_SHIP_AUTO,
     color: '0E8A16',
     description: 'Candidate for autonomous merge when the PR diff qualifies',
@@ -41,7 +47,7 @@ export const INTAKE_LABELS = [
 /**
  * HTML comment marker embedded in issue bodies for dedup.
  *
- * @param {'sentry' | 'grafana' | 'quality'} source
+ * @param {'sentry' | 'grafana' | 'quality' | 'aikido'} source
  * @param {string} externalId
  */
 export function intakeMarker(source, externalId) {

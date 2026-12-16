@@ -23,12 +23,13 @@ External inputs are toggled in `intake.json`:
 | ------------ | ----------------------- | ------------------------------------------- |
 | Sentry       | `sentry.enabled`        | Harness MCP server (`sentry.server`)        |
 | Grafana      | `grafana.enabled`       | Harness MCP server (`grafana.server`)       |
+| Aikido       | `aikido.enabled`        | Harness MCP server (`aikido.server`) via `aikido_issues_list` |
 | Dependabot   | `dependabot.enabled`    | GitHub via `gh` (same as dispatch)          |
 
-Auth for Sentry/Grafana lives in the harness MCP definition (`mcp.json`: stdio
-`env` or HTTP `headers`). Intake never stores or refreshes OAuth tokens. Scope
-(org, project, Grafana `app` labels) is also in `intake.json` — see
-`templates/examples/zetique/intake.json`.
+Auth for Sentry/Grafana/Aikido lives in the harness MCP definition (`mcp.json`:
+stdio `env` or HTTP `headers`). Intake never stores or refreshes OAuth tokens.
+Scope (org, project, Grafana `app` labels, Aikido `repoName`) is also in
+`intake.json` — see `templates/examples/zetique/intake.json`.
 
 Ship rules are the current Zetique policy in `lib/ship-gate.js`.
 

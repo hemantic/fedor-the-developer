@@ -11,7 +11,7 @@ description: >-
 
 Harness-agnostic control plane: claim GitHub issues, provision worktrees, run
 agents (Cursor SDK or CLI), sync phase labels, and optionally open tickets from
-pluggable Sentry/Grafana/Dependabot modules plus auto-ship gated PRs.
+pluggable Sentry/Grafana/Aikido/Dependabot modules plus auto-ship gated PRs.
 
 ## Install
 

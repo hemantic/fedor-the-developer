@@ -3,6 +3,7 @@ import {
   LABEL_PLAN_REQUIRED,
   LABEL_SHIP_AUTO,
   LABEL_SHIP_REVIEW,
+  LABEL_SOURCE_AIKIDO,
   LABEL_SOURCE_GRAFANA,
   LABEL_SOURCE_QUALITY,
   LABEL_SOURCE_SENTRY,
@@ -16,11 +17,12 @@ const SOURCE_LABEL = {
   sentry: LABEL_SOURCE_SENTRY,
   grafana: LABEL_SOURCE_GRAFANA,
   quality: LABEL_SOURCE_QUALITY,
+  aikido: LABEL_SOURCE_AIKIDO,
 };
 
 /**
  * @typedef {object} IntakeTicket
- * @property {'sentry'|'grafana'|'quality'} source
+ * @property {'sentry'|'grafana'|'quality'|'aikido'} source
  * @property {string} externalId
  * @property {string} title
  * @property {string} body
@@ -46,7 +48,12 @@ export function countOpenIntakeIssues(root) {
 export function listOpenIntakeIssues(root) {
   /** @type {Map<number, { number: number, title: string, body: string, labels: string[] }>} */
   const byNumber = new Map();
-  for (const label of [LABEL_SOURCE_SENTRY, LABEL_SOURCE_GRAFANA, LABEL_SOURCE_QUALITY]) {
+  for (const label of [
+    LABEL_SOURCE_SENTRY,
+    LABEL_SOURCE_GRAFANA,
+    LABEL_SOURCE_QUALITY,
+    LABEL_SOURCE_AIKIDO,
+  ]) {
     try {
       const rows = ghJson(
         [
@@ -83,7 +90,7 @@ export function listOpenIntakeIssues(root) {
  *
  * @param {string} root
  * @param {import('./state.js').IntakeState} state
- * @param {'sentry'|'grafana'|'quality'} source
+ * @param {'sentry'|'grafana'|'quality'|'aikido'} source
  * @param {string} externalId
  */
 export function findExistingIssue(root, state, source, externalId) {
@@ -130,7 +137,7 @@ export function findExistingIssue(root, state, source, externalId) {
  * Stable marker for the single "signal seen again" comment per external id.
  * The timestamp stays fixed so the body can be rewritten in place.
  *
- * @param {'sentry'|'grafana'|'quality'} source
+ * @param {'sentry'|'grafana'|'quality'|'aikido'} source
  * @param {string} externalId
  */
 export function intakeUpdateMarker(source, externalId) {
@@ -141,7 +148,7 @@ export function intakeUpdateMarker(source, externalId) {
  * @param {string} root
  * @param {import('./state.js').IntakeState} state
  * @param {number} issue
- * @param {'sentry'|'grafana'|'quality'} source
+ * @param {'sentry'|'grafana'|'quality'|'aikido'} source
  * @param {string} externalId
  * @param {string} body
  */

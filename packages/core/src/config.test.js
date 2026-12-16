@@ -73,6 +73,8 @@ test('zetique example profile keeps CRM hooks and its own service name', () => {
   assert.equal(cfg.intake.grafana.app, 'zetique-crm');
   assert.equal(cfg.intake.grafana.composeProject, 'zetique-crm-prod');
   assert.equal(cfg.intake.dependabot.enabled, true);
+  assert.equal(cfg.intake.aikido.enabled, true);
+  assert.equal(cfg.intake.aikido.repoName, 'zetique-crm');
 });
 
 test('defaults keep dependabot on and external inputs off', () => {
@@ -82,6 +84,8 @@ test('defaults keep dependabot on and external inputs off', () => {
   assert.equal(cfg.intake.dependabot.enabled, true);
   assert.equal(cfg.intake.sentry.enabled, false);
   assert.equal(cfg.intake.grafana.enabled, false);
+  assert.equal(cfg.intake.aikido.enabled, false);
   assert.equal(cfg.intake.sentry.server, 'sentry');
   assert.equal(cfg.intake.grafana.server, 'grafana');
+  assert.equal(cfg.intake.aikido.server, 'aikido');
 });
