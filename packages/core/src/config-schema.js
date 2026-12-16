@@ -118,7 +118,6 @@ export const SentrySchema = z.object({
 
 export const AikidoSchema = z.object({
   enabled: z.boolean().default(false),
-  baseUrl: z.string().default('https://app.aikido.dev/api/public/v1'),
   repoName: z.string().default(''),
   severities: z.array(z.string()).default(['critical', 'high']),
 });

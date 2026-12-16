@@ -4,13 +4,13 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { clearConfigCache } from '@fedor/core';
 import {
-  aikidoCredentials,
+  aikidoListArgs,
   aikidoScope,
   buildAikidoTicketBody,
-  groupInRepo,
-  openIssueGroupsUrl,
+  issueInRepo,
   pollAikido,
 } from './aikido.js';
+import { McpAuthError } from './mcp.js';
 
 const profileDir = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -24,8 +24,14 @@ test('zetique profile enables aikido for the crm repo', () => {
   try {
     const scope = aikidoScope('/tmp/zetique-crm');
     assert.equal(scope.enabled, true);
+    assert.equal(scope.server, 'aikido');
     assert.equal(scope.repoName, 'zetique-crm');
     assert.deepEqual(scope.severities, ['critical', 'high']);
+    assert.deepEqual(aikidoListArgs(scope, 0), {
+      repo_name: 'zetique-crm',
+      severity: ['critical', 'high'],
+    });
+    assert.equal(aikidoListArgs(scope, 1).page, 1);
   } finally {
     if (saved === undefined) delete process.env.FEDOR_CONFIG_DIR;
     else process.env.FEDOR_CONFIG_DIR = saved;
@@ -33,105 +39,78 @@ test('zetique profile enables aikido for the crm repo', () => {
   }
 });
 
-test('credentials come from AIKIDO_CLIENT_ID and AIKIDO_CLIENT_SECRET', () => {
-  const savedId = process.env.AIKIDO_CLIENT_ID;
-  const savedSecret = process.env.AIKIDO_CLIENT_SECRET;
-  delete process.env.INTAKE_AIKIDO_CLIENT_ID;
-  delete process.env.INTAKE_AIKIDO_CLIENT_SECRET;
-  delete process.env.AIKIDO_CLIENT_ID;
-  delete process.env.AIKIDO_CLIENT_SECRET;
-  assert.equal(aikidoCredentials(), null);
-  process.env.AIKIDO_CLIENT_ID = 'client';
-  process.env.AIKIDO_CLIENT_SECRET = 'secret';
-  assert.deepEqual(aikidoCredentials(), { clientId: 'client', clientSecret: 'secret' });
-  if (savedId === undefined) delete process.env.AIKIDO_CLIENT_ID;
-  else process.env.AIKIDO_CLIENT_ID = savedId;
-  if (savedSecret === undefined) delete process.env.AIKIDO_CLIENT_SECRET;
-  else process.env.AIKIDO_CLIENT_SECRET = savedSecret;
-});
-
 test('leaked secret findings do not copy the description', () => {
   const body = buildAikidoTicketBody(
     {
-      id: 9,
-      type: 'leaked_secret',
-      severity: 'critical',
-      description: 'aws_secret=SHOULD_NOT_APPEAR',
-      how_to_fix: 'paste the key',
-      locations: [{ type: 'code_repo', name: 'zetique-crm' }],
+      issue_id: '9',
+      issue_type: 'leaked_secret',
+      issue_severity_label: 'critical',
+      issue_title: 'Generic API key',
+      issue_remediation: 'secret=SHOULD_NOT_APPEAR',
+      location: { type: 'repository', name: 'zetique-crm', branch_name: 'main' },
     },
-    { repoName: 'zetique-crm', baseUrl: 'https://app.aikido.dev/api/public/v1' },
+    { repoName: 'zetique-crm' },
   );
   assert.equal(body.includes('SHOULD_NOT_APPEAR'), false);
   assert.match(body, /redacted/);
-  assert.match(body, /Issue group:\*\* 9/);
+  assert.match(body, /aikido-issues/);
+  assert.match(body, /ID:\*\* 9/);
 });
 
-test('open groups are filtered by repo name', () => {
+test('a finding is in scope when its location names the repo', () => {
   assert.equal(
-    groupInRepo({ locations: [{ type: 'code_repo', name: 'zetique-crm' }] }, 'zetique-crm'),
+    issueInRepo({ location: { type: 'repository', name: 'zetique-crm' } }, 'zetique-crm'),
     true,
   );
   assert.equal(
-    groupInRepo({ locations: [{ type: 'code_repo', name: 'other' }] }, 'zetique-crm'),
+    issueInRepo({ location: { type: 'repository', name: 'other' } }, 'zetique-crm'),
     false,
   );
 });
 
-test('poll lists open issue groups and opens a review issue for critical findings', async () => {
+test('poll lists findings through aikido_issues_list and opens a review issue', async () => {
   const saved = process.env.FEDOR_CONFIG_DIR;
   process.env.FEDOR_CONFIG_DIR = profileDir;
   clearConfigCache();
+  /** @type {Array<{ server: string, tool: string, args: object }>} */
   const calls = [];
   /** @type {Array<{ source: string, externalId: string, ship: string, withGo: boolean }>} */
   const tickets = [];
+  const page = Array.from({ length: 25 }, (_, index) => ({
+    issue_id: String(100 + index),
+    issue_title: 'Noise',
+    issue_type: 'sast',
+    issue_severity_label: 'low',
+    location: { type: 'repository', name: 'zetique-crm' },
+  }));
+  page[0] = {
+    issue_id: '24',
+    issue_title: 'Prototype pollution',
+    issue_type: 'open_source',
+    issue_severity_label: 'critical',
+    issue_remediation: 'Upgrade the package',
+    issue_link: 'https://app.aikido.dev/issues/24',
+    location: { type: 'repository', name: 'zetique-crm', branch_name: 'main' },
+  };
   try {
     const result = await pollAikido(
       '/tmp/zetique-crm',
       { externalToIssue: {} },
       {
-        credentials: { clientId: 'client', clientSecret: 'secret' },
-        fetchImpl: async (url, init) => {
-          calls.push({ url, authorization: init.headers.Authorization });
-          if (String(url).endsWith('/api/oauth/token')) {
-            assert.equal(init.method, 'POST');
-            assert.match(init.body, /client_credentials/);
-            return { json: { access_token: 'access-token', token_type: 'bearer' } };
+        mcpCall: async (server, tool, args) => {
+          calls.push({ server, tool, args });
+          if (args.page === 1) {
+            return [
+              {
+                issue_id: '26',
+                issue_title: 'Other repo',
+                issue_type: 'sast',
+                issue_severity_label: 'high',
+                location: { type: 'repository', name: 'other' },
+              },
+            ];
           }
-          assert.match(String(url), /\/open-issue-groups/);
-          assert.match(String(url), /filter_code_repo_name=zetique-crm/);
-          assert.match(String(url), /filter_status=open/);
-          assert.equal(init.headers.Authorization, 'Bearer access-token');
-          return {
-            json: [
-              {
-                id: 24,
-                title: 'Prototype pollution',
-                type: 'open_source',
-                severity: 'critical',
-                group_status: 'new',
-                description: 'A library is vulnerable',
-                how_to_fix: 'Upgrade the package',
-                locations: [{ type: 'code_repo', name: 'zetique-crm' }],
-                related_cve_ids: ['CVE-2024-0001'],
-              },
-              {
-                id: 25,
-                title: 'Low noise',
-                type: 'sast',
-                severity: 'low',
-                locations: [{ type: 'code_repo', name: 'zetique-crm' }],
-              },
-              {
-                id: 26,
-                title: 'Other repo',
-                type: 'sast',
-                severity: 'high',
-                locations: [{ type: 'code_repo', name: 'other' }],
-              },
-            ],
-            headers: { 'x-has-next-page': 'false' },
-          };
+          return page;
         },
         upsert: (_root, _state, ticket) => {
           tickets.push(ticket);
@@ -140,20 +119,20 @@ test('poll lists open issue groups and opens a review issue for critical finding
       },
     );
     assert.equal(calls.length, 2);
-    assert.match(calls[0].authorization, /^Basic /);
-    assert.equal(
-      openIssueGroupsUrl('https://app.aikido.dev/api/public/v1', 'zetique-crm', 0).includes(
-        'page=0',
-      ),
-      true,
-    );
+    assert.equal(calls[0].server, 'aikido');
+    assert.equal(calls[0].tool, 'aikido_issues_list');
+    assert.deepEqual(calls[0].args, {
+      repo_name: 'zetique-crm',
+      severity: ['critical', 'high'],
+    });
+    assert.equal(calls[1].args.page, 1);
     assert.deepEqual(result.created, [41]);
     assert.equal(tickets.length, 1);
     assert.equal(tickets[0].source, 'aikido');
     assert.equal(tickets[0].externalId, '24');
     assert.equal(tickets[0].ship, 'review');
     assert.equal(tickets[0].withGo, true);
-    assert.ok(result.skippedTickets.includes('low:25'));
+    assert.ok(result.skippedTickets.includes('low:101'));
     assert.ok(result.skippedTickets.includes('scope:26'));
   } finally {
     if (saved === undefined) delete process.env.FEDOR_CONFIG_DIR;
@@ -162,27 +141,25 @@ test('poll lists open issue groups and opens a review issue for critical finding
   }
 });
 
-test('poll skips when the client secret is unset', async () => {
+test('poll skips when the aikido MCP server is not signed in', async () => {
   const saved = process.env.FEDOR_CONFIG_DIR;
-  const savedId = process.env.AIKIDO_CLIENT_ID;
-  const savedSecret = process.env.AIKIDO_CLIENT_SECRET;
   process.env.FEDOR_CONFIG_DIR = profileDir;
-  delete process.env.AIKIDO_CLIENT_ID;
-  delete process.env.AIKIDO_CLIENT_SECRET;
-  delete process.env.INTAKE_AIKIDO_CLIENT_ID;
-  delete process.env.INTAKE_AIKIDO_CLIENT_SECRET;
   clearConfigCache();
   try {
-    const result = await pollAikido('/tmp/zetique-crm', { externalToIssue: {} });
-    assert.equal(result.skipped, 'AIKIDO_CLIENT_ID and AIKIDO_CLIENT_SECRET are not set');
+    const result = await pollAikido(
+      '/tmp/zetique-crm',
+      { externalToIssue: {} },
+      {
+        mcpCall: async () => {
+          throw new McpAuthError('aikido');
+        },
+      },
+    );
+    assert.match(result.skipped, /aikido/);
     assert.deepEqual(result.created, []);
   } finally {
     if (saved === undefined) delete process.env.FEDOR_CONFIG_DIR;
     else process.env.FEDOR_CONFIG_DIR = saved;
-    if (savedId === undefined) delete process.env.AIKIDO_CLIENT_ID;
-    else process.env.AIKIDO_CLIENT_ID = savedId;
-    if (savedSecret === undefined) delete process.env.AIKIDO_CLIENT_SECRET;
-    else process.env.AIKIDO_CLIENT_SECRET = savedSecret;
     clearConfigCache();
   }
 });

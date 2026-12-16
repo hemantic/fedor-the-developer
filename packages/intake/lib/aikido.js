@@ -1,46 +1,57 @@
 import { getFedorConfig } from '@fedor/core';
+import { intakeSources } from '../sources.js';
 import { upsertIntakeIssue } from './issues.js';
+import { callMcpTool, McpAuthError } from './mcp.js';
 
-const DEFAULT_BASE = 'https://app.aikido.dev/api/public/v1';
 const OPEN_SEVERITIES = ['critical', 'high'];
+const SEVERITY_ENUM = ['low', 'medium', 'high', 'critical'];
+/** The `aikido-issues` skill reports 25 findings per page. */
+const PAGE_SIZE = 25;
 const MAX_PAGES = 10;
+const ISSUES_TOOL = 'aikido_issues_list';
 
 /**
- * Non-secret Aikido scope from the intake profile. Credentials stay in env.
+ * Non-secret Aikido scope. The daemon calls the `aikido` MCP server the
+ * `aikido-issues` skill names. Sign-in is that server's `aikido_login` tool.
  *
  * @param {string} root
  */
 export function aikidoScope(root) {
-  /** @type {{ enabled?: boolean, baseUrl?: string, repoName?: string, severities?: string[] }} */
+  /** @type {{ enabled?: boolean, repoName?: string, severities?: string[] }} */
   let profile = {};
   try {
     profile = getFedorConfig(root).intake.aikido || {};
   } catch {
     profile = {};
   }
-  const severities = (profile.severities || []).map((item) => String(item).toLowerCase());
+  const requested = (profile.severities || []).map((item) => String(item).toLowerCase());
+  const severities = (requested.length ? requested : OPEN_SEVERITIES).filter((item) =>
+    SEVERITY_ENUM.includes(item),
+  );
   return {
     enabled: profile.enabled === true,
-    baseUrl: (profile.baseUrl || DEFAULT_BASE).replace(/\/$/, ''),
-    repoName: process.env.AIKIDO_REPO_NAME || profile.repoName || '',
+    server: intakeSources.aikido.server,
+    repoName: process.env.AIKIDO_REPO_NAME || profile.repoName || intakeSources.aikido.repoName,
     severities: severities.length ? severities : [...OPEN_SEVERITIES],
   };
 }
 
 /**
- * Client credentials for https://app.aikido.dev/api/oauth/token.
- * Operator sets `AIKIDO_CLIENT_ID` and `AIKIDO_CLIENT_SECRET`.
+ * Arguments for `aikido_issues_list`, matching the `aikido-issues` skill.
  *
- * @returns {{ clientId: string, clientSecret: string } | null}
+ * @param {ReturnType<typeof aikidoScope>} scope
+ * @param {number} page
  */
-export function aikidoCredentials() {
-  const clientId = process.env.AIKIDO_CLIENT_ID || process.env.INTAKE_AIKIDO_CLIENT_ID || '';
-  const clientSecret =
-    process.env.AIKIDO_CLIENT_SECRET || process.env.INTAKE_AIKIDO_CLIENT_SECRET || '';
-  if (!clientId || !clientSecret) {
-    return null;
+export function aikidoListArgs(scope, page) {
+  /** @type {{ repo_name: string, page?: number, severity: string[] }} */
+  const args = {
+    repo_name: scope.repoName,
+    severity: scope.severities,
+  };
+  if (page > 0) {
+    args.page = page;
   }
-  return { clientId, clientSecret };
+  return args;
 }
 
 /**
@@ -56,56 +67,67 @@ function sanitize(value) {
 }
 
 /**
- * @param {object} group
- * @param {string} repoName
+ * @param {object} issue
  */
-export function groupInRepo(group, repoName) {
-  if (!repoName) {
-    return false;
-  }
-  const locations = Array.isArray(group?.locations) ? group.locations : [];
-  const repos = locations.filter((location) => {
-    const type = String(location?.type || '');
-    return type === 'code_repo' || type === 'code_repository';
-  });
-  if (repos.length === 0) {
-    return true;
-  }
-  return repos.some((location) => location?.name === repoName);
+export function aikidoSeverity(issue) {
+  const label = String(issue?.issue_severity_label || issue?.severity || '').toLowerCase();
+  return SEVERITY_ENUM.includes(label) ? label : '';
 }
 
 /**
- * @param {object} group
- * @param {{ repoName: string, baseUrl: string }} scope
+ * @param {object} issue
+ * @param {string} repoName
  */
-export function buildAikidoTicketBody(group, scope) {
-  const type = String(group.type || 'unknown');
+export function issueInRepo(issue, repoName) {
+  if (!repoName) {
+    return false;
+  }
+  /** @type {object[]} */
+  const locations = [];
+  if (issue?.location && typeof issue.location === 'object') {
+    locations.push(issue.location);
+  }
+  if (Array.isArray(issue?.locations)) {
+    locations.push(...issue.locations);
+  }
+  if (locations.length === 0) {
+    return true;
+  }
+  return locations.some((location) => location?.name === repoName);
+}
+
+/**
+ * @param {object} issue
+ * @param {{ repoName: string }} scope
+ */
+export function buildAikidoTicketBody(issue, scope) {
+  const type = String(issue.issue_type || issue.type || 'unknown');
   const secret = type === 'leaked_secret';
-  const origin = new URL(scope.baseUrl).origin;
-  const locations = (Array.isArray(group.locations) ? group.locations : [])
-    .map((location) => `${location?.type || 'unknown'}:${location?.name || 'unknown'}`)
-    .join(', ');
-  const cves = Array.isArray(group.related_cve_ids) ? group.related_cve_ids.join(', ') : '';
+  const id = issue.issue_id || issue.id;
+  const location = issue.location || (Array.isArray(issue.locations) ? issue.locations[0] : null);
+  const where = location
+    ? `${location.type || 'unknown'} ${location.name || 'unknown'}${location.branch_name ? ` (${location.branch_name})` : ''}`
+    : '';
   return [
     '## Aikido signal',
     '',
-    `- **Issue group:** ${group.id}`,
-    `- **Type:** ${type}`,
-    `- **Severity:** ${group.severity || 'n/a'}`,
-    `- **Status:** ${group.group_status || 'open'}`,
+    `- **ID:** ${id}`,
+    `- **Issue type:** ${type}`,
+    `- **Severity:** ${aikidoSeverity(issue) || 'n/a'}`,
     `- **Repository:** ${scope.repoName}`,
-    locations ? `- **Locations:** ${locations}` : '',
-    cves && !secret ? `- **CVEs:** ${cves}` : '',
-    `- **Workspace:** ${origin}`,
-    '',
+    where ? `- **Location:** ${sanitize(where)}` : '',
+    !secret && issue.issue_file
+      ? `- **File:** ${sanitize(issue.issue_file)}${issue.issue_start_line ? ` (line ${issue.issue_start_line})` : ''}`
+      : '',
+    !secret && issue.issue_link ? `- **Issue link:** ${sanitize(issue.issue_link)}` : '',
     secret
       ? '- **Detail:** redacted. This is a leaked secret. Do not paste the secret into the issue, the pull request, or logs. Rotate it.'
-      : `- **Detail:** ${sanitize(group.description) || '(none)'}`,
-    secret ? '' : `- **How to fix:** ${sanitize(group.how_to_fix) || '(see Aikido)'}`,
+      : `- **Remediation:** ${sanitize(issue.issue_remediation || issue.how_to_fix) || '(see Aikido)'}`,
     '',
     '## Agent instructions',
     '',
     'Fix this open Aikido finding in the repository named above.',
+    'Use the `aikido-issues` skill. Detail for this id comes from `aikido_issues_list` with `issue_id`.',
     'Do not print credentials, tokens, or secret values.',
   ]
     .filter((line) => line !== '')
@@ -113,36 +135,11 @@ export function buildAikidoTicketBody(group, scope) {
 }
 
 /**
- * @param {string} baseUrl
- */
-export function aikidoTokenUrl(baseUrl) {
-  return `${new URL(baseUrl).origin}/api/oauth/token`;
-}
-
-/**
- * @param {string} baseUrl
- * @param {string} repoName
- * @param {number} page
- */
-export function openIssueGroupsUrl(baseUrl, repoName, page) {
-  const url = new URL(`${baseUrl}/open-issue-groups`);
-  url.searchParams.set('page', String(page));
-  url.searchParams.set('per_page', '100');
-  url.searchParams.set('filter_status', 'open');
-  if (repoName) {
-    url.searchParams.set('filter_code_repo_name', repoName);
-  }
-  return url.toString();
-}
-
-/**
+ * Poll Aikido through the `aikido-issues` skill's MCP tool.
+ *
  * @param {string} root
  * @param {import('./state.js').IntakeState} state
- * @param {{
- *   fetchImpl?: (url: string, init: Record<string, unknown>) => Promise<{ json?: unknown, headers?: Record<string, string> | { get: (name: string) => string | null } }>,
- *   credentials?: { clientId: string, clientSecret: string } | null,
- *   upsert?: typeof upsertIntakeIssue,
- * }} [opts]
+ * @param {{ mcpCall?: typeof callMcpTool, upsert?: typeof upsertIntakeIssue }} [opts]
  */
 export async function pollAikido(root, state, opts = {}) {
   const scope = aikidoScope(root);
@@ -153,17 +150,21 @@ export async function pollAikido(root, state, opts = {}) {
   if (!scope.repoName) {
     return { skipped: 'aikido repoName is empty', ...empty };
   }
-  const credentials = opts.credentials === undefined ? aikidoCredentials() : opts.credentials;
-  if (!credentials) {
-    return {
-      skipped: 'AIKIDO_CLIENT_ID and AIKIDO_CLIENT_SECRET are not set',
-      ...empty,
-    };
+
+  let issues;
+  try {
+    issues = await loadAikidoIssues(scope, opts);
+  } catch (error) {
+    if (
+      error instanceof McpAuthError ||
+      error?.code === 'MCP_MISSING' ||
+      error?.code === 'MCP_AUTH'
+    ) {
+      return { skipped: error.message, ...empty };
+    }
+    throw error;
   }
 
-  const fetchImpl = opts.fetchImpl || defaultFetch;
-  const token = await accessToken(scope.baseUrl, credentials, fetchImpl);
-  const groups = await listOpenGroups(scope, token, fetchImpl);
   const upsert = opts.upsert || upsertIntakeIssue;
   /** @type {number[]} */
   const created = [];
@@ -172,25 +173,29 @@ export async function pollAikido(root, state, opts = {}) {
   /** @type {string[]} */
   const skippedTickets = [];
 
-  for (const group of groups) {
-    const id = String(group?.id ?? '');
+  for (const issue of issues) {
+    const id = String(issue?.issue_id || issue?.id || '');
     if (!id) {
       continue;
     }
-    const severity = String(group.severity || '').toLowerCase();
-    if (!scope.severities.includes(severity)) {
-      skippedTickets.push(`${severity || 'unknown'}:${id}`);
+    const severity = aikidoSeverity(issue);
+    if (severity && !scope.severities.includes(severity)) {
+      skippedTickets.push(`${severity}:${id}`);
       continue;
     }
-    if (!groupInRepo(group, scope.repoName)) {
+    if (!issueInRepo(issue, scope.repoName)) {
       skippedTickets.push(`scope:${id}`);
       continue;
     }
     const result = upsert(root, state, {
       source: 'aikido',
       externalId: id,
-      title: `Aikido: ${severity} ${sanitize(group.title || typeLabel(group))}`.slice(0, 100),
-      body: buildAikidoTicketBody(group, scope),
+      title:
+        `Aikido: ${severity || 'open'} ${sanitize(issue.issue_title || issue.title || typeLabel(issue))}`.slice(
+          0,
+          100,
+        ),
+      body: buildAikidoTicketBody(issue, scope),
       ship: 'review',
       withGo: true,
     });
@@ -207,102 +212,44 @@ export async function pollAikido(root, state, opts = {}) {
 }
 
 /**
- * @param {object} group
+ * @param {object} issue
  */
-function typeLabel(group) {
-  return String(group.type || 'finding');
-}
-
-/**
- * @param {string} baseUrl
- * @param {{ clientId: string, clientSecret: string }} credentials
- * @param {(url: string, init: Record<string, unknown>) => Promise<{ json?: unknown, headers?: Record<string, string> | { get: (name: string) => string | null } }>} fetchImpl
- */
-async function accessToken(baseUrl, credentials, fetchImpl) {
-  const basic = Buffer.from(`${credentials.clientId}:${credentials.clientSecret}`).toString(
-    'base64',
-  );
-  const response = await fetchImpl(aikidoTokenUrl(baseUrl), {
-    method: 'POST',
-    headers: {
-      Authorization: `Basic ${basic}`,
-      'Content-Type': 'application/json',
-      Accept: 'application/json',
-    },
-    body: JSON.stringify({ grant_type: 'client_credentials' }),
-  });
-  const body = response?.json;
-  const token = body && typeof body === 'object' && 'access_token' in body ? body.access_token : '';
-  if (!token || typeof token !== 'string') {
-    throw new Error('Aikido token request did not return an access_token');
-  }
-  return token;
+function typeLabel(issue) {
+  return String(issue.issue_type || issue.type || 'finding');
 }
 
 /**
  * @param {ReturnType<typeof aikidoScope>} scope
- * @param {string} token
- * @param {(url: string, init: Record<string, unknown>) => Promise<{ json?: unknown, headers?: Record<string, string> | { get: (name: string) => string | null } }>} fetchImpl
+ * @param {{ mcpCall?: typeof callMcpTool }} opts
  */
-async function listOpenGroups(scope, token, fetchImpl) {
+async function loadAikidoIssues(scope, opts) {
+  const mcpCall = opts.mcpCall || callMcpTool;
   /** @type {object[]} */
-  const groups = [];
+  const issues = [];
   for (let page = 0; page < MAX_PAGES; page += 1) {
-    const response = await fetchImpl(openIssueGroupsUrl(scope.baseUrl, scope.repoName, page), {
-      method: 'GET',
-      headers: {
-        Authorization: `Bearer ${token}`,
-        Accept: 'application/json',
-      },
-    });
-    const batch = Array.isArray(response?.json) ? response.json : [];
-    groups.push(...batch);
-    if (headerValue(response?.headers, 'x-has-next-page') !== 'true') {
+    const batch = issuesFromAikido(
+      await mcpCall(scope.server, ISSUES_TOOL, aikidoListArgs(scope, page)),
+    );
+    issues.push(...batch);
+    if (batch.length < PAGE_SIZE) {
       break;
     }
   }
-  return groups;
+  return issues;
 }
 
 /**
- * @param {Record<string, string> | { get: (name: string) => string | null } | undefined} headers
- * @param {string} name
+ * @param {object | object[] | null | undefined} payload
  */
-function headerValue(headers, name) {
-  if (!headers) {
-    return '';
+function issuesFromAikido(payload) {
+  if (Array.isArray(payload)) {
+    return payload;
   }
-  if (typeof headers.get === 'function') {
-    return String(headers.get(name) || headers.get(name.toUpperCase()) || '').toLowerCase();
+  if (Array.isArray(payload?.issues)) {
+    return payload.issues;
   }
-  const record = /** @type {Record<string, string>} */ (headers);
-  return String(record[name] || record[name.toLowerCase()] || '').toLowerCase();
-}
-
-/**
- * @param {string} url
- * @param {Record<string, unknown>} init
- */
-async function defaultFetch(url, init) {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 30_000);
-  try {
-    const response = await fetch(url, { ...init, signal: controller.signal });
-    const text = await response.text();
-    /** @type {unknown} */
-    let json = null;
-    if (text) {
-      try {
-        json = JSON.parse(text);
-      } catch {
-        json = null;
-      }
-    }
-    if (!response.ok) {
-      throw new Error(`Aikido HTTP ${response.status} for ${new URL(url).pathname}`);
-    }
-    return { json, headers: response.headers };
-  } finally {
-    clearTimeout(timer);
+  if (Array.isArray(payload?.data)) {
+    return payload.data;
   }
+  return [];
 }

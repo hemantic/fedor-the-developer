@@ -18,13 +18,14 @@ deploys when the train is clean. Run commands from this skill repo with
 ## Prerequisites
 
 - `gh` authenticated to this repo
-- Cursor MCP servers `sentry` and `grafana` (the daemon calls them itself)
+- Cursor MCP servers `sentry`, `grafana`, and `aikido` (the daemon calls them itself)
 - Project scope is only [packages/intake/sources.js](../../packages/intake/sources.js):
-  Sentry org `zetique`, project `zetique-crm`; Grafana `app=zetique-crm`
+  Sentry org `zetique`, project `zetique-crm`; Grafana `app=zetique-crm`;
+  Aikido repo `zetique-crm`
 - Optional REST fallback: `SENTRY_AUTH_TOKEN`, `GRAFANA_SERVICE_ACCOUNT_TOKEN`
-- Aikido (Zetique profile): `AIKIDO_CLIENT_ID` and `AIKIDO_CLIENT_SECRET` from the
-  Aikido integrations page. The daemon exchanges them for a bearer token. Do
-  not commit either value.
+- Aikido uses the `aikido-issues` skill's tool `aikido_issues_list` on the
+  `aikido` MCP server. Sign in with `/aikido:setup` (`aikido_login`). Do not
+  add an Aikido API token to the repo or the daemon environment.
 - Optional: `INTAKE_AUTO_DEPLOY=1` and `INTAKE_PROD_SHA` to seed the deploy train
 
 ## Start and stop
@@ -74,6 +75,9 @@ Intake caps open tickets (`INTAKE_MAX_OPEN`, default 3), dedups on
 `<!-- intake:sentry:SHORT-ID -->`, labels `source:sentry` + `ship:auto` + `go`.
 Dispatch claims them on the next tick.
 
-Each daemon tick calls the Sentry and Grafana MCP servers itself. Sentry
-reuses the Cursor plugin login. REST tokens are only the fallback when those
-servers are not configured. `import-sentry` remains for a one-off list.
+Each daemon tick calls the Sentry, Grafana, and Aikido MCP servers itself.
+Sentry reuses the Cursor plugin login. Aikido reuses the `aikido` plugin
+login and lists open findings with `aikido_issues_list` (`repo_name`
+`zetique-crm`, severities `critical` and `high`). REST tokens are only the
+fallback for Sentry and Grafana when those servers are not configured.
+`import-sentry` remains for a one-off list.

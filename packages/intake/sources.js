@@ -14,4 +14,8 @@ export const intakeSources = {
     app: 'zetique-crm',
     composeProject: 'zetique-crm-prod',
   },
+  aikido: {
+    server: 'aikido',
+    repoName: 'zetique-crm',
+  },
 };
