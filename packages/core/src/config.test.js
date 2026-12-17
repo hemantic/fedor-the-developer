@@ -69,4 +69,7 @@ test('zetique example profile keeps CRM hooks and its own service name', () => {
   assert.equal(cfg.intake.serviceName, 'com.zetique-crm.intake');
   assert.equal(cfg.stateMachine.ciGate.workflowName, 'Quality');
   assert.equal(cfg.intake.sentry.project, 'zetique-crm');
+  assert.equal(cfg.intake.aikido.enabled, true);
+  assert.equal(cfg.intake.aikido.repoName, 'zetique-crm');
+  assert.deepEqual(cfg.intake.aikido.severities, ['critical', 'high']);
 });

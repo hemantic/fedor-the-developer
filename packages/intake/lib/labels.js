@@ -4,6 +4,7 @@ export const LABEL_REVIEW = '3. review';
 
 export const LABEL_SOURCE_SENTRY = 'source:sentry';
 export const LABEL_SOURCE_GRAFANA = 'source:grafana';
+export const LABEL_SOURCE_AIKIDO = 'source:aikido';
 export const LABEL_SOURCE_QUALITY = 'source:quality';
 
 export const LABEL_SHIP_AUTO = 'ship:auto';
@@ -20,6 +21,11 @@ export const INTAKE_LABELS = [
     name: LABEL_SOURCE_GRAFANA,
     color: 'F46800',
     description: 'Opened from a Grafana alert or log cluster',
+  },
+  {
+    name: LABEL_SOURCE_AIKIDO,
+    color: '6551F3',
+    description: 'Opened from an Aikido open issue group',
   },
   {
     name: LABEL_SOURCE_QUALITY,
@@ -41,7 +47,7 @@ export const INTAKE_LABELS = [
 /**
  * HTML comment marker embedded in issue bodies for dedup.
  *
- * @param {'sentry' | 'grafana' | 'quality'} source
+ * @param {'sentry' | 'grafana' | 'aikido' | 'quality'} source
  * @param {string} externalId
  */
 export function intakeMarker(source, externalId) {

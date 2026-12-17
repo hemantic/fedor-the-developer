@@ -99,12 +99,15 @@ async function main() {
   try {
     const projectId = ensureBbProject({ root });
     if (existingId) {
-      bbJson(buildTellArgs({
-        threadId: existingId,
-        messageFile: promptFile,
-        model: model || undefined,
-        permissionMode: cfg.permissionMode,
-      }), { root });
+      bbJson(
+        buildTellArgs({
+          threadId: existingId,
+          messageFile: promptFile,
+          model: model || undefined,
+          permissionMode: cfg.permissionMode,
+        }),
+        { root },
+      );
       threadId = existingId;
     } else {
       const title =

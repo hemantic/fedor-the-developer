@@ -5,6 +5,11 @@
     "org": "zetique",
     "project": "zetique-crm"
   },
+  "aikido": {
+    "enabled": true,
+    "repoName": "zetique-crm",
+    "severities": ["critical", "high"]
+  },
   "grafana": {
     "enabled": true,
     "url": "https://grafana.sre.i890.ru",

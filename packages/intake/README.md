@@ -16,6 +16,10 @@ State sits next to dispatch: `~/.fedor/worktrees/<app>/.intake` (or
 `~/.cursor/worktrees/<app>/.intake` when the profile uses `worktreesBase: cursor`).
 
 Ship rules are the current Zetique policy in `lib/ship-gate.js`. Project
-sources (Sentry org, Grafana alerts) are `sources.js`.
+sources (Sentry org, Grafana alerts, Aikido repo) are `sources.js`. Aikido
+runs when the profile sets `intake.aikido.enabled`. The daemon calls the
+`aikido` MCP server with `aikido_issues_list`, the tool named by the
+`aikido-issues` skill. Sign in with that server's `aikido_login` tool
+(`/aikido:setup`). No Aikido token is stored in the repo.
 
 Operator skill: `skills/intake-loop`.

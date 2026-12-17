@@ -26,5 +26,10 @@
     "org": "",
     "project": "",
     "minEvents": 1
+  },
+  "aikido": {
+    "enabled": false,
+    "repoName": "",
+    "severities": ["critical", "high"]
   }
 }

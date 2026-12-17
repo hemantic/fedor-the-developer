@@ -116,6 +116,12 @@ export const SentrySchema = z.object({
   minEvents: z.number().int().nonnegative().default(1),
 });
 
+export const AikidoSchema = z.object({
+  enabled: z.boolean().default(false),
+  repoName: z.string().default(''),
+  severities: z.array(z.string()).default(['critical', 'high']),
+});
+
 export const IntakeSchema = z.object({
   tickIntervalMs: z.number().int().min(5000).default(300_000),
   maxOpen: z.number().int().positive().default(20),
@@ -125,6 +131,7 @@ export const IntakeSchema = z.object({
   deploy: DeploySchema.default({}),
   grafana: GrafanaSchema.default({}),
   sentry: SentrySchema.default({}),
+  aikido: AikidoSchema.default({}),
 });
 
 export const PromptsSchema = z.object({
