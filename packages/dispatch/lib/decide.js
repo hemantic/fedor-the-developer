@@ -106,7 +106,30 @@ export function shouldUnparkFalseNeedsInput(slot, obs) {
   if (obs.gate !== 'green' && slot.lastGate !== 'green') {
     return false;
   }
+  if (
+    slot.parkClass === 'operator' &&
+    slot.parkDetail === 'push-failed' &&
+    !obs.conflicting
+  ) {
+    return true;
+  }
   return isStaleCiNeedsInput(slot);
+}
+
+/**
+ * @param {import('./registry.js').Slot} slot
+ * @param {Observations} obs
+ * @returns {Decision}
+ */
+function decisionAfterFalseNeedsInputUnpark(slot, obs) {
+  if (
+    slot.parkClass === 'operator' &&
+    slot.parkDetail === 'push-failed' &&
+    (obs.worktreeDirty || obs.hasCommitsToPublish)
+  ) {
+    return { phase: 'publishing', actions: [{ type: 'publish' }] };
+  }
+  return { phase: 'review', actions: [] };
 }
 
 /**
@@ -213,7 +236,7 @@ export function decide(slot, obs) {
 
   if (slot.phase === 'needs_input') {
     if (shouldUnparkFalseNeedsInput(slot, obs)) {
-      return { phase: 'review', actions: [] };
+      return decisionAfterFalseNeedsInputUnpark(slot, obs);
     }
     if (
       isStaleCiNeedsInput(slot) &&

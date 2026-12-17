@@ -129,6 +129,9 @@ export function isFalseNeedsInput(slot, mqByIssue = null) {
       return false;
     }
   }
+  if (slot.parkClass === 'operator' && slot.parkDetail === 'push-failed') {
+    return true;
+  }
   return isStaleCiNeedsInput(slot);
 }
 

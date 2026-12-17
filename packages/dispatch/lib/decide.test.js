@@ -451,6 +451,30 @@ test('an operator park and a non-CI legacy reason stay parked on green', () => {
     obs({ gate: 'green', hasPr: true }),
   );
   assert.equal(operator.phase, 'needs_input');
+  const pushFailed = decide(
+    slot({
+      phase: 'needs_input',
+      lastGate: 'green',
+      parkClass: 'operator',
+      parkDetail: 'push-failed',
+    }),
+    obs({ gate: 'green', hasPr: true }),
+  );
+  assert.equal(pushFailed.phase, 'review');
+  const pushFailedRepublish = decide(
+    slot({
+      phase: 'needs_input',
+      lastGate: 'green',
+      parkClass: 'operator',
+      parkDetail: 'push-failed',
+    }),
+    obs({ gate: 'green', hasPr: true, hasCommitsToPublish: true }),
+  );
+  assert.equal(pushFailedRepublish.phase, 'publishing');
+  assert.deepEqual(
+    pushFailedRepublish.actions.map((a) => a.type),
+    ['publish'],
+  );
   const series = decide(
     slot({
       phase: 'needs_input',

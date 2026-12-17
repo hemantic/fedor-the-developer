@@ -64,6 +64,15 @@ test('a green conflict wait is not a false needs_input', () => {
     }),
     false,
   );
+  assert.equal(
+    isFalseNeedsInput({
+      phase: 'needs_input',
+      lastGate: 'green',
+      parkClass: 'operator',
+      parkDetail: 'push-failed',
+    }),
+    true,
+  );
 });
 
 test('promLine escapes labels', () => {

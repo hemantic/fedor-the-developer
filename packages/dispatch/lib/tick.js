@@ -606,17 +606,6 @@ async function serviceSlot(root, registry, slot, summary, view) {
     if (decision.phase === 'review' && !observations.conflicting) {
       slot.conflictResumesUsed = 0;
     }
-    if (
-      decision.phase !== 'needs_input' &&
-      decision.phase !== 'blocked' &&
-      decision.phase !== 'awaiting_series'
-    ) {
-      slot.needsInputReason = undefined;
-      slot.parkClass = undefined;
-      slot.parkDetail = undefined;
-      slot.seriesDependsOn = undefined;
-      slot.parkClassAtPark = undefined;
-    }
   }
 
   if (!findSlot(registry, slot.issue)) {
@@ -624,7 +613,10 @@ async function serviceSlot(root, registry, slot, summary, view) {
   }
 
   const phaseChanged = decision.phase !== previousPhase;
-  if (previousPhase === 'needs_input' && decision.phase === 'review') {
+  const unparkedFalseNeedsInput =
+    previousPhase === 'needs_input' &&
+    (decision.phase === 'review' || decision.phase === 'publishing');
+  if (unparkedFalseNeedsInput) {
     const park = slot.parkClass || 'none';
     const reason = String(slot.needsInputReason || '')
       .replace(/\s+/g, ' ')
@@ -633,6 +625,17 @@ async function serviceSlot(root, registry, slot, summary, view) {
       root,
       `unpark #${slot.issue}: false needs_input on green Quality (park=${park}, reason=${reason || 'empty'})`,
     );
+  }
+  if (
+    decision.phase !== 'needs_input' &&
+    decision.phase !== 'blocked' &&
+    decision.phase !== 'awaiting_series'
+  ) {
+    slot.needsInputReason = undefined;
+    slot.parkClass = undefined;
+    slot.parkDetail = undefined;
+    slot.seriesDependsOn = undefined;
+    slot.parkClassAtPark = undefined;
   }
   if (phaseChanged) {
     /** @type {Record<string, unknown>} */
