@@ -7,6 +7,11 @@
     "kind": "cursor-sdk",
     "command": "cursor",
     "apiKeyEnv": "CURSOR_API_KEY",
+    "claude": {
+      "command": "claude",
+      "model": "",
+      "permissionMode": "bypassPermissions"
+    },
     "bb": {
       "command": "bb",
       "provider": "",

@@ -7,7 +7,7 @@ Claude Code, and other agentskills-compatible harnesses.
 ## What it does
 
 - **Dispatch:** claim issues labeled `go`, provision git worktrees, run agents
-  (Cursor SDK or BB), publish, wait for CI, Codex review, and land through a
+  (Cursor SDK, BB, or Claude Code), publish, wait for CI, Codex review, and land through a
   merge queue. Includes metrics, self-heal, and a daily improve job.
 - **Intake:** Pluggable Sentry/Grafana/Aikido/Dependabot modules → issues;
   quality signals; `ship:auto` enqueue; optional deploy train. Auth for
@@ -69,9 +69,12 @@ Copy starter overlays from `templates/.fedor/`. A Zetique-shaped example lives i
 `templates/examples/zetique/`.
 
 Key knobs: state-machine labels/timeouts/CI gate/`provisionCommand`, adapters
-(`gh` path, `cursor-sdk` / `cursor-cli` / `bb`), intake collectors, ship-gate paths.
-For BB, copy `templates/.fedor/adapters.bb.json` into `<repo>/.fedor/adapters.json`
-and set `adapters.agent.bb.provider` (for example `codex` or `claude-code`).
+(`gh` path, `cursor-sdk` / `cursor-cli` / `bb` / `claude-code`), intake collectors,
+ship-gate paths. For BB, copy `templates/.fedor/adapters.bb.json` into
+`<repo>/.fedor/adapters.json` and set `adapters.agent.bb.provider` (for example
+`codex` or `claude-code`). For Claude Code itself, copy
+`templates/.fedor/adapters.claude.json` (`kind: claude-code`). That path does
+not use `CURSOR_API_KEY`; auth is the `claude` CLI.
 
 ## Packages
 

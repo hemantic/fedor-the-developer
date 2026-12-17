@@ -60,9 +60,18 @@ export const AdaptersSchema = z.object({
     .default({}),
   agent: z
     .object({
-      kind: z.enum(['cursor-sdk', 'cursor-cli', 'bb']).default('cursor-sdk'),
+      kind: z.enum(['cursor-sdk', 'cursor-cli', 'bb', 'claude-code']).default('cursor-sdk'),
       command: z.string().default('cursor'),
       apiKeyEnv: z.string().default('CURSOR_API_KEY'),
+      claude: z
+        .object({
+          command: z.string().default('claude'),
+          model: z.string().default(''),
+          permissionMode: z
+            .enum(['acceptEdits', 'auto', 'bypassPermissions', 'manual', 'dontAsk', 'plan'])
+            .default('bypassPermissions'),
+        })
+        .default({}),
       bb: z
         .object({
           command: z.string().default('bb'),
@@ -131,9 +140,7 @@ export const AikidoSchema = z.object({
   repoName: z.string().default(''),
   repoBranchName: z.string().default(''),
   workspaceName: z.string().default(''),
-  severities: z
-    .array(z.enum(['low', 'medium', 'high', 'critical']))
-    .default(['high', 'critical']),
+  severities: z.array(z.enum(['low', 'medium', 'high', 'critical'])).default(['high', 'critical']),
   issueTypes: z.array(z.string()).default([]),
   maxPages: z.number().int().positive().default(1),
 });

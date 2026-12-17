@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { clearDeadLaunchPid, isInfraRunError, normalizeRunStatus } from './agent.js';
+import {
+  clearDeadLaunchPid,
+  isDispatchAgentCommand,
+  isInfraRunError,
+  normalizeRunStatus,
+} from './agent.js';
 
 test('clearDeadLaunchPid drops a dead spawn pid without run-meta', () => {
   const slot = { launch: { pid: 4242, startedAt: '2026-01-01T00:00:00.000Z' } };
@@ -36,6 +41,15 @@ test('isInfraRunError recognizes bb server and provider gaps', () => {
   assert.equal(isInfraRunError('bb server unreachable: server_unreachable'), true);
   assert.equal(isInfraRunError('adapters.agent.bb.provider is required when kind is bb'), true);
   assert.equal(isInfraRunError('bb binary not found (/missing/bb)'), true);
+  assert.equal(isInfraRunError('claude binary not found (claude)'), true);
+  assert.equal(isInfraRunError('Not logged in · Please run /login'), true);
   assert.equal(isInfraRunError('Timed out waiting for agent run to start (run-meta.json)'), true);
   assert.equal(isInfraRunError('the agent wrote a bad plan'), false);
+});
+
+test('dispatch agent commands include the claude watcher', () => {
+  assert.equal(isDispatchAgentCommand('node /pkg/run-agent.js --worktree /tmp'), true);
+  assert.equal(isDispatchAgentCommand('node /pkg/run-agent-bb.js --root /tmp'), true);
+  assert.equal(isDispatchAgentCommand('node /pkg/run-agent-claude.js --root /tmp'), true);
+  assert.equal(isDispatchAgentCommand('claude'), false);
 });

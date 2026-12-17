@@ -15,7 +15,7 @@ import { spawnAgentRun, startAgentRun, stopLocalRun } from '../agent.js';
 import { agentAdapterKind } from '../paths.js';
 
 /**
- * Thin port over the existing spawn/start helpers (cursor-sdk, cursor-cli, or bb).
+ * Thin port over the existing spawn/start helpers (cursor-sdk, cursor-cli, bb, or claude-code).
  * @returns {AgentRunnerPort}
  */
 export function createDefaultAgentAdapter() {

@@ -2,7 +2,8 @@
 
 Local GitHub issue dispatcher, ported from the current Zetique CRM control
 plane (`scripts/dispatch`): claim `go`, provision worktrees, run agents
-(Cursor SDK by default, or BB via `adapters.agent.kind: bb`), publish, wait for
+(Cursor SDK by default, BB via `adapters.agent.kind: bb`, or Claude Code via
+`adapters.agent.kind: claude-code`), publish, wait for
 Quality, review with Codex, and land through the merge queue. A red train
 classifies the Quality failure, may format-repair the candidate once, and sends
 shared `origin/main` failures to a supervisor agent.
@@ -59,3 +60,15 @@ Set `"kind": "bb"` under `adapters.agent` and fill `adapters.agent.bb.provider`
 `--environment <worktree>` so it does not own or delete that directory. Binary
 resolution: `FEDOR_BB_COMMAND`, then `adapters.agent.bb.command`, then `bb` on
 `PATH`, then `~/.bb/bin/bb`. See `templates/.fedor/adapters.bb.json`.
+
+### Claude Code agent backend
+
+Set `"kind": "claude-code"` (`templates/.fedor/adapters.claude.json`). Each turn
+is `claude -p` in the worktree. A new chat passes `--session-id`; a follow-up
+passes `--resume` with that id, which is `agentId` in the slot. The model is
+`adapters.agent.claude.model` (empty keeps the CLI default). Cursor catalog ids
+and `strongerModel` are not forwarded. Default permission mode is
+`bypassPermissions` (unattended, same role as BB `full`). Binary resolution:
+`FEDOR_CLAUDE_COMMAND`, then `adapters.agent.claude.command`, then `claude` on
+`PATH`, then `~/.local/bin/claude`. Auth is the Claude CLI, not
+`CURSOR_API_KEY`. Post-publish review stays on the Codex CLI.

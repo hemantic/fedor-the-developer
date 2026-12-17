@@ -1,0 +1,16 @@
+{
+  "github": {
+    "kind": "gh-cli",
+    "command": "gh"
+  },
+  "agent": {
+    "kind": "claude-code",
+    "command": "cursor",
+    "apiKeyEnv": "CURSOR_API_KEY",
+    "claude": {
+      "command": "claude",
+      "model": "",
+      "permissionMode": "bypassPermissions"
+    }
+  }
+}

@@ -23,6 +23,19 @@ test('a child of run-agent.js is the sdk agent', () => {
   assert.equal(block, SDK_HANDOFF_REFUSAL);
 });
 
+test('a child of run-agent-claude.js is the dispatch agent', () => {
+  const block = sdkSelfHandoffBlock({ DISPATCH_SDK_RUN: '' }, (pid) => {
+    if (pid === process.ppid) {
+      return {
+        command: 'node packages/dispatch/run-agent-claude.js --worktree /tmp/slot',
+        ppid: 1,
+      };
+    }
+    return { command: 'launchd', ppid: 1 };
+  });
+  assert.equal(block, SDK_HANDOFF_REFUSAL);
+});
+
 test('a chat process is allowed to hand off', () => {
   const block = sdkSelfHandoffBlock({}, () => ({ command: 'Cursor', ppid: 1 }));
   assert.equal(block, null);

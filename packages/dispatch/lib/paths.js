@@ -468,6 +468,34 @@ export function agentCliCommand(root = repoRoot()) {
  *   serverUrl: string,
  * }}
  */
+/**
+ * Claude Code adapter settings from `.fedor/adapters.json`.
+ * Empty model lets the `claude` CLI use its own default.
+ *
+ * @param {string} [root]
+ * @returns {{
+ *   command: string,
+ *   model: string,
+ *   permissionMode: 'acceptEdits'|'auto'|'bypassPermissions'|'manual'|'dontAsk'|'plan',
+ * }}
+ */
+export function claudeAdapterConfig(root = repoRoot()) {
+  try {
+    const claude = getFedorConfig(root).adapters.agent.claude || {};
+    return {
+      command: claude.command || 'claude',
+      model: claude.model || '',
+      permissionMode: claude.permissionMode || 'bypassPermissions',
+    };
+  } catch {
+    return {
+      command: 'claude',
+      model: '',
+      permissionMode: 'bypassPermissions',
+    };
+  }
+}
+
 export function bbAdapterConfig(root = repoRoot()) {
   try {
     const bb = getFedorConfig(root).adapters.agent.bb || {};

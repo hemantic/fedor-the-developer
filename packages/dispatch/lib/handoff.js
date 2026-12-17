@@ -1,7 +1,13 @@
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import { buildReleasePrompt, cancelActiveRun, spawnAgentRun, transcriptTail } from './agent.js';
+import {
+  buildReleasePrompt,
+  cancelActiveRun,
+  isDispatchAgentCommand,
+  spawnAgentRun,
+  transcriptTail,
+} from './agent.js';
 import { ghJson } from './gh.js';
 import { withLockAt } from './lock.js';
 import { lockPath, mainCheckoutFromCwd, slotJsonPath } from './paths.js';
@@ -47,7 +53,7 @@ export function sdkSelfHandoffBlock(env = process.env, readProcess = psProcess) 
     } catch {
       break;
     }
-    if (info?.command?.includes('run-agent.js')) {
+    if (isDispatchAgentCommand(info?.command)) {
       return SDK_HANDOFF_REFUSAL;
     }
     pid = info?.ppid || 0;

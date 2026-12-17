@@ -30,6 +30,8 @@ test('loadFedorConfig uses skill defaults', () => {
   const cfg = loadFedorConfig(tmp, { skillDefaultsDir: defaultsDir() });
   assert.equal(cfg.stateMachine.labels.go, 'go');
   assert.equal(cfg.adapters.agent.kind, 'cursor-sdk');
+  assert.equal(cfg.adapters.agent.claude.permissionMode, 'bypassPermissions');
+  assert.equal(cfg.adapters.agent.claude.model, '');
   assert.equal(cfg.adapters.agent.bb.permissionMode, 'full');
   assert.equal(cfg.adapters.agent.bb.provider, '');
   assert.equal(cfg.intake.deploy.enabled, false);

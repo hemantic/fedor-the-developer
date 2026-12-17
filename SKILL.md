@@ -58,7 +58,7 @@ See `templates/` for a starter `.fedor/` overlay and a Zetique-shaped example.
 ## Adapters
 
 - **GitHub:** `gh` CLI (`adapters.github.command`, or `FEDOR_GH_COMMAND`)
-- **Agent:** `cursor-sdk` (default, needs `CURSOR_API_KEY`), `cursor-cli` (`adapters.agent.command` / `FEDOR_AGENT_COMMAND`), or `bb` ([getbb.app](https://getbb.app); set `adapters.agent.bb.provider`, optional `FEDOR_BB_COMMAND`)
+- **Agent:** `cursor-sdk` (default, needs `CURSOR_API_KEY`), `cursor-cli` (`adapters.agent.command` / `FEDOR_AGENT_COMMAND`), `bb` ([getbb.app](https://getbb.app); set `adapters.agent.bb.provider`, optional `FEDOR_BB_COMMAND`), or `claude-code` (local `claude -p`; copy `templates/.fedor/adapters.claude.json`, optional `FEDOR_CLAUDE_COMMAND`). Claude Code does not use `CURSOR_API_KEY` or Cursor model ids.
 
 ## Repo rules
 

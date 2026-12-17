@@ -20,7 +20,8 @@ Architecture: [packages/dispatch/README.md](../../packages/dispatch/README.md).
 
 ## Prerequisites
 
-- `CURSOR_API_KEY` in the environment or in `.env`
+- `CURSOR_API_KEY` in the environment or in `.env` (not used when
+  `adapters.agent.kind` is `claude-code`; that backend uses the `claude` CLI)
 - `gh` authenticated to the target repository
 - Optional: `DISPATCH_MODEL` (default `composer-2.5`)
 - Optional: `DISPATCH_REVIEW_MODEL` (another family than the author; Cursor

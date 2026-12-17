@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { bbTranscriptTail, readBbThreadMessages, stopBbThread } from './bb.js';
+import { claudeTranscriptTail, readClaudeSessionMessages } from './claude.js';
 import { chatsCatalogLine } from './chats.js';
 import { DISPATCH_AGENT_MARKER, DISPATCH_NEEDS_INPUT_MARKER } from './comments.js';
 import { pidAlive } from './lock.js';
@@ -20,6 +21,7 @@ import {
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const RUN_AGENT = path.resolve(__dirname, '../run-agent.js');
 const RUN_AGENT_BB = path.resolve(__dirname, '../run-agent-bb.js');
+const RUN_AGENT_CLAUDE = path.resolve(__dirname, '../run-agent-claude.js');
 
 const RUN_STALE_MS = 5 * 60 * 1000;
 
@@ -45,10 +47,9 @@ function agentFooter() {
 export function sdkAgentLines(issue, root = repoRoot()) {
   const prefix = Number.isInteger(issue) ? `#${issue} ` : '#N ';
   const kind = agentAdapterKind(root);
-  const identity =
-    kind === 'bb'
-      ? 'You are the dispatch agent. Stay the dispatch owner: do not run `cli.js handoff` and do not change `.dispatch/slot.json` owner to `chat`.'
-      : 'You are the dispatch SDK agent. Stay the SDK owner: do not run `cli.js handoff` and do not change `.dispatch/slot.json` owner to `chat`.';
+  const identity = isCursorSdkKind(kind)
+    ? 'You are the dispatch SDK agent. Stay the SDK owner: do not run `cli.js handoff` and do not change `.dispatch/slot.json` owner to `chat`.'
+    : 'You are the dispatch agent. Stay the dispatch owner: do not run `cli.js handoff` and do not change `.dispatch/slot.json` owner to `chat`.';
   return [
     identity,
     `Work only in this worktree. Commit subjects start with "${prefix}".`,
@@ -285,22 +286,48 @@ function pushRunMetaArgs(args, meta) {
   }
 }
 
+/**
+ * Cursor SDK is the default. BB and Claude Code have their own watchers
+ * and do not use CURSOR_API_KEY.
+ *
+ * @param {string} kind
+ */
+function isCursorSdkKind(kind) {
+  return kind !== 'bb' && kind !== 'claude-code';
+}
+
 function runAgentScript(root = repoRoot()) {
-  return agentAdapterKind(root) === 'bb' ? RUN_AGENT_BB : RUN_AGENT;
+  const kind = agentAdapterKind(root);
+  if (kind === 'bb') {
+    return RUN_AGENT_BB;
+  }
+  if (kind === 'claude-code') {
+    return RUN_AGENT_CLAUDE;
+  }
+  return RUN_AGENT;
 }
 
 /**
- * BB ignores Cursor/composer model ids from strongerModel launches.
- * The watcher reads adapters.agent.bb.model itself.
+ * BB and Claude Code ignore Cursor catalog ids (`composer-*`, `gpt-*`).
+ * Each watcher reads its own `adapters.agent.*.model`.
  *
  * @param {string | undefined} model
  * @param {string} [root]
  */
 function modelForLaunch(model, root = repoRoot()) {
-  if (agentAdapterKind(root) === 'bb') {
+  if (!isCursorSdkKind(agentAdapterKind(root))) {
     return undefined;
   }
   return model;
+}
+
+/**
+ * Process command of a detached dispatch agent watcher.
+ *
+ * @param {string} [command]
+ */
+export function isDispatchAgentCommand(command) {
+  return /run-agent(?:-bb|-claude)?\.js/.test(command || '');
 }
 
 /**
@@ -321,7 +348,7 @@ export async function startAgentRun({
 }) {
   const root = repoRoot();
   const kind = agentAdapterKind(root);
-  if (kind !== 'bb') {
+  if (isCursorSdkKind(kind)) {
     requireApiKey();
   }
   ensureDir(slotDir(worktree));
@@ -342,7 +369,7 @@ export async function startAgentRun({
     '--meta-file',
     metaFile,
   ];
-  if (kind === 'bb') {
+  if (!isCursorSdkKind(kind)) {
     args.push('--root', root);
   }
   pushRunMetaArgs(args, {
@@ -508,7 +535,7 @@ export function spawnAgentRun({
 }) {
   const root = repoRoot();
   const kind = agentAdapterKind(root);
-  if (kind !== 'bb') {
+  if (isCursorSdkKind(kind)) {
     requireApiKey();
   }
   const promptFile = promptFileOpt || promptPath(worktree);
@@ -532,7 +559,7 @@ export function spawnAgentRun({
     '--meta-file',
     metaFile,
   ];
-  if (kind === 'bb') {
+  if (!isCursorSdkKind(kind)) {
     args.push('--root', root);
   }
   pushRunMetaArgs(args, {
@@ -574,7 +601,7 @@ export async function sendFollowUp(opts) {
  * @param {string} [message]
  */
 export function isInfraRunError(message) {
-  return /CURSOR_API_KEY|Timed out waiting for (?:SDK|agent)|run process exited|run heartbeat is stale|ECONNRESET|ECONNREFUSED|ENOTFOUND|EAI_AGAIN|fetch failed|network|socket|server_unreachable|bb server|bb binary not found|adapters\.agent\.bb\.provider/i.test(
+  return /CURSOR_API_KEY|Timed out waiting for (?:SDK|agent)|run process exited|run heartbeat is stale|ECONNRESET|ECONNREFUSED|ENOTFOUND|EAI_AGAIN|fetch failed|network|socket|server_unreachable|bb server|bb binary not found|adapters\.agent\.bb\.provider|claude binary not found|Not logged in|Invalid API key|credit balance/i.test(
     message || '',
   );
 }
@@ -643,8 +670,15 @@ export function inspectRunMeta(meta, now = Date.now(), opts = {}) {
  */
 export async function cancelActiveRun(opts) {
   const root = repoRoot();
-  if (agentAdapterKind(root) === 'bb' || readRunMeta(opts.worktree)?.kind === 'bb') {
+  const kind = readRunMeta(opts.worktree)?.kind || agentAdapterKind(root);
+  if (kind === 'bb') {
     stopBbThread(opts.agentId || opts.runId, { root });
+    return;
+  }
+  if (kind === 'claude-code') {
+    if (opts.worktree) {
+      stopLocalRun(opts.worktree);
+    }
     return;
   }
 
@@ -699,7 +733,7 @@ export function stopLocalRun(worktree) {
     } catch {
       command = '';
     }
-    if (command.includes('run-agent.js') || command.includes('run-agent-bb.js')) {
+    if (isDispatchAgentCommand(command)) {
       try {
         process.kill(-pid, 'SIGKILL');
       } catch {
@@ -788,6 +822,10 @@ export async function describeRun(opts) {
     };
   }
   const inspected = inspectRunMeta(meta);
+  const metaKind = meta?.kind || agentAdapterKind();
+  if (metaKind === 'bb' || metaKind === 'claude-code') {
+    return { ...inspected, launchInFlight: false };
+  }
   if (meta?.status === 'running' && !meta.pid && opts.runId && opts.agentId) {
     try {
       const { Agent } = await loadSdk();
@@ -830,8 +868,12 @@ export async function transcriptTail({ agentId, worktree, maxChars = 8000 }) {
     return '';
   }
   const root = repoRoot();
-  if (agentAdapterKind(root) === 'bb' || readRunMeta(worktree)?.kind === 'bb') {
+  const kind = (worktree && readRunMeta(worktree)?.kind) || agentAdapterKind(root);
+  if (kind === 'bb') {
     return bbTranscriptTail({ threadId: agentId, root, maxChars });
+  }
+  if (kind === 'claude-code') {
+    return claudeTranscriptTail({ sessionId: agentId, cwd: worktree, maxChars });
   }
   try {
     const { Agent } = await loadSdk();
@@ -867,8 +909,15 @@ export async function readAgentChatMessages(opts) {
     throw new Error('agent id is required');
   }
   const root = repoRoot();
-  if (agentAdapterKind(root) === 'bb' || readRunMeta(opts.worktree || '')?.kind === 'bb') {
+  const kind = (opts.worktree && readRunMeta(opts.worktree)?.kind) || agentAdapterKind(root);
+  if (kind === 'bb') {
     return readBbThreadMessages(opts.agentId, { root, limit: opts.limit ?? 200 });
+  }
+  if (kind === 'claude-code') {
+    return readClaudeSessionMessages(opts.agentId, {
+      cwd: opts.worktree,
+      limit: opts.limit ?? 200,
+    });
   }
   const { Agent } = await loadSdk();
   const apiKey = requireApiKey();
