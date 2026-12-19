@@ -31,7 +31,7 @@ export function collectSoftHints(snap, opts = {}) {
         ? 'resume_budget_exhausted'
         : slot.parkClass || 'blocked';
       hints.push({
-        code: 'blocked_slot',
+        code: isResumeBudgetPark(slot) ? 'blocked_operator_wait' : 'blocked_slot',
         issue: slot.issue,
         message: `#${slot.issue} blocked (${detail}); operator /retry may be required`,
       });
@@ -110,6 +110,21 @@ function degradedStrikesMet(strikes) {
   return strikes >= healStrikes();
 }
 
+/** Soft hints that may need a heal judge; young CI waits and operator parks are not actionable. */
+const ACTIONABLE_SOFT_HINT_CODES = new Set([
+  'blocked_slot',
+  'stale_needs_input',
+  'run_stale',
+  'outcome_invalid',
+]);
+
+/**
+ * @param {HealHint[]} softHints
+ */
+function actionableSoftHints(softHints) {
+  return (softHints || []).filter((h) => ACTIONABLE_SOFT_HINT_CODES.has(h.code));
+}
+
 export function shouldSpawnHealJudge(input) {
   const { health, snap, softHints, playbookRemaining } = input;
   const strikes = Number(input.strikes) || 0;
@@ -123,19 +138,16 @@ export function shouldSpawnHealJudge(input) {
   if (health.verdict === 'degraded') {
     return hasImmediateHealReason(hardReasons) || degradedStrikesMet(strikes);
   }
-  if (softHints.length > 0) {
-    return true;
-  }
   if (health.verdict === 'paused') {
     return false;
+  }
+  if (actionableSoftHints(softHints).length > 0) {
+    return true;
   }
   if (health.verdict === 'idle_done' && quietReviewOrLanding(snap)) {
     return false;
   }
-  if ((snap.claimable || 0) > 0 || (snap.inFlight || 0) > 0) {
-    return true;
-  }
-  return health.verdict === 'progressing';
+  return false;
 }
 
 /**

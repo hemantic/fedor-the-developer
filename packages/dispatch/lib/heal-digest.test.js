@@ -36,7 +36,7 @@ test('collectSoftHints flags blocked slots and young absent CI gates', () => {
     },
   });
   const hints = collectSoftHints(snap, { now: Date.now() });
-  assert.ok(hints.some((h) => h.code === 'blocked_slot' && h.issue === 100));
+  assert.ok(hints.some((h) => h.code === 'blocked_operator_wait' && h.issue === 100));
   assert.ok(hints.some((h) => h.code === 'ci_gate_absent' && h.issue === 101));
 });
 
@@ -118,6 +118,47 @@ test('shouldSpawnHealJudge defers merge_queue_stall until DISPATCH_HEAL_STRIKES'
       process.env.DISPATCH_HEAL_STRIKES = prev;
     }
   }
+});
+
+test('shouldSpawnHealJudge stays quiet during healthy dispatch load', () => {
+  const snap = baseSnap({
+    claimable: 3,
+    inFlight: 5,
+    registry: {
+      slots: [{ issue: 50, phase: 'implement', owner: 'sdk' }],
+      infra: {},
+    },
+  });
+  /** @type {import('./health.js').HealthResult} */
+  const health = {
+    verdict: 'progressing',
+    reasons: [],
+    checkedAt: new Date().toISOString(),
+    progressing: true,
+  };
+  assert.equal(
+    shouldSpawnHealJudge({ health, snap, softHints: [], playbookRemaining: [] }),
+    false,
+  );
+});
+
+test('shouldSpawnHealJudge ignores resume-budget blocked slots', () => {
+  const snap = baseSnap({ claimable: 0, inFlight: 0 });
+  /** @type {import('./health.js').HealthResult} */
+  const health = {
+    verdict: 'idle_done',
+    reasons: [],
+    checkedAt: new Date().toISOString(),
+    progressing: false,
+  };
+  const softHints = [
+    {
+      code: 'blocked_operator_wait',
+      issue: 100,
+      message: '#100 blocked (resume_budget_exhausted)',
+    },
+  ];
+  assert.equal(shouldSpawnHealJudge({ health, snap, softHints, playbookRemaining: [] }), false);
 });
 
 test('shouldSpawnHealJudge spawns immediately on false_needs_input', () => {
