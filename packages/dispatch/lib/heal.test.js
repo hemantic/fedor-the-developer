@@ -450,7 +450,7 @@ test('observeAfterTick spawns judge on blocked slot while heuristics are healthy
             worktree: root,
             phase: 'blocked',
             owner: 'sdk',
-            parkClass: 'resume_budget_exhausted',
+            parkClass: 'infra',
             claimedAt: new Date().toISOString(),
           },
         ],
