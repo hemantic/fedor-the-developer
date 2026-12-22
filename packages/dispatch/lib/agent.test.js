@@ -36,6 +36,7 @@ test('isInfraRunError recognizes bb server and provider gaps', () => {
   assert.equal(isInfraRunError('bb server unreachable: server_unreachable'), true);
   assert.equal(isInfraRunError('adapters.agent.bb.provider is required when kind is bb'), true);
   assert.equal(isInfraRunError('bb binary not found (/missing/bb)'), true);
+  assert.equal(isInfraRunError('CLI agent binary not found (agent, cursor-agent, cursor)'), true);
   assert.equal(isInfraRunError('Timed out waiting for agent run to start (run-meta.json)'), true);
   assert.equal(isInfraRunError('the agent wrote a bad plan'), false);
 });

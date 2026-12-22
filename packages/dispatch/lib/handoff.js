@@ -47,7 +47,11 @@ export function sdkSelfHandoffBlock(env = process.env, readProcess = psProcess) 
     } catch {
       break;
     }
-    if (info?.command?.includes('run-agent.js')) {
+    if (
+      info?.command?.includes('run-agent.js') ||
+      info?.command?.includes('run-agent-cli.js') ||
+      info?.command?.includes('run-agent-bb.js')
+    ) {
       return SDK_HANDOFF_REFUSAL;
     }
     pid = info?.ppid || 0;

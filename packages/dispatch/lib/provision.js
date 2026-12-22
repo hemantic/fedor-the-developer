@@ -212,7 +212,7 @@ export async function runProvision(job) {
     result.ok = false;
     result.error = err.message || String(err);
     result.infra =
-      /CURSOR_API_KEY|Timed out waiting for (?:SDK|agent)|ECONN|ENOTFOUND|EAI_AGAIN|fetch failed|network|server_unreachable|bb server|bb binary not found|adapters\.agent\.bb\.provider/i.test(
+      /CURSOR_API_KEY|Timed out waiting for (?:SDK|agent)|ECONN|ENOTFOUND|EAI_AGAIN|fetch failed|network|server_unreachable|bb server|bb binary not found|CLI agent binary not found|CLI create-chat failed|adapters\.agent\.bb\.provider/i.test(
         result.error,
       );
   }

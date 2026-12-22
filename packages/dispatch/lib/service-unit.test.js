@@ -45,6 +45,7 @@ test('launchd unit starts the fedor CLI against the target checkout', () => {
     assert.match(xml, /FEDOR_CONFIG_DIR/);
     assert.match(xml, /templates\/examples\/zetique/);
     assert.doesNotMatch(xml, /scripts\/dispatch/);
+    assert.match(xml, /\.local\/bin/);
   });
 });
 

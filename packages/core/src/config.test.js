@@ -73,3 +73,15 @@ test('zetique example profile keeps CRM hooks and its own service name', () => {
   assert.equal(cfg.intake.aikido.repoName, 'zetique-crm');
   assert.deepEqual(cfg.intake.aikido.severities, ['critical', 'high']);
 });
+
+test('lampa-classes example profile runs the Cursor CLI adapter', () => {
+  clearConfigCache();
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'fedor-lampa-'));
+  const cfg = loadFedorConfig(tmp, {
+    skillDefaultsDir: defaultsDir(),
+    configDir: path.join(skillRoot(), 'templates/examples/lampa-classes'),
+  });
+  assert.equal(cfg.adapters.agent.kind, 'cursor-cli');
+  assert.equal(cfg.adapters.agent.command, 'agent');
+  fs.rmSync(tmp, { recursive: true, force: true });
+});

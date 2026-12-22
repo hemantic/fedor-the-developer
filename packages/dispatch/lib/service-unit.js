@@ -20,6 +20,7 @@ export function serviceEnvironment(root) {
   const nodeBin = path.dirname(process.execPath);
   const pathValue = [
     nodeBin,
+    path.join(os.homedir(), '.local', 'bin'),
     '/opt/homebrew/bin',
     '/usr/local/bin',
     '/usr/bin',

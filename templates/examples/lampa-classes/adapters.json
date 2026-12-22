@@ -1,0 +1,6 @@
+{
+  "agent": {
+    "kind": "cursor-cli",
+    "command": "agent"
+  }
+}

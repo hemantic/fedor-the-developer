@@ -4,6 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { bbTranscriptTail, readBbThreadMessages, stopBbThread } from './bb.js';
 import { chatsCatalogLine } from './chats.js';
+import { readCliTranscriptMessages, readCliTranscriptTail } from './cli-agent.js';
 import { DISPATCH_AGENT_MARKER, DISPATCH_NEEDS_INPUT_MARKER } from './comments.js';
 import { pidAlive } from './lock.js';
 import { clearOutcome } from './outcome.js';
@@ -20,6 +21,7 @@ import {
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const RUN_AGENT = path.resolve(__dirname, '../run-agent.js');
 const RUN_AGENT_BB = path.resolve(__dirname, '../run-agent-bb.js');
+const RUN_AGENT_CLI = path.resolve(__dirname, '../run-agent-cli.js');
 
 const RUN_STALE_MS = 5 * 60 * 1000;
 
@@ -48,7 +50,9 @@ export function sdkAgentLines(issue, root = repoRoot()) {
   const identity =
     kind === 'bb'
       ? 'You are the dispatch agent. Stay the dispatch owner: do not run `cli.js handoff` and do not change `.dispatch/slot.json` owner to `chat`.'
-      : 'You are the dispatch SDK agent. Stay the SDK owner: do not run `cli.js handoff` and do not change `.dispatch/slot.json` owner to `chat`.';
+      : kind === 'cursor-cli'
+        ? 'You are the dispatch CLI agent. Stay the CLI owner: do not run `cli.js handoff` and do not change `.dispatch/slot.json` owner to `chat`.'
+        : 'You are the dispatch SDK agent. Stay the SDK owner: do not run `cli.js handoff` and do not change `.dispatch/slot.json` owner to `chat`.';
   return [
     identity,
     `Work only in this worktree. Commit subjects start with "${prefix}".`,
@@ -74,6 +78,16 @@ function requireApiKey() {
     throw new Error('CURSOR_API_KEY is not set');
   }
   return key;
+}
+
+/** SDK launches need a key. BB and the logged-in Cursor CLI do not. */
+function adapterNeedsApiKey(root = repoRoot()) {
+  const kind = agentAdapterKind(root);
+  return kind !== 'bb' && kind !== 'cursor-cli';
+}
+
+function isCliRun(root, worktree) {
+  return agentAdapterKind(root) === 'cursor-cli' || readRunMeta(worktree)?.kind === 'cursor-cli';
 }
 
 /**
@@ -286,7 +300,14 @@ function pushRunMetaArgs(args, meta) {
 }
 
 function runAgentScript(root = repoRoot()) {
-  return agentAdapterKind(root) === 'bb' ? RUN_AGENT_BB : RUN_AGENT;
+  const kind = agentAdapterKind(root);
+  if (kind === 'bb') {
+    return RUN_AGENT_BB;
+  }
+  if (kind === 'cursor-cli') {
+    return RUN_AGENT_CLI;
+  }
+  return RUN_AGENT;
 }
 
 /**
@@ -321,7 +342,7 @@ export async function startAgentRun({
 }) {
   const root = repoRoot();
   const kind = agentAdapterKind(root);
-  if (kind !== 'bb') {
+  if (adapterNeedsApiKey(root)) {
     requireApiKey();
   }
   ensureDir(slotDir(worktree));
@@ -508,7 +529,7 @@ export function spawnAgentRun({
 }) {
   const root = repoRoot();
   const kind = agentAdapterKind(root);
-  if (kind !== 'bb') {
+  if (adapterNeedsApiKey(root)) {
     requireApiKey();
   }
   const promptFile = promptFileOpt || promptPath(worktree);
@@ -574,7 +595,7 @@ export async function sendFollowUp(opts) {
  * @param {string} [message]
  */
 export function isInfraRunError(message) {
-  return /CURSOR_API_KEY|Timed out waiting for (?:SDK|agent)|run process exited|run heartbeat is stale|ECONNRESET|ECONNREFUSED|ENOTFOUND|EAI_AGAIN|fetch failed|network|socket|server_unreachable|bb server|bb binary not found|adapters\.agent\.bb\.provider/i.test(
+  return /CURSOR_API_KEY|Timed out waiting for (?:SDK|agent)|run process exited|run heartbeat is stale|ECONNRESET|ECONNREFUSED|ENOTFOUND|EAI_AGAIN|fetch failed|network|socket|server_unreachable|bb server|bb binary not found|CLI agent binary not found|CLI create-chat failed|adapters\.agent\.bb\.provider/i.test(
     message || '',
   );
 }
@@ -647,6 +668,10 @@ export async function cancelActiveRun(opts) {
     stopBbThread(opts.agentId || opts.runId, { root });
     return;
   }
+  if (isCliRun(root, opts.worktree)) {
+    stopLocalRun(opts.worktree);
+    return;
+  }
 
   const { Agent } = await loadSdk();
   const apiKey = requireApiKey();
@@ -699,7 +724,11 @@ export function stopLocalRun(worktree) {
     } catch {
       command = '';
     }
-    if (command.includes('run-agent.js') || command.includes('run-agent-bb.js')) {
+    if (
+      command.includes('run-agent.js') ||
+      command.includes('run-agent-bb.js') ||
+      command.includes('run-agent-cli.js')
+    ) {
       try {
         process.kill(-pid, 'SIGKILL');
       } catch {
@@ -833,6 +862,9 @@ export async function transcriptTail({ agentId, worktree, maxChars = 8000 }) {
   if (agentAdapterKind(root) === 'bb' || readRunMeta(worktree)?.kind === 'bb') {
     return bbTranscriptTail({ threadId: agentId, root, maxChars });
   }
+  if (isCliRun(root, worktree)) {
+    return readCliTranscriptTail(worktree, maxChars);
+  }
   try {
     const { Agent } = await loadSdk();
     const apiKey = requireApiKey();
@@ -869,6 +901,9 @@ export async function readAgentChatMessages(opts) {
   const root = repoRoot();
   if (agentAdapterKind(root) === 'bb' || readRunMeta(opts.worktree || '')?.kind === 'bb') {
     return readBbThreadMessages(opts.agentId, { root, limit: opts.limit ?? 200 });
+  }
+  if (isCliRun(root, opts.worktree || '')) {
+    return readCliTranscriptMessages(opts.worktree || '', opts.limit ?? 200);
   }
   const { Agent } = await loadSdk();
   const apiKey = requireApiKey();
