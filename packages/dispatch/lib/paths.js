@@ -129,6 +129,12 @@ export function ciWatchdogMs() {
   return Number.isFinite(n) && n >= 0 ? n : 10 * 60 * 1000;
 }
 
+/** Max issue-body chars inlined into fresh-chat repair prompts (fix-ci, prepush, conflict). */
+export function freshChatBodyMaxChars() {
+  const n = Number.parseInt(process.env.DISPATCH_FRESH_CHAT_BODY_MAX ?? '2048', 10);
+  return Number.isFinite(n) && n > 0 ? n : 2048;
+}
+
 /** Hard cap on one SDK run. A dead process is detected earlier via heartbeat. */
 export function runTimeoutMs(root = repoRoot()) {
   const raw = process.env.DISPATCH_RUN_TIMEOUT_MIN;

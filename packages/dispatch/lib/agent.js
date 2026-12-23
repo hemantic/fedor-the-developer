@@ -12,6 +12,7 @@ import {
   agentAdapterKind,
   ensureDir,
   mergeQueueSupervisorOutcomePath,
+  freshChatBodyMaxChars,
   modelId,
   repoRoot,
   runTimeoutMs,
@@ -63,6 +64,30 @@ export function sdkAgentLines(issue, root = repoRoot()) {
 
 function sdkPrompt(lines, issue) {
   return [...sdkAgentLines(issue), '', ...lines].join('\n');
+}
+
+/**
+ * Fresh repair chats spin up without thread history. Inlining the full GitHub
+ * issue body on every fix-ci / prepush / conflict launch duplicates text the
+ * worktree already reflects and burns input tokens on carry-heavy issues.
+ *
+ * @param {number} issue
+ * @param {string} [body]
+ */
+export function freshChatIssueBody(issue, body) {
+  const text = String(body || '').trim();
+  if (!text) {
+    return '';
+  }
+  const max = freshChatBodyMaxChars();
+  if (text.length <= max) {
+    return text;
+  }
+  return [
+    text.slice(0, max),
+    '',
+    `… (issue body truncated at ${max} chars; run \`gh issue view ${issue}\` for the full text.)`,
+  ].join('\n');
 }
 
 /**
@@ -181,24 +206,22 @@ export function buildMergeQueueSupervisorPrompt(opts) {
 
 /**
  * Fix CI after the dispatcher classified an own failure.
- * Fresh chat: include the issue body because this thread has no prior context.
+ * Fresh chat: include a capped issue-body excerpt for context; logs live in the worktree.
  *
- * @param {{ issue: number, title: string, body?: string, failedChecks?: string[], logExcerpt?: string }} opts
+ * @param {{ issue: number, title: string, body?: string, failedChecks?: string[] }} opts
  */
 export function buildFixCiPrompt(opts) {
   const prefix = `#${opts.issue}`;
+  const body = freshChatIssueBody(opts.issue, opts.body);
   const lines = [
     `Fix CI for GitHub issue ${prefix}: ${opts.title}.`,
     '',
-    opts.body || '',
+    body,
     '',
     'Read `.dispatch/ci-failure.md` for the failed log excerpt and fix the failures.',
   ];
   if (opts.failedChecks?.length) {
     lines.push('', `Failing checks: ${opts.failedChecks.join(', ')}.`);
-  }
-  if (opts.logExcerpt) {
-    lines.push('', 'Log excerpt:', opts.logExcerpt.slice(0, 4000));
   }
   lines.push('', ...agentFooter());
   return sdkPrompt(
@@ -406,17 +429,18 @@ export async function startAgentRun({
 
 /**
  * Merge the base branch and resolve conflicts. Alias kept for callers.
- * Fresh chat: include the issue body because this thread has no prior context.
+ * Fresh chat: include a capped issue-body excerpt for context.
  *
  * @param {{ issue: number, title: string, body?: string }} opts
  */
 export function buildFixConflictPrompt(opts) {
   const prefix = `#${opts.issue}`;
+  const body = freshChatIssueBody(opts.issue, opts.body);
   return sdkPrompt(
     [
       `The pull request for ${prefix}: ${opts.title} conflicts with the base branch.`,
       '',
-      opts.body || '',
+      body,
       '',
       "Merge `origin/main`, resolve every conflict, keep this branch's intent, and leave the tree ready to publish.",
       ...agentFooter(),
@@ -449,17 +473,18 @@ export function buildReleasePrompt(opts) {
 
 /**
  * Fix a failed local prepush gate.
- * Fresh chat: include the issue body because this thread has no prior context.
+ * Fresh chat: include a capped issue-body excerpt for context.
  *
  * @param {{ issue: number, title: string, body?: string }} opts
  */
 export function buildFixPrepushPrompt(opts) {
   const prefix = `#${opts.issue}`;
+  const body = freshChatIssueBody(opts.issue, opts.body);
   return sdkPrompt(
     [
       `Local prepush failed for ${prefix}: ${opts.title}.`,
       '',
-      opts.body || '',
+      body,
       '',
       'Read `.dispatch/prepush-failure.md`, fix the reported problems, and leave the tree ready to publish.',
       ...agentFooter(),

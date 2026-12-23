@@ -1,6 +1,39 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { clearDeadLaunchPid, isInfraRunError, normalizeRunStatus } from './agent.js';
+import {
+  buildFixCiPrompt,
+  clearDeadLaunchPid,
+  freshChatIssueBody,
+  isInfraRunError,
+  normalizeRunStatus,
+} from './agent.js';
+
+test('freshChatIssueBody keeps short bodies and truncates long carry-heavy issues', () => {
+  const prev = process.env.DISPATCH_FRESH_CHAT_BODY_MAX;
+  process.env.DISPATCH_FRESH_CHAT_BODY_MAX = '32';
+  try {
+    assert.equal(freshChatIssueBody(42, 'short'), 'short');
+    const long = 'x'.repeat(40);
+    const trimmed = freshChatIssueBody(42, long);
+    assert.ok(trimmed.startsWith('x'.repeat(32)));
+    assert.match(trimmed, /gh issue view 42/);
+    assert.doesNotMatch(
+      buildFixCiPrompt({
+        issue: 42,
+        title: 'T',
+        body: long,
+        failedChecks: ['Lint'],
+      }),
+      /x{40}/,
+    );
+  } finally {
+    if (prev === undefined) {
+      delete process.env.DISPATCH_FRESH_CHAT_BODY_MAX;
+    } else {
+      process.env.DISPATCH_FRESH_CHAT_BODY_MAX = prev;
+    }
+  }
+});
 
 test('clearDeadLaunchPid drops a dead spawn pid without run-meta', () => {
   const slot = { launch: { pid: 4242, startedAt: '2026-01-01T00:00:00.000Z' } };
