@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Harness-agnostic GitHub issue dispatch + intake for agent worktrees",
+  "description": "Local dispatcher for GitHub-coordinated agent work: slots, harness adapters, and Ingress intake",
   "engines": {
     "node": ">=22"
   },

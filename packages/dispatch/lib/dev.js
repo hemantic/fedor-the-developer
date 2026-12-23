@@ -60,7 +60,7 @@ export async function startSlotDev(root, issue) {
   const commandTemplate = projectHooks(root).devCommand;
   if (!commandTemplate) {
     throw new Error(
-      'No devCommand in the fedor profile for this target. The Zetique profile uses "make dev".',
+      'No devCommand in the fedor profile for this target. Set state-machine.devCommand, for example "make dev".',
     );
   }
   const located = await withLockAt(lockPath(root), () => {

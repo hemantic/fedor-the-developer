@@ -6,7 +6,6 @@
   "prepushCommand": "bash scripts/prepush.sh",
   "composerVendorGate": true,
   "worktreesBase": "cursor",
-  "serviceName": "com.zetique-crm.dispatch",
   "ciGate": {
     "workflowName": "Quality",
     "checkName": "check",

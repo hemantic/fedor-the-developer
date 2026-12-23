@@ -11,8 +11,8 @@ import {
   snapshotDirtyPaths,
 } from './publish.js';
 
-/** CRM publish hooks, so these tests keep the Zetique format and prepush path. */
-function enableZetiquePublish(dir) {
+/** Project publish hooks, so these tests keep format and prepush. */
+function enableProjectPublish(dir) {
   fs.mkdirSync(path.join(dir, '.fedor'), { recursive: true });
   fs.writeFileSync(
     path.join(dir, '.fedor', 'state-machine.json'),
@@ -36,7 +36,7 @@ function tempWorktree() {
 
 test('unusable vendor returns before format', () => {
   const worktree = tempWorktree();
-  enableZetiquePublish(worktree);
+  enableProjectPublish(worktree);
   let formatCalled = false;
   const result = publishSlot({
     worktree,
@@ -66,7 +66,7 @@ test('unusable vendor returns before format', () => {
 
 test('format failure returns without pushing', () => {
   const worktree = tempWorktree();
-  enableZetiquePublish(worktree);
+  enableProjectPublish(worktree);
   /** @type {number|undefined} */
   let timeout;
   const result = publishSlot({
@@ -96,7 +96,7 @@ test('format failure returns without pushing', () => {
 
 test('format killed at the time limit is a timeout, not a style failure', () => {
   const worktree = tempWorktree();
-  enableZetiquePublish(worktree);
+  enableProjectPublish(worktree);
   const result = publishSlot({
     worktree,
     issue: 42,
@@ -129,7 +129,7 @@ test('format killed at the time limit is a timeout, not a style failure', () => 
 
 test('successful publish pushes and ensures a PR', () => {
   const worktree = tempWorktree();
-  enableZetiquePublish(worktree);
+  enableProjectPublish(worktree);
   let pushed = false;
   let created = false;
   /** @type {string|null} */
@@ -186,7 +186,7 @@ test('successful publish pushes and ensures a PR', () => {
 test('prepush runs against the worktree script, not a foreign root path', () => {
   const worktree = tempWorktree();
   const foreignRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'dispatch-foreign-'));
-  enableZetiquePublish(foreignRoot);
+  enableProjectPublish(foreignRoot);
   /** @type {string[]} */
   const bashScripts = [];
   const result = publishSlot({

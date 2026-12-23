@@ -66,7 +66,7 @@ test('configured reviewer is used only from another family', () => {
 
 test('service names are per checkout and ignore the shared fedor label', () => {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'fedor-svc-'));
-  const root = path.join(home, 'zetique-crm');
+  const root = path.join(home, 'example-app');
   fs.mkdirSync(root);
   const savedConfig = process.env.FEDOR_CONFIG_DIR;
   const savedRepo = process.env.FEDOR_REPO_ROOT;
@@ -74,15 +74,15 @@ test('service names are per checkout and ignore the shared fedor label', () => {
   delete process.env.FEDOR_REPO_ROOT;
   clearConfigCache();
   try {
-    assert.equal(serviceName(root), 'com.zetique-crm.dispatch');
-    assert.equal(improveServiceName(root), 'com.zetique-crm.dispatch-improve');
+    assert.equal(serviceName(root), 'com.example-app.dispatch');
+    assert.equal(improveServiceName(root), 'com.example-app.dispatch-improve');
     fs.mkdirSync(path.join(root, '.fedor'));
     fs.writeFileSync(
       path.join(root, '.fedor', 'state-machine.json'),
       JSON.stringify({ serviceName: 'com.fedor.dispatch' }),
     );
     clearConfigCache();
-    assert.equal(serviceName(root), 'com.zetique-crm.dispatch');
+    assert.equal(serviceName(root), 'com.example-app.dispatch');
   } finally {
     if (savedConfig === undefined) delete process.env.FEDOR_CONFIG_DIR;
     else process.env.FEDOR_CONFIG_DIR = savedConfig;

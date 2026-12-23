@@ -1,16 +1,65 @@
 # fedor-the-developer
 
-Harness-agnostic GitHub issue **dispatch** + signal **intake** for local agent
-worktrees. Extracted from the Zetique CRM control plane; usable from Cursor,
-Claude Code, and other agentskills-compatible harnesses.
+Local dispatcher for agent-driven application work. One long-lived service
+watches a GitHub repository, takes work from configured Ingress sources, and
+runs each task in a slot through a harness. The dispatcher coordinates; the
+harness is what reads and edits code.
 
-## What it does
+User documentation for operators and small teams:
+[docs/user/README.md](docs/user/README.md). Those pages describe the product
+specified by accepted decisions and approved plans. Install and run commands
+below still match the current checkout.
 
-- **Dispatch:** claim issues labeled `go`, provision git worktrees, run agents
-  (Cursor SDK or BB), publish, wait for CI, Codex review, and land through a
-  merge queue. Includes metrics, self-heal, and a daily improve job.
-- **Intake:** Sentry/Grafana/quality signals → issues; `ship:auto` enqueues
-  land; Dependabot; optional deploy train.
+## How application work is split
+
+Application development has several distinct parts. The dispatcher treats each
+part as a separate surface and talks to it in a specific way.
+
+| Part                  | What it is                                                                                | How the dispatcher uses it                                                                                                                                     |
+| --------------------- | ----------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| GitHub repository     | Code remote, issues, pull requests, CI, statuses, comments                                | Coordination surface. Dispatchers and people move work with labels, comments, PRs, and CI results.                                                             |
+| Project tree          | Code, docs, and project instructions in the checkout                                      | Context for a slot. The dispatcher never edits this tree itself. It asks the harness to load context and change files.                                         |
+| SDLC                  | How this repository accepts, moves, reviews, and lands work                               | Rules the dispatcher uses to open slots, change phases, and hand work through pull requests.                                                                   |
+| Harness               | Wrapper through which an LLM works with code: Cursor, BB, Claude Code, Coder, and similar | Execution surface. Adapters live in this dispatcher checkout. The adapter for a running service is chosen outside the project tree.                            |
+| MCP and harness tools | Servers and tools available inside the harness                                            | How a slot, and Ingress collectors, reach GitHub, Sentry, Grafana, Aikido, and other systems.                                                                  |
+| Ingress               | Rules for accepting new work                                                              | Default source is GitHub issues. Plugins can add pull requests, monitor alerts, Sentry, Aikido, and other feeds. Collectors run through the harness MCP tools. |
+| Dispatcher settings   | The unique parameter set for one service                                                  | Which repository, which Ingress sources, which harness adapter, which SDLC knobs.                                                                              |
+| Dispatcher service    | Long-lived process                                                                        | Wakes on heartbeat, decides what to take, handles problems, starts work sessions.                                                                              |
+| Slot                  | Unit of work for one task                                                                 | Usually one git worktree, one issue, one harness session.                                                                                                      |
+| Machine               | Host OS and filesystem                                                                    | One machine can run many dispatchers, each bound to its own repository.                                                                                        |
+
+Several dispatchers can work on the same application in the same repository
+under the same SDLC. They may share a machine or run on different machines.
+Each dispatcher process chooses its harness adapters and Ingress sources.
+
+The dispatcher does not replace the repository, the SDLC, or the harness. It
+keeps those parts in motion.
+
+## Runtime shape
+
+```text
+machine
+  dispatcher service  (heartbeat)
+    settings: repo + SDLC overlay + harness adapter + Ingress
+    GitHub: issues, PRs, CI, comments
+    Ingress collectors → new issues
+    slots
+      worktree of the project tree
+      harness session
+        LLM + MCP tools
+```
+
+On each tick the service:
+
+1. Reads GitHub and local slot state.
+2. Collects Ingress signals and opens or updates issues when configured.
+3. Claims ready issues, provisions a worktree, and starts a harness session.
+4. Publishes finished work, waits for CI, reviews, and lands through the
+   repository merge path.
+5. Parks a slot when it needs a person, a retry budget is spent, or setup failed.
+
+Details: [docs/architecture.md](docs/architecture.md),
+[docs/configuration.md](docs/configuration.md).
 
 ## Install
 
@@ -31,61 +80,78 @@ npm run typecheck
 npm run lint
 ```
 
-## CLI
+## Run a dispatcher
 
-The dispatcher process starts in this repo. `REPO` is the checkout it operates
-on. `PROFILE` selects `templates/examples/<name>` (default `zetique`) so the
-target repo does not need a `.fedor/` directory.
+The dispatcher process starts from this repository. `REPO` is the target
+checkout. `PROFILE` optionally selects `templates/examples/<name>`. Without a
+profile, the service uses `<repo>/.fedor/` when present, otherwise skill
+defaults.
 
 ```bash
 npm install
-# macOS: launchd. Linux: systemd --user. Does not stop a daemon installed from the target repo.
-make dispatch-install REPO=/path/to/zetique-crm
-make dispatch-status REPO=/path/to/zetique-crm
-make dispatch-foreground REPO=/path/to/zetique-crm   # no service manager
-make dispatch-uninstall REPO=/path/to/zetique-crm
+# macOS: launchd. Linux: systemd --user.
+make dispatch-install REPO=/path/to/app
+make dispatch-status REPO=/path/to/app
+make dispatch-foreground REPO=/path/to/app
+make dispatch-uninstall REPO=/path/to/app
 ```
 
-Another target is the same command with `PROFILE=<name>` and a sibling of
-`templates/examples/zetique`. A checkout can also carry its own
-`<repo>/.fedor/` overlay; `FEDOR_CONFIG_DIR` from the launch script wins.
+A named example profile:
+
+```bash
+make dispatch-install REPO=/path/to/app PROFILE=example
+```
+
+`FEDOR_CONFIG_DIR` from the launch environment wins over `<repo>/.fedor/`.
+The target repository is not modified by install.
 
 ```bash
 node packages/dispatch/cli.js land <issue>
 node packages/intake/cli.js daemon install
 ```
 
-## Configuration
+Each checkout gets its own service labels: `com.<app>.dispatch`,
+`com.<app>.intake`, and `com.<app>.dispatch-improve`, where `<app>` is the
+checkout directory name.
 
-| Layer          | Path                   |
-| -------------- | ---------------------- |
-| Skill defaults | `defaults/*.json`      |
-| Repo overlay   | `<repo>/.fedor/*.json` |
+## Configuration layers
 
-Copy starter overlays from `templates/.fedor/`. A Zetique-shaped example lives in
-`templates/examples/zetique/`.
+| Layer          | Path                                                |
+| -------------- | --------------------------------------------------- |
+| Skill defaults | `defaults/*.json`                                   |
+| Named profile  | `templates/examples/<name>/` via `FEDOR_CONFIG_DIR` |
+| Repo overlay   | `<repo>/.fedor/*.json`                              |
 
-Key knobs: state-machine labels/timeouts/CI gate/`provisionCommand`, adapters
-(`gh` path, `cursor-sdk` / `cursor-cli` / `bb`), intake collectors, ship-gate paths.
-For BB, copy `templates/.fedor/adapters.bb.json` into `<repo>/.fedor/adapters.json`
-and set `adapters.agent.bb.provider` (for example `codex` or `claude-code`).
+Copy starter overlays from `templates/.fedor/`. A fuller example lives in
+`templates/examples/example/`. `templates/examples/lampa-classes/` shows a
+Cursor CLI harness adapter.
+
+Key knobs: SDLC labels, timeouts, CI gate, project commands, harness adapter
+(`cursor-sdk` / `cursor-cli` / `bb`), Ingress collectors, ship-gate paths.
+For BB, copy `templates/.fedor/adapters.bb.json` into the process config and
+set `adapters.agent.bb.provider` (for example `codex` or `claude-code`).
 
 ## Packages
 
-| Package           | Role                              |
-| ----------------- | --------------------------------- |
-| `@fedor/core`     | Config merge, paths, lock         |
-| `@fedor/dispatch` | Daemon, decide, provision, agents |
-| `@fedor/intake`   | Signals, ship, deploy             |
+| Package           | Role                                                 |
+| ----------------- | ---------------------------------------------------- |
+| `@fedor/core`     | Config merge, paths, lock                            |
+| `@fedor/dispatch` | Service, slots, harness adapters, publish, land      |
+| `@fedor/intake`   | Ingress collectors, ship gate, optional deploy train |
 
 ## Skills
 
 Root `SKILL.md` plus `skills/dispatch-loop`, `issue-worker`, `intake-loop`.
-These are for the operator (install into Cursor or Claude with `npx skills`).
-Project process skills such as `ci-gate` and `review-changes` stay in the
-target repo. The dispatcher does not copy them into a worktree.
+These are for the operator. Project process skills such as `ci-gate` and
+`review-changes` stay in the target repository. The dispatcher does not copy
+them into a worktree.
 
-## Non-goals (v0.1)
+Agents working on this dispatcher follow [AGENTS.md](AGENTS.md). Agents
+working inside a target slot follow that repository's `AGENTS.md`, or
+`defaults/prompts/base-agents.md` when the target has none.
 
-- Does not modify consumer repos (including zetique-crm) automatically.
-- No npm publish required — Git + APM / `npx skills` is enough.
+## Non-goals
+
+- Does not modify consumer repositories automatically.
+- Does not edit application code except through a harness session in a slot.
+- No npm publish required. Git + APM / `npx skills` is enough.

@@ -51,12 +51,12 @@ test('repo .fedor overlay wins over defaults', () => {
   assert.equal(cfg.stateMachine.labels.claimed, '1. claimed');
 });
 
-test('zetique example profile keeps CRM hooks and its own service name', () => {
+test('example profile keeps project hooks and ingress scope', () => {
   clearConfigCache();
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'fedor-zetique-'));
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'fedor-example-'));
   const cfg = loadFedorConfig(tmp, {
     skillDefaultsDir: defaultsDir(),
-    configDir: path.join(skillRoot(), 'templates/examples/zetique'),
+    configDir: path.join(skillRoot(), 'templates/examples/example'),
   });
   assert.equal(cfg.stateMachine.provisionCommand, 'make setup-worktree');
   assert.equal(cfg.stateMachine.devCommand, 'make dev');
@@ -65,12 +65,13 @@ test('zetique example profile keeps CRM hooks and its own service name', () => {
   assert.equal(cfg.stateMachine.prepushCommand, 'bash scripts/prepush.sh');
   assert.equal(cfg.stateMachine.composerVendorGate, true);
   assert.equal(cfg.stateMachine.worktreesBase, 'cursor');
-  assert.equal(cfg.stateMachine.serviceName, 'com.zetique-crm.dispatch');
-  assert.equal(cfg.intake.serviceName, 'com.zetique-crm.intake');
+  assert.equal(cfg.stateMachine.serviceName, '');
+  assert.equal(cfg.intake.serviceName, '');
   assert.equal(cfg.stateMachine.ciGate.workflowName, 'Quality');
-  assert.equal(cfg.intake.sentry.project, 'zetique-crm');
+  assert.equal(cfg.intake.sentry.project, 'example-app');
+  assert.equal(cfg.intake.grafana.app, 'example-app');
   assert.equal(cfg.intake.aikido.enabled, true);
-  assert.equal(cfg.intake.aikido.repoName, 'zetique-crm');
+  assert.equal(cfg.intake.aikido.repoName, 'example-app');
   assert.deepEqual(cfg.intake.aikido.severities, ['critical', 'high']);
 });
 

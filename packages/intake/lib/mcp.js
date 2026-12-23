@@ -205,7 +205,7 @@ async function callHttp(server, toolName, args, fetchImpl, opts = {}) {
     params: {
       protocolVersion: '2024-11-05',
       capabilities: {},
-      clientInfo: { name: 'zetique-intake', version: '1' },
+      clientInfo: { name: 'fedor-intake', version: '1' },
     },
   });
   const session = opened.session;
@@ -362,7 +362,7 @@ function callStdio(server, toolName, args, spawnImpl) {
       await request(1, 'initialize', {
         protocolVersion: '2024-11-05',
         capabilities: {},
-        clientInfo: { name: 'zetique-intake', version: '1' },
+        clientInfo: { name: 'fedor-intake', version: '1' },
       });
       child.stdin.write(encodeMessage({ jsonrpc: '2.0', method: 'notifications/initialized' }));
       const result = await request(2, 'tools/call', { name: toolName, arguments: args });

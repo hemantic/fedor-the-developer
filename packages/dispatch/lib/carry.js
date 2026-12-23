@@ -120,7 +120,7 @@ export function pushCarry(root, opts) {
   const message = opts.message || 'Add product docs';
   git(root, ['fetch', 'origin', 'main']);
 
-  const indexFile = path.join(os.tmpdir(), `zetique-carry-index-${process.pid}-${Date.now()}`);
+  const indexFile = path.join(os.tmpdir(), `fedor-carry-index-${process.pid}-${Date.now()}`);
   const env = { ...process.env, GIT_INDEX_FILE: indexFile };
   try {
     git(root, ['read-tree', 'origin/main'], { env });

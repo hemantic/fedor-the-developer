@@ -46,8 +46,8 @@ export function isComposerVendorUsable(worktree, run, dispatcherRoot) {
     timeout: 120_000,
     env: {
       ...process.env,
-      ZETIQUE_PHP: phpBin,
-      ZETIQUE_SCRIPT_ROOT: scriptRoot,
+      FEDOR_PHP: phpBin,
+      FEDOR_SCRIPT_ROOT: scriptRoot,
       PATH: `${pathPrefix}${process.env.PATH || ''}`,
     },
   });

@@ -1,6 +1,6 @@
 name: fedor-the-developer
 version: 0.1.0
-description: GitHub issue dispatch and signal intake for local agent worktrees (Cursor + Claude Code).
+description: Local dispatcher for GitHub-coordinated agent worktrees, harness adapters, and Ingress intake.
 license: MIT
 authors:
   - name: hemantic

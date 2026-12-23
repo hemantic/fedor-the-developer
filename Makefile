@@ -1,6 +1,7 @@
 # Launch the dispatcher from this checkout. REPO is the target git checkout.
-# PROFILE is a directory under templates/examples (the first one is zetique).
-PROFILE ?= zetique
+# PROFILE is an optional directory under templates/examples. When unset, the
+# target repo overlay (`<repo>/.fedor`) or skill defaults apply.
+PROFILE ?=
 REPO ?=
 
 .PHONY: dispatch-install dispatch-uninstall dispatch-status dispatch-daemon-status dispatch-foreground

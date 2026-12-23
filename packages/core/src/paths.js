@@ -33,8 +33,8 @@ export function appName(root) {
 }
 
 /**
- * Launchd/systemd label segment for this checkout. `zetique-crm` stays
- * `zetique-crm`. Shared names like `com.fedor.dispatch` are not derived here.
+ * Launchd/systemd label segment for this checkout. The directory name stays
+ * as the slug. Shared names like `com.fedor.dispatch` are not derived here.
  *
  * @param {string} root
  */

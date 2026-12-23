@@ -31,7 +31,7 @@ export function appName(root = repoRoot()) {
 /**
  * `~/.fedor/worktrees/<app>` or `~/.cursor/worktrees/<app>`.
  * `FEDOR_WORKTREES_BASE` is an absolute override. Otherwise `.fedor/state-machine.json`
- * `worktreesBase` (`fedor` default, `cursor` to share the Zetique layout).
+ * `worktreesBase` (`fedor` default, `cursor` to store worktrees under `~/.cursor`).
  *
  * @param {string} [root]
  */
@@ -508,7 +508,7 @@ export function ciGate(root = repoRoot()) {
 
 /**
  * Shell command run after the worktree is created.
- * Null skips setup. The Zetique profile sets `make setup-worktree`.
+ * Null skips setup. A profile may set a project command such as `make setup-worktree`.
  *
  * @param {string} [root]
  */

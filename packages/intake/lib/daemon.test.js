@@ -5,14 +5,14 @@ import { renderInstallPlist } from './daemon.js';
 
 test('intake launchd plist writes FEDOR_CONFIG_DIR from the selected profile', () => {
   const saved = process.env.FEDOR_CONFIG_DIR;
-  const dir = path.resolve('/opt/fedor/templates/examples/zetique');
+  const dir = path.resolve('/opt/fedor/templates/examples/example');
   process.env.FEDOR_CONFIG_DIR = dir;
   try {
-    const xml = renderInstallPlist('/repos/zetique-crm');
+    const xml = renderInstallPlist('/repos/example-app');
     assert.match(xml, /<key>FEDOR_CONFIG_DIR<\/key>/);
-    assert.match(xml, /templates\/examples\/zetique/);
+    assert.match(xml, /templates\/examples\/example/);
     assert.match(xml, /<key>FEDOR_REPO_ROOT<\/key>/);
-    assert.match(xml, /\/repos\/zetique-crm/);
+    assert.match(xml, /\/repos\/example-app/);
   } finally {
     if (saved === undefined) {
       delete process.env.FEDOR_CONFIG_DIR;

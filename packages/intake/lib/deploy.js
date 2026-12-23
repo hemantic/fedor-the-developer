@@ -1,10 +1,29 @@
 import { execFileSync } from 'node:child_process';
-import { fetchJson, fetchText } from './http.js';
+import { getFedorConfig } from '@fedor/core';
 import { createIssue, ghJson } from './gh.js';
 import { grafanaConfig } from './grafana.js';
+import { fetchJson, fetchText } from './http.js';
 import { LABEL_SHIP_REVIEW, LABEL_SOURCE_GRAFANA } from './labels.js';
-import { autoDeployEnabled } from './paths.js';
+import { autoDeployEnabled, repoRoot } from './paths.js';
 import { saveState } from './state.js';
+
+/**
+ * @param {string} [root]
+ */
+function deployProfile(root = repoRoot()) {
+  try {
+    return getFedorConfig(root).intake.deploy;
+  } catch {
+    return {
+      enabled: false,
+      command: null,
+      healthUrl: null,
+      promqlProbe: null,
+      publishWorkflowName: 'Publish image',
+      defaultBranch: 'main',
+    };
+  }
+}
 
 /**
  * Commits on origin/main after prodSha (exclusive), first-parent only so
@@ -81,12 +100,13 @@ export function originMainSha(root) {
  */
 export function publishImageGreen(root, sha) {
   try {
+    const workflow = deployProfile(root).publishWorkflowName || 'Publish image';
     const runs = ghJson(
       [
         'run',
         'list',
         '--workflow',
-        'Publish image',
+        workflow,
         '--branch',
         'main',
         '--limit',
@@ -115,19 +135,27 @@ export function publishImageGreen(root, sha) {
 }
 
 /**
- * @param {{ fetchImpl?: typeof fetchText }} [opts]
+ * @param {{ fetchImpl?: typeof fetchText, root?: string }} [opts]
  */
 export async function checkAppUp(opts = {}) {
+  const healthUrl = deployProfile(opts.root).healthUrl;
+  if (!healthUrl) {
+    return true;
+  }
   const fetchImpl = opts.fetchImpl || fetchText;
-  const text = await fetchImpl('https://app.zetique.com/up', { soft: true, timeoutMs: 20_000 });
+  const text = await fetchImpl(healthUrl, { soft: true, timeoutMs: 20_000 });
   return Boolean(text != null);
 }
 
 /**
- * @param {{ fetchImpl?: typeof fetchJson, requireProbe?: boolean }} [opts]
+ * @param {{ fetchImpl?: typeof fetchJson, requireProbe?: boolean, root?: string }} [opts]
  */
 export async function checkProbeSuccess(opts = {}) {
-  const config = grafanaConfig();
+  const probe = deployProfile(opts.root).promqlProbe;
+  if (!probe) {
+    return { ok: true, skipped: 'no promqlProbe configured; probe check skipped' };
+  }
+  const config = grafanaConfig(opts.root);
   if (!config) {
     if (opts.requireProbe) {
       return { ok: false, reason: 'GRAFANA token required for auto-deploy probe check' };
@@ -135,7 +163,7 @@ export async function checkProbeSuccess(opts = {}) {
     return { ok: true, skipped: 'no grafana token; probe check skipped' };
   }
   const fetchImpl = opts.fetchImpl || fetchJson;
-  const query = encodeURIComponent('probe_success{probe_name="zetique-crm-prod"}');
+  const query = encodeURIComponent(probe);
   const url = `${config.url}/api/v1/query?query=${query}`;
   const payload = /** @type {any} */ (
     await fetchImpl(url, {
@@ -154,17 +182,22 @@ export async function checkProbeSuccess(opts = {}) {
 }
 
 /**
- * Run make deploy-prod for a 12-char SHA or tag.
+ * Run the configured deploy command for a 12-char SHA or tag.
  *
  * @param {string} root
  * @param {string} tag
  */
 export function runDeployProd(root, tag) {
-  execFileSync('make', ['deploy-prod', `CRM_IMAGE_TAG=${tag}`], {
+  const command = deployProfile(root).command;
+  if (!command) {
+    throw new Error('intake.deploy.command is empty');
+  }
+  execFileSync('bash', ['-lc', `${command} ${tag}`], {
     cwd: root,
     encoding: 'utf8',
     stdio: ['ignore', 'pipe', 'pipe'],
     timeout: 15 * 60 * 1000,
+    env: { ...process.env, FEDOR_DEPLOY_TAG: tag },
   });
 }
 
@@ -248,8 +281,8 @@ export async function maybeDeploy(root, state, opts = {}) {
     saveState(state, root);
     deployStarted = true;
     runDeployProd(root, tag);
-    const up = await checkAppUp();
-    const probe = await checkProbeSuccess({ requireProbe: true });
+    const up = await checkAppUp({ root });
+    const probe = await checkProbeSuccess({ requireProbe: true, root });
     if (!up || !probe.ok) {
       return rollback(
         root,

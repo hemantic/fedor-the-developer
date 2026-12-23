@@ -1,38 +1,48 @@
+import { getFedorConfig } from '@fedor/core';
 import { intakeSources } from '../sources.js';
 import { fetchJson } from './http.js';
 import { upsertIntakeIssue } from './issues.js';
 import { callMcpTool, McpAuthError } from './mcp.js';
-import { sentryEventThreshold } from './paths.js';
+import { repoRoot, sentryEventThreshold } from './paths.js';
 
 /**
- * @returns {{ org: string, project: string, host: string, server: string, regionUrl: string }}
+ * @param {string} [root]
+ * @returns {{ enabled: boolean, org: string, project: string, host: string, server: string, regionUrl: string }}
  */
-export function sentryScope() {
+export function sentryScope(root = repoRoot()) {
+  /** @type {{ enabled?: boolean, org?: string, project?: string, host?: string }} */
+  let profile = {};
+  try {
+    profile = getFedorConfig(root).intake.sentry || {};
+  } catch {
+    profile = {};
+  }
+  const host = (
+    process.env.SENTRY_HOST ||
+    process.env.INTAKE_SENTRY_HOST ||
+    profile.host ||
+    'https://sentry.io'
+  ).replace(/\/$/, '');
   return {
-    org:
-      process.env.SENTRY_ORG ||
-      process.env.INTAKE_SENTRY_ORG ||
-      intakeSources.sentry.organizationSlug,
+    enabled: profile.enabled === true,
+    org: process.env.SENTRY_ORG || process.env.INTAKE_SENTRY_ORG || profile.org || '',
     project:
-      process.env.SENTRY_PROJECT ||
-      process.env.INTAKE_SENTRY_PROJECT ||
-      intakeSources.sentry.project,
-    host: (
-      process.env.SENTRY_HOST ||
-      process.env.INTAKE_SENTRY_HOST ||
-      intakeSources.sentry.regionUrl
-    ).replace(/\/$/, ''),
+      process.env.SENTRY_PROJECT || process.env.INTAKE_SENTRY_PROJECT || profile.project || '',
+    host,
     server: intakeSources.sentry.server,
-    regionUrl: intakeSources.sentry.regionUrl,
+    regionUrl: host,
   };
 }
 
-export function sentryConfig() {
+/**
+ * @param {string} [root]
+ */
+export function sentryConfig(root = repoRoot()) {
   const token = process.env.SENTRY_AUTH_TOKEN || process.env.INTAKE_SENTRY_TOKEN || '';
   if (!token) {
     return null;
   }
-  return { token, ...sentryScope() };
+  return { token, ...sentryScope(root) };
 }
 
 /**
@@ -115,15 +125,22 @@ export function sanitizeTitle(title) {
 
 /**
  * Poll Sentry for new unresolved production issues and open GitHub tickets.
- * Project scope comes from `sources.js`. A REST token is optional; otherwise
- * the named Sentry MCP server is called.
+ * Project scope comes from dispatcher intake settings. A REST token is optional;
+ * otherwise the named Sentry MCP server is called.
  *
  * @param {string} root
  * @param {import('./state.js').IntakeState} state
  * @param {{ fetchImpl?: typeof fetchJson, mcpCall?: typeof callMcpTool }} [opts]
  */
 export async function pollSentry(root, state, opts = {}) {
-  const scope = sentryScope();
+  const scope = sentryScope(root);
+  const empty = { created: [], commented: [], skippedTickets: [] };
+  if (!scope.enabled) {
+    return { skipped: 'sentry disabled', ...empty };
+  }
+  if (!scope.org || !scope.project) {
+    return { skipped: 'sentry org or project is empty', ...empty };
+  }
   const since = state.sentryCursor || new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
   const search = `is:unresolved environment:production firstSeen:>${since}`;
   let issues;
@@ -205,6 +222,9 @@ async function loadSentryIssues(scope, search, opts) {
   }
   const config = sentryConfig();
   if (config) {
+    config.org = scope.org;
+    config.project = scope.project;
+    config.host = scope.host;
     const fetchImpl = opts.fetchImpl || fetchJson;
     const url =
       `${config.host}/api/0/projects/${config.org}/${config.project}/issues/` +

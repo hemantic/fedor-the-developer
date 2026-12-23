@@ -40,7 +40,7 @@ export function commandArgv(command, cwd) {
 
 /**
  * Project hooks from the merged fedor config. Null means the step does not
- * run. The Zetique profile sets the CRM commands; other targets leave them empty.
+ * run. A profile sets the commands the target repository already uses.
  *
  * @param {string} [root]
  */

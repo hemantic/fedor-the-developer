@@ -31,7 +31,7 @@ export function aikidoScope(root) {
   return {
     enabled: profile.enabled === true,
     server: intakeSources.aikido.server,
-    repoName: process.env.AIKIDO_REPO_NAME || profile.repoName || intakeSources.aikido.repoName,
+    repoName: process.env.AIKIDO_REPO_NAME || profile.repoName || '',
     severities: severities.length ? severities : [...OPEN_SEVERITIES],
   };
 }

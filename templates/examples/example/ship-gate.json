@@ -9,6 +9,6 @@
     "scripts/intake/",
     "scripts/dispatch/"
   ],
-  "forbiddenPathExact": ["Makefile", "Dockerfile", "Permission.php"],
-  "forbiddenPathSubstrings": [".env", "deploy-prod-roll"]
+  "forbiddenPathExact": ["Makefile", "Dockerfile"],
+  "forbiddenPathSubstrings": [".env"]
 }

@@ -3,7 +3,7 @@ name: dispatch-loop
 description: >-
   Runs the local GitHub issue dispatcher from this repo. Use when starting or
   operating the dispatch daemon, claiming issues labeled go, calling
-  ensure-triple, or checking dispatch status. The first target profile is Zetique.
+  ensure-triple, or checking dispatch status.
 ---
 
 # Dispatch Loop
@@ -11,16 +11,19 @@ description: >-
 Local control plane for the target checkout. The loop is a launchd agent on
 macOS and a systemd user service on Linux, not a Cursor `/loop`. Run the
 commands below from this repo. The service sets `FEDOR_REPO_ROOT` to the
-checkout being dispatched and `FEDOR_CONFIG_DIR` to the selected profile.
+checkout being dispatched and, when a profile is selected, `FEDOR_CONFIG_DIR`.
 State lives under `~/.fedor/worktrees/<app>/.dispatch` unless the profile sets
-`"worktreesBase": "cursor"`. The Zetique profile does, and uses
-`~/.cursor/worktrees/<app>/.dispatch`.
+`"worktreesBase": "cursor"`, which uses `~/.cursor/worktrees/<app>/.dispatch`.
 
-Architecture: [packages/dispatch/README.md](../../packages/dispatch/README.md).
+The dispatcher watches GitHub, opens slots, and starts harness sessions. It
+does not edit the project tree itself.
+
+Architecture: [docs/architecture.md](../../docs/architecture.md),
+[packages/dispatch/README.md](../../packages/dispatch/README.md).
 
 ## Prerequisites
 
-- `CURSOR_API_KEY` in the environment or in `.env`
+- Harness credentials for the selected adapter (`CURSOR_API_KEY` for Cursor SDK)
 - `gh` authenticated to the target repository
 - Optional: `DISPATCH_MODEL` (default `composer-2.5`)
 - Optional: `DISPATCH_REVIEW_MODEL` (another family than the author; Cursor
@@ -51,26 +54,24 @@ npm install
 
 ## Start and stop
 
-Run these from this repo. `REPO` is the target checkout. `PROFILE` defaults to
-`zetique` (`templates/examples/zetique`), which sets the CRM setup, format,
-prepush, and dev commands and stores state under `~/.cursor/worktrees`.
+Run these from this repo. `REPO` is the target checkout. `PROFILE` is
+optional and selects `templates/examples/<name>`.
 
 ```bash
-make dispatch-install REPO=/path/to/zetique-crm
-make dispatch-status REPO=/path/to/zetique-crm
-make dispatch-foreground REPO=/path/to/zetique-crm
-make dispatch-uninstall REPO=/path/to/zetique-crm
+make dispatch-install REPO=/path/to/app
+make dispatch-status REPO=/path/to/app
+make dispatch-foreground REPO=/path/to/app
+make dispatch-uninstall REPO=/path/to/app
 ```
 
 The service runs `packages/dispatch/cli.js` from this repo. It does not call
-`scripts/dispatch` inside the target. On macOS the unit is launchd. The
-Zetique profile uses `com.zetique-crm.dispatch` plus
-`com.zetique-crm.dispatch-improve`. Other checkouts get
-`com.<app>.dispatch` from the directory name. A shared `com.fedor.dispatch`
-label is not installed. On Linux it is a systemd user service plus a daily
-improve timer. Stop the target repo's own dispatcher before sharing its
-worktree registry. Reinstalling does not boot out a unit that is already
-loaded under the old shared name.
+`scripts/dispatch` inside the target. On macOS the unit is launchd. Labels
+are `com.<app>.dispatch` plus `com.<app>.dispatch-improve`, derived from the
+checkout directory name unless the profile sets `serviceName`. A shared
+`com.fedor.dispatch` label is not installed. On Linux it is a systemd user
+service plus a daily improve timer. Stop the target repo's own dispatcher
+before sharing its worktree registry. Reinstalling does not boot out a unit
+that is already loaded under the old shared name.
 
 ```bash
 node packages/dispatch/cli.js status
@@ -102,7 +103,7 @@ the merge queue.
 
 ## Root-chat entry
 
-Read [AGENTS.md](../../../AGENTS.md) → **Main checkout vs worktree** before
+Read [AGENTS.md](../../AGENTS.md) → **Main checkout and worktrees** before
 editing from the main checkout on `main`.
 
 ### Default: file a ticket (no agent)
@@ -118,7 +119,7 @@ Do **not** add `go`. Do **not** run `ensure-triple`. Reply with the issue URL
 and that implementation has not started. Status questions and dispatch actions
 on an existing issue do not get a new issue.
 
-### Explicit start: triple + SDK agent
+### Explicit start: triple + harness agent
 
 Run only after the operator explicitly asks to start that issue (`start`,
 `implement it`, `начинай`, `сделай сейчас`, or the same intent), or when they
@@ -179,6 +180,6 @@ again, and the status comment shows merge-queue state.
 ## Working in the worktree
 
 `issue-worker` covers chat takeover, `outcome.json`, and no CI polling. The
-SDK agent must not run `handoff`; that command is for a person taking the
+harness agent must not run `handoff`; that command is for a person taking the
 worktree in chat. Agents do not merge `origin/main` every turn. Publish is
 the dispatcher's job after `outcome.json`.

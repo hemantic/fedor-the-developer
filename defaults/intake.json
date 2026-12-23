@@ -18,7 +18,10 @@
   "grafana": {
     "enabled": false,
     "url": "",
-    "infraAlertNames": []
+    "app": "",
+    "composeProject": "",
+    "infraAlertNames": [],
+    "appAlertNames": []
   },
   "sentry": {
     "enabled": false,

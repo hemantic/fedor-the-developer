@@ -1,9 +1,8 @@
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { GRAFANA_PROD_APP_ALERTS, GRAFANA_PROD_INFRA_ALERTS } from './grafana-prod-alerts.js';
+import { clearConfigCache } from '@fedor/core';
 import {
   alertInScope,
   buildGrafanaTicketBody,
@@ -12,123 +11,126 @@ import {
   pollGrafana,
 } from './grafana.js';
 
+const profileDir = path.resolve(
+  path.dirname(fileURLToPath(import.meta.url)),
+  '../../../templates/examples/example',
+);
+
+const scope = {
+  app: 'example-app',
+  composeProject: 'example-app-prod',
+  infraAlertNames: ['Synthetic503', 'EndpointDown'],
+  appAlertNames: ['QueueDepthHigh', 'Http5xxSpike'],
+};
+
+function withExampleProfile(fn) {
+  const saved = process.env.FEDOR_CONFIG_DIR;
+  process.env.FEDOR_CONFIG_DIR = profileDir;
+  clearConfigCache();
+  try {
+    return fn();
+  } finally {
+    if (saved === undefined) delete process.env.FEDOR_CONFIG_DIR;
+    else process.env.FEDOR_CONFIG_DIR = saved;
+    clearConfigCache();
+  }
+}
+
 test('known infra alerts stay infra', () => {
-  assert.equal(classifyGrafanaAlert({ labels: { alertname: 'ZetiqueSynthetic503' } }), 'infra');
-  assert.equal(classifyGrafanaAlert({ labels: { alertname: 'EndpointDown' } }), 'infra');
+  assert.equal(classifyGrafanaAlert({ labels: { alertname: 'Synthetic503' } }, scope), 'infra');
+  assert.equal(classifyGrafanaAlert({ labels: { alertname: 'EndpointDown' } }, scope), 'infra');
   assert.equal(
-    classifyGrafanaAlert({ labels: { alertname: 'DiskFull', severity: 'page' } }),
+    classifyGrafanaAlert({ labels: { alertname: 'DiskFull', severity: 'page' } }, scope),
     'infra',
   );
 });
 
 test('unknown alerts default to infra, not app', () => {
-  assert.equal(classifyGrafanaAlert({ labels: { alertname: 'SomethingWeird' } }), 'infra');
+  assert.equal(classifyGrafanaAlert({ labels: { alertname: 'SomethingWeird' } }, scope), 'infra');
 });
 
-test('manifest prod alerts classify as app except explicit infra', () => {
-  assert.equal(classifyGrafanaAlert({ labels: { alertname: 'ZetiqueCadenceAnomaly' } }), 'app');
-  assert.equal(
-    classifyGrafanaAlert({ labels: { alertname: 'ZetiqueUpcomingTasksFailed' } }),
-    'app',
-  );
-  assert.equal(classifyGrafanaAlert({ labels: { alertname: 'ZetiqueSynthetic503' } }), 'infra');
-  assert.equal(classifyGrafanaAlert({ labels: { alertname: 'ZetiqueNewProbeRule' } }), 'infra');
+test('configured app alerts classify as app except explicit infra', () => {
+  assert.equal(classifyGrafanaAlert({ labels: { alertname: 'QueueDepthHigh' } }, scope), 'app');
+  assert.equal(classifyGrafanaAlert({ labels: { alertname: 'Http5xxSpike' } }, scope), 'app');
+  assert.equal(classifyGrafanaAlert({ labels: { alertname: 'Synthetic503' } }, scope), 'infra');
+  assert.equal(classifyGrafanaAlert({ labels: { alertname: 'NewProbeRule' } }, scope), 'infra');
 });
 
-test('intake alert sets stay aligned with observability manifest', () => {
-  const candidates = [
-    path.join(process.cwd(), 'observability/prod/manifest.yml'),
-    path.resolve(
-      path.dirname(fileURLToPath(import.meta.url)),
-      '../../../templates/examples/zetique/observability-prod-manifest.yml',
-    ),
-  ];
-  const manifestPath = candidates.find((file) => fs.existsSync(file));
-  assert.ok(manifestPath, 'observability prod manifest not found');
-  const manifest = fs.readFileSync(manifestPath, 'utf8');
-  const alerts = [...manifest.matchAll(/^\s+-\s+(Zetique[A-Za-z0-9]+)/gm)].map((match) => match[1]);
-  for (const name of alerts) {
-    assert.ok(
-      GRAFANA_PROD_APP_ALERTS.has(name) || GRAFANA_PROD_INFRA_ALERTS.has(name),
-      `manifest alert ${name} missing from intake sets`,
-    );
-  }
-});
-
-test('application grafana ticket body points at monitoring runbook', () => {
-  const body = buildGrafanaTicketBody({ labels: { alertname: 'ZetiqueCadenceAnomaly' } }, 'app');
-  assert.match(body, /docs\/runbooks\/monitoring\.md/);
-  assert.match(body, /make logs-prod/);
+test('application grafana ticket body points at a monitoring runbook', () => {
+  const body = buildGrafanaTicketBody({ labels: { alertname: 'QueueDepthHigh' } }, 'app');
+  assert.match(body, /monitoring runbook/);
   assert.match(body, /\*\*Class:\*\* app/);
 });
 
 test('explicit app markers classify as app', () => {
   assert.equal(
-    classifyGrafanaAlert({ labels: { alertname: 'LaravelException', component: 'app' } }),
+    classifyGrafanaAlert({ labels: { alertname: 'LaravelException', component: 'app' } }, scope),
     'app',
   );
-  assert.equal(classifyGrafanaAlert({ labels: { alertname: 'Http5xxSpike' } }), 'app');
+  assert.equal(classifyGrafanaAlert({ labels: { alertname: 'Http5xxSpike' } }, scope), 'app');
 });
 
 test('info severity alerts are skipped by poll loop', async () => {
-  process.env.GRAFANA_SERVICE_ACCOUNT_TOKEN = 'test-token';
-  const { pollGrafana } = await import('./grafana.js');
-  const result = await pollGrafana(
-    process.cwd(),
-    { grafanaCursor: null },
-    {
-      fetchImpl: async () => ({
-        data: {
-          alerts: [
-            {
-              labels: { alertname: 'ZetiqueCadenceAudit', severity: 'info', app: 'zetique-crm' },
-              status: { state: 'firing' },
-              fingerprint: 'info-cadence',
-            },
-          ],
-        },
-      }),
-    },
-  );
-  assert.deepEqual(result.created, []);
-  assert.ok(result.skippedTickets.some((entry) => entry.startsWith('info:')));
+  await withExampleProfile(async () => {
+    process.env.GRAFANA_SERVICE_ACCOUNT_TOKEN = 'test-token';
+    const result = await pollGrafana(
+      process.cwd(),
+      { grafanaCursor: null },
+      {
+        fetchImpl: async () => ({
+          data: {
+            alerts: [
+              {
+                labels: { alertname: 'CadenceAudit', severity: 'info', app: 'example-app' },
+                status: { state: 'firing' },
+                fingerprint: 'info-cadence',
+              },
+            ],
+          },
+        }),
+      },
+    );
+    assert.deepEqual(result.created, []);
+    assert.ok(result.skippedTickets.some((entry) => entry.startsWith('info:')));
+  });
 });
 
 test('warning severity alerts are skipped by poll loop', async () => {
-  process.env.GRAFANA_SERVICE_ACCOUNT_TOKEN = 'test-token';
-  const { pollGrafana } = await import('./grafana.js');
-  const result = await pollGrafana(
-    process.cwd(),
-    { grafanaCursor: null },
-    {
-      fetchImpl: async () => ({
-        data: {
-          alerts: [
-            {
-              labels: {
-                alertname: 'ZetiqueUpcomingTasksSilent',
-                severity: 'warning',
-                app: 'zetique-crm',
+  await withExampleProfile(async () => {
+    process.env.GRAFANA_SERVICE_ACCOUNT_TOKEN = 'test-token';
+    const result = await pollGrafana(
+      process.cwd(),
+      { grafanaCursor: null },
+      {
+        fetchImpl: async () => ({
+          data: {
+            alerts: [
+              {
+                labels: {
+                  alertname: 'UpcomingTasksSilent',
+                  severity: 'warning',
+                  app: 'example-app',
+                },
+                status: { state: 'firing' },
+                fingerprint: 'warning-upcoming-silent',
               },
-              status: { state: 'firing' },
-              fingerprint: 'warning-upcoming-silent',
-            },
-          ],
-        },
-      }),
-    },
-  );
-  assert.deepEqual(result.created, []);
-  assert.ok(result.skippedTickets.some((entry) => entry.startsWith('warning:')));
+            ],
+          },
+        }),
+      },
+    );
+    assert.deepEqual(result.created, []);
+    assert.ok(result.skippedTickets.some((entry) => entry.startsWith('warning:')));
+  });
 });
 
 test('alerts for other apps are ignored', () => {
-  assert.equal(alertInScope({ labels: { app: 'zetique-crm', alertname: 'A' } }), true);
+  assert.equal(alertInScope({ labels: { app: 'example-app', alertname: 'A' } }, scope), true);
   assert.equal(
-    alertInScope({ labels: { compose_project: 'zetique-crm-prod', alertname: 'B' } }),
+    alertInScope({ labels: { compose_project: 'example-app-prod', alertname: 'B' } }, scope),
     true,
   );
-  assert.equal(alertInScope({ labels: { app: 'other', alertname: 'C' } }), false);
+  assert.equal(alertInScope({ labels: { app: 'other', alertname: 'C' } }, scope), false);
 });
 
 test('mcp payload unwraps the grafana api envelope', () => {
@@ -136,65 +138,72 @@ test('mcp payload unwraps the grafana api envelope', () => {
     status: 200,
     data: {
       status: 'success',
-      data: { alerts: [{ labels: { alertname: 'ZetiqueQueueDepthHigh' } }] },
+      data: { alerts: [{ labels: { alertname: 'QueueDepthHigh' } }] },
     },
   });
   assert.equal(alerts.length, 1);
-  assert.equal(alerts[0].labels.alertname, 'ZetiqueQueueDepthHigh');
+  assert.equal(alerts[0].labels.alertname, 'QueueDepthHigh');
 });
 
 test('mcp grafana call is limited to the configured app', async () => {
-  const previous = process.env.GRAFANA_SERVICE_ACCOUNT_TOKEN;
-  delete process.env.GRAFANA_SERVICE_ACCOUNT_TOKEN;
-  const calls = [];
-  const result = await pollGrafana(
-    process.cwd(),
-    { grafanaCursor: null },
-    {
-      mcpCall: async (server, tool, args) => {
-        calls.push({ server, tool, args });
-        return {
-          data: {
-            alerts: [
-              {
-                labels: { alertname: 'OtherAppDown', app: 'other', severity: 'critical' },
-                status: { state: 'firing' },
-                fingerprint: 'other',
-              },
-            ],
-          },
-        };
-      },
-    },
-  );
-  if (previous == null) {
+  await withExampleProfile(async () => {
+    const previous = process.env.GRAFANA_SERVICE_ACCOUNT_TOKEN;
     delete process.env.GRAFANA_SERVICE_ACCOUNT_TOKEN;
-  } else {
-    process.env.GRAFANA_SERVICE_ACCOUNT_TOKEN = previous;
-  }
-  assert.equal(calls[0].server, 'grafana');
-  assert.equal(calls[0].tool, 'grafana_api_request');
-  assert.deepEqual(result.created, []);
-  assert.deepEqual(result.skippedTickets, ['scope:OtherAppDown']);
+    const calls = [];
+    try {
+      const result = await pollGrafana(
+        process.cwd(),
+        { grafanaCursor: null },
+        {
+          mcpCall: async (server, tool, args) => {
+            calls.push({ server, tool, args });
+            return {
+              data: {
+                alerts: [
+                  {
+                    labels: { alertname: 'OtherAppDown', app: 'other', severity: 'critical' },
+                    status: { state: 'firing' },
+                    fingerprint: 'other',
+                  },
+                ],
+              },
+            };
+          },
+        },
+      );
+      assert.equal(calls[0].server, 'grafana');
+      assert.equal(calls[0].tool, 'grafana_api_request');
+      assert.deepEqual(result.created, []);
+      assert.deepEqual(result.skippedTickets, ['scope:OtherAppDown']);
+    } finally {
+      if (previous == null) {
+        delete process.env.GRAFANA_SERVICE_ACCOUNT_TOKEN;
+      } else {
+        process.env.GRAFANA_SERVICE_ACCOUNT_TOKEN = previous;
+      }
+    }
+  });
 });
 
 test('prometheus Alerting state is recognized', async () => {
-  const result = await pollGrafana(
-    process.cwd(),
-    { grafanaCursor: null },
-    {
-      mcpCall: async () => ({
-        data: {
-          alerts: [
-            {
-              labels: { alertname: 'ZetiqueCadenceAudit', severity: 'info', app: 'zetique-crm' },
-              state: 'Alerting',
-              fingerprint: 'cadence',
-            },
-          ],
-        },
-      }),
-    },
-  );
-  assert.deepEqual(result.skippedTickets, ['info:ZetiqueCadenceAudit']);
+  await withExampleProfile(async () => {
+    const result = await pollGrafana(
+      process.cwd(),
+      { grafanaCursor: null },
+      {
+        mcpCall: async () => ({
+          data: {
+            alerts: [
+              {
+                labels: { alertname: 'CadenceAudit', severity: 'info', app: 'example-app' },
+                state: 'Alerting',
+                fingerprint: 'cadence',
+              },
+            ],
+          },
+        }),
+      },
+    );
+    assert.deepEqual(result.skippedTickets, ['info:CadenceAudit']);
+  });
 });

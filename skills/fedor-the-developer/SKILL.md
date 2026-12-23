@@ -9,3 +9,4 @@ description: >-
 # Fedor the Developer
 
 See the repository root [SKILL.md](../../SKILL.md) for install, config, and companion skills.
+System map: [README.md](../../README.md), [docs/architecture.md](../../docs/architecture.md).

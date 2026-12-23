@@ -105,7 +105,10 @@ export const DeploySchema = z.object({
 export const GrafanaSchema = z.object({
   enabled: z.boolean().default(false),
   url: z.string().default(''),
+  app: z.string().default(''),
+  composeProject: z.string().default(''),
   infraAlertNames: z.array(z.string()).default([]),
+  appAlertNames: z.array(z.string()).default([]),
 });
 
 export const SentrySchema = z.object({

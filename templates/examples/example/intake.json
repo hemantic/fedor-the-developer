@@ -1,19 +1,21 @@
 {
-  "serviceName": "com.zetique-crm.intake",
   "sentry": {
     "enabled": true,
-    "org": "zetique",
-    "project": "zetique-crm"
+    "org": "example",
+    "project": "example-app"
   },
   "aikido": {
     "enabled": true,
-    "repoName": "zetique-crm",
+    "repoName": "example-app",
     "severities": ["critical", "high"]
   },
   "grafana": {
     "enabled": true,
-    "url": "https://grafana.sre.i890.ru",
-    "infraAlertNames": ["ZetiqueSynthetic503", "EndpointDown"]
+    "url": "https://grafana.example",
+    "app": "example-app",
+    "composeProject": "example-app-prod",
+    "infraAlertNames": ["Synthetic503", "EndpointDown"],
+    "appAlertNames": ["QueueDepthHigh", "Http5xxSpike"]
   },
   "quality": {
     "enabled": true,
@@ -27,8 +29,8 @@
   "deploy": {
     "enabled": false,
     "command": "make deploy-prod",
-    "healthUrl": "https://app.zetique.com/up",
-    "promqlProbe": "probe_success{probe_name=\"zetique-crm-prod\"}",
+    "healthUrl": "https://app.example/up",
+    "promqlProbe": "probe_success{probe_name=\"example-app-prod\"}",
     "publishWorkflowName": "Publish image"
   }
 }

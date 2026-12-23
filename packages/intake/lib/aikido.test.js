@@ -14,21 +14,21 @@ import { McpAuthError } from './mcp.js';
 
 const profileDir = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
-  '../../../templates/examples/zetique',
+  '../../../templates/examples/example',
 );
 
-test('zetique profile enables aikido for the crm repo', () => {
+test('example profile enables aikido for the target repo', () => {
   const saved = process.env.FEDOR_CONFIG_DIR;
   process.env.FEDOR_CONFIG_DIR = profileDir;
   clearConfigCache();
   try {
-    const scope = aikidoScope('/tmp/zetique-crm');
+    const scope = aikidoScope('/tmp/example-app');
     assert.equal(scope.enabled, true);
     assert.equal(scope.server, 'aikido');
-    assert.equal(scope.repoName, 'zetique-crm');
+    assert.equal(scope.repoName, 'example-app');
     assert.deepEqual(scope.severities, ['critical', 'high']);
     assert.deepEqual(aikidoListArgs(scope, 0), {
-      repo_name: 'zetique-crm',
+      repo_name: 'example-app',
       severity: ['critical', 'high'],
     });
     assert.equal(aikidoListArgs(scope, 1).page, 1);
@@ -47,9 +47,9 @@ test('leaked secret findings do not copy the description', () => {
       issue_severity_label: 'critical',
       issue_title: 'Generic API key',
       issue_remediation: 'secret=SHOULD_NOT_APPEAR',
-      location: { type: 'repository', name: 'zetique-crm', branch_name: 'main' },
+      location: { type: 'repository', name: 'example-app', branch_name: 'main' },
     },
-    { repoName: 'zetique-crm' },
+    { repoName: 'example-app' },
   );
   assert.equal(body.includes('SHOULD_NOT_APPEAR'), false);
   assert.match(body, /redacted/);
@@ -59,11 +59,11 @@ test('leaked secret findings do not copy the description', () => {
 
 test('a finding is in scope when its location names the repo', () => {
   assert.equal(
-    issueInRepo({ location: { type: 'repository', name: 'zetique-crm' } }, 'zetique-crm'),
+    issueInRepo({ location: { type: 'repository', name: 'example-app' } }, 'example-app'),
     true,
   );
   assert.equal(
-    issueInRepo({ location: { type: 'repository', name: 'other' } }, 'zetique-crm'),
+    issueInRepo({ location: { type: 'repository', name: 'other' } }, 'example-app'),
     false,
   );
 });
@@ -81,7 +81,7 @@ test('poll lists findings through aikido_issues_list and opens a review issue', 
     issue_title: 'Noise',
     issue_type: 'sast',
     issue_severity_label: 'low',
-    location: { type: 'repository', name: 'zetique-crm' },
+    location: { type: 'repository', name: 'example-app' },
   }));
   page[0] = {
     issue_id: '24',
@@ -90,11 +90,11 @@ test('poll lists findings through aikido_issues_list and opens a review issue', 
     issue_severity_label: 'critical',
     issue_remediation: 'Upgrade the package',
     issue_link: 'https://app.aikido.dev/issues/24',
-    location: { type: 'repository', name: 'zetique-crm', branch_name: 'main' },
+    location: { type: 'repository', name: 'example-app', branch_name: 'main' },
   };
   try {
     const result = await pollAikido(
-      '/tmp/zetique-crm',
+      '/tmp/example-app',
       { externalToIssue: {} },
       {
         mcpCall: async (server, tool, args) => {
@@ -122,7 +122,7 @@ test('poll lists findings through aikido_issues_list and opens a review issue', 
     assert.equal(calls[0].server, 'aikido');
     assert.equal(calls[0].tool, 'aikido_issues_list');
     assert.deepEqual(calls[0].args, {
-      repo_name: 'zetique-crm',
+      repo_name: 'example-app',
       severity: ['critical', 'high'],
     });
     assert.equal(calls[1].args.page, 1);
@@ -147,7 +147,7 @@ test('poll skips when the aikido MCP server is not signed in', async () => {
   clearConfigCache();
   try {
     const result = await pollAikido(
-      '/tmp/zetique-crm',
+      '/tmp/example-app',
       { externalToIssue: {} },
       {
         mcpCall: async () => {
