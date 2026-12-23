@@ -1,0 +1,281 @@
+---
+title: Distribution and updates
+summary: The dispatcher is installed from GitHub Releases on any machine and keeps itself up to date there without a person.
+status: approved
+updated: 2026-12-23
+part_of: 20261222-dispatcher-target-architecture.md
+requires:
+  - 20261222-settings-layers-and-setup.md
+  - 20261223-owned-claims.md
+  - 20261223-machine-level.md
+  - 20261223-clean-boundaries.md
+  - 20261223-cli-harness-adapters.md
+  - 20261223-review-and-landing.md
+decisions:
+  - 20261223-distribution-and-updates.md
+  - 20261223-restart-and-rollback-safety.md
+  - 20261223-dispatchers-on-one-machine.md
+  - 20261223-one-command-and-strict-settings.md
+  - 20261223-tools-and-deployment-belong-to-the-repository.md
+  - 20261223-minimal-self-contained-runtime.md
+---
+
+# Distribution and updates
+
+## Goal
+
+An operator installs the dispatcher on a machine once. From then on the machine follows the
+releases by itself, and a bad release does not stop its work.
+
+## Current state
+
+From the code read on 2026-12-23. Nothing was run, except the request to GitHub.
+
+- The repository is public and has no releases and no tags (checked on GitHub).
+- Services run from a checkout. An update is a `git pull` and a restart by hand.
+- Agents are started as detached processes (`agent.js`, `provision.js`, and `review-run.js`
+  in `packages/dispatch/lib/`), so they can outlive the service.
+- The unit for systemd in `service-unit.js` does not set `KillMode`. By default, systemd
+  ends all processes of a unit when it stops, including detached ones. It also has
+  `Restart=on-failure`, so a service that ends normally is not started again.
+- `@cursor/sdk` brings files for one platform, such as `@cursor/sdk-darwin-arm64`.
+
+## Scope
+
+Included: releases of this repository, installation without the source code, automatic and
+manual updates, going back, converting settings and state, and updating skills.
+
+Left out: updating harnesses, `git`, or `gh`; bundling those programs; a
+rewrite onto another language; and other places to install from, such as npm
+or Homebrew. The Node runtime inside a version is part of that version and
+changes only when the dispatcher version changes.
+
+## Design
+
+### Releases
+
+The release workflow follows the
+[rules against overlap](../decisions/20261223-tools-and-deployment-belong-to-the-repository.md):
+once a day and by button, one at a time, from the newest green commit on `main`. A run
+without changes to the code, the defaults, or the skills releases nothing.
+
+The number grows by itself in its last part. The button can raise the others. The notes come
+from the titles of landed pull requests.
+
+Each release has one archive per platform, for macOS and Linux on both
+processors. The archive is self-contained: it includes the Node runtime that
+version needs, the dispatcher code, production dependencies, the starter, and
+the skills. After the archive is installed, the dispatcher itself needs
+`git` and a writable `~/.fedor`. Repository work still needs `gh` and a
+harness. The machine does not need a separate Node, npm, or npx. GitHub's
+attestation proves that the workflow of this repository built the archive
+from `main`. A machine checks it before it unpacks.
+
+### On the machine
+
+```text
+~/.fedor/
+  bin/fedor              small starter, used by services and people
+  app/
+    current              number of the version in use
+    1.4.0/  1.4.1/       installed versions, never changed after installation
+                         each version contains its own Node runtime
+  machine/settings.json  "update": { "auto": true, "delayHours": 24, "pin": null }
+```
+
+Units start `bin/fedor` with the instance's name, so they stay the same
+between versions. The starter chooses the version and starts that version's
+bundled Node by absolute path. It does not look up `node` on `PATH`.
+
+On a clean account a person downloads the platform archive from GitHub
+Releases, verifies it, and runs `fedor setup` from the unpacked archive.
+That command installs the starter, the self-contained version, and the
+skills, then continues normal setup. The bootstrap never calls a
+pre-existing dispatcher or requires a checkout of this repository, a
+separate Node, or `npx`. `npx skills` may remain an extra path on a machine
+that already has Node. Failure to verify leaves no activated version or
+service.
+
+### Commands
+
+| Command                         | Does                                                     |
+| ------------------------------- | -------------------------------------------------------- |
+| `fedor autoupdate`              | Shows whether it is on, the delay, and the last check    |
+| `fedor autoupdate on`, `off`    | Turns it on or off for the machine                       |
+| `fedor autoupdate on --delay 0` | Sets the delay in hours                                  |
+| `fedor update`                  | Installs the newest version now, without the delay       |
+| `fedor update --check`          | Shows what would be installed                            |
+| `fedor update --back`           | Returns to the earlier version if current state can be preserved, and skips the one it left |
+| `fedor update --to 1.4.0`       | Installs this version and stays on it                    |
+| `fedor update --unpin`          | Follows the releases again                               |
+
+`fedor status` shows the version, a newer one that waits for its delay, and why an update
+failed.
+
+### An update
+
+The [restart and rollback contract](../decisions/20261223-restart-and-rollback-safety.md)
+sets the invariants for the switch.
+
+1. **Prepare.** Once an hour the machine elects one checker under its lock.
+   It chooses an eligible release, verifies the archive, and installs it beside
+   the active version. A durable transaction records the old and new versions,
+   the services expected to restart, and progress through the switch.
+2. **Pause dispatcher writes.** Stop new launches and new dispatcher-owned
+   publishes, claims, landing, Ingress, and cleanup operations on the machine.
+   Let short writes already in flight finish or record their unknown outcome
+   for reconciliation. This includes background workers that can publish.
+   Live harness sessions do not have to finish; they keep the worktree and
+   write durable results that are not part of the migrated service snapshot.
+3. **Switch.** Prepare and validate the migrated state separately, then
+   activate the candidate version in verification mode. Restart the managed
+   services that were running without enabling disabled ones or unpausing
+   paused instances. Verify saved settings for installed instances that are
+   not running without waiting for them to send a heartbeat.
+4. **Verify and resume.** Each participating service must open its state,
+   recognize live sessions and unconsumed results, and complete a read-only
+   recovery tick. External unavailability is distinct from a local startup
+   or migration failure. A service that cannot reconcile a task or external
+   operation keeps its writes for that scope paused until it can. When all
+   services pass the local verification, commit the switch and resume normal
+   work.
+5. **Recover or roll back.** After a crash, resume or unwind the recorded
+   transaction before allowing writes. If the candidate cannot verify within
+   ten minutes or fails to start three times, return to the previous version
+   and compatible state. Reconcile results, live sessions, uncertain writes,
+   and current GitHub state before resuming; never roll back the worktrees or
+   GitHub. Do not retry the failed release automatically. For a manual
+   downgrade after activation, migrate current state back without losing
+   accepted results or refuse the downgrade with the reason.
+
+On an ordinary service restart the same recovery of sessions, pending results,
+and uncertain writes happens before normal work. A machine reboot can end
+local sessions; a retry uses the preserved worktree and is allowed only once
+the prior run is known to have ended. Keep a version while an active session
+needs its files or while it is the current or previous version.
+
+Dispatch and the collector service participate in the same machine
+transaction if enabled, as do updater-managed workers that can mutate
+shared state. Persist enough information to resume the same attempt, not
+just the service and its PID: retain the phase/policy identity, session
+handle, ownership generation, and pending operations that refer to them.
+In particular, an in-progress transfer remains pending until its registered
+writes are reconciled; an Ingress issue write is reconciled by problem
+identifier before retrying. An unfinished outcome recovered after switch
+or rollback still follows the draft publication rule.
+
+### Withdrawing a release
+
+A withdrawn release is marked on GitHub. Machines that still wait for the delay skip it. A
+machine that already runs it installs the next version without the delay.
+
+### When a person is needed
+
+The new version can answer preparation or migration with a question, for
+example about a setting that it cannot convert. The machine then stays on
+its version. One issue with `needs-input` in a reachable repository of one
+of its instances names the version and question. A persistent update failure
+that needs action can use the same path. The issue has no machine names or
+paths. A repository or harness outage, by itself, is not a migration failure
+and does not require opening an issue about the outage; its dashboard
+presentation is outside this plan.
+
+### Different versions together
+
+- **Sessions and services.** Persist the version and recovery handle for each
+  live session. It keeps its original runner and can write an outcome that
+  both versions understand, without the global starter changing its command
+  contract halfway through a run.
+- **Machines.** Shared records in the repository carry the number of their format. An
+  instance that meets a newer format changes nothing there and takes no new tickets until it
+  is updated.
+- **Repository settings.** A new version understands old names in `.fedor/` and says once
+  what to change. `.fedor/process.json` can name the lowest version it needs. An older
+  instance takes no new tickets until it is updated.
+
+### Skills
+
+Setup records where it put the skills. An update replaces them there. A skill that the
+operator has changed is left alone, and the status says so.
+
+## Steps
+
+- [ ] Try on both systems whether agents survive a restart of the service, and set the units
+      accordingly.
+- [ ] Try the attestation, self-contained archives for each platform, and
+      marking a release as withdrawn.
+- [ ] Add the release workflow, with a self-contained archive for each
+      platform: bundled Node runtime, dispatcher code, production
+      dependencies, starter, and skills.
+- [ ] Add the starter, make it run the bundled Node of the active version,
+      and let units use it.
+- [ ] Add the verified bootstrap from a downloaded archive, install skills
+      from that archive, and install from a release instead of a commit.
+- [ ] Add `fedor update` with its options, and the check of a new version.
+- [ ] Add the durable update transaction and write barrier across the services
+      and their publishing workers.
+- [ ] Migrate state side by side, add local verification, and implement
+      rollback with reconciliation of live sessions and uncertain writes.
+- [ ] Define format numbers for shared files and records, and how the
+      earlier version can read outcomes from sessions started before a switch.
+- [ ] Add automatic updates with the delay, and `fedor autoupdate`.
+- [ ] Add the issue for a person.
+- [ ] Update skills together with the version.
+- [ ] Test restart, upgrade, and rollback from the previous release with a
+      running session and with crashes during the switch.
+- [ ] Update `README.md`, `docs/architecture.md`, `docs/configuration.md`, and the skills.
+
+## Acceptance
+
+- [ ] A clean machine without the source code, Node, npm, or npx gets a
+      working instance from a downloaded release archive and `fedor setup`.
+- [ ] The installed service keeps running after the machine's own Node is
+      removed or replaced, and `fedor` does not use `node` from `PATH`.
+- [ ] A new release reaches a machine after the delay without a person, and all services run
+      on it.
+- [ ] On macOS and Linux, dispatch and its collector verify and restart in the
+      same transaction. A disabled collector stays disabled, a paused one
+      stays paused, and an uncertain collector write is reconciled without a
+      duplicate issue.
+- [ ] A session that runs during the update finishes, and its result is published. This holds
+      on macOS and Linux.
+- [ ] A restart neither frees the place of a live session nor starts another
+      writer in its worktree. After a reboot, an interrupted local run keeps
+      its work and is not retried until the old run is known to have ended.
+- [ ] A release that cannot verify rolls back, even if it started. A result
+      arrives and a person merges during verification; recovery preserves
+      both, publishing no duplicate and retrying no merged work.
+- [ ] A crash before or after activating the candidate leaves one service
+      version able to mutate state after recovery; no completed write is
+      undone or blindly repeated.
+- [ ] A manual downgrade either preserves progress made after activation or
+      leaves the current version active with an explanation.
+- [ ] A switch or rollback preserves a pending transfer and the active phase's
+      stored policy. A late unfinished outcome is consumed once and, when
+      published, appears as a draft.
+- [ ] A release withdrawn within the delay is not installed anywhere.
+- [ ] An archive that this repository's workflow did not build is refused.
+- [ ] With GitHub unreachable, the services keep working on their version.
+- [ ] `fedor autoupdate off` stops automatic updates, and `fedor update` still works.
+- [ ] After `fedor update --back`, the same version is not installed again by itself.
+- [ ] Two machines with different versions serve one repository without damaging each other's
+      claims.
+- [ ] A renamed setting is converted, and its old file is kept.
+- [ ] Ten landings in a day lead to one release.
+
+## Progress
+
+- 2026-12-23: Draft written after the operator settled distribution and updates.
+- 2026-12-23: The operator approved the plan. Work has not started.
+- 2026-12-23: Added the proposed restart and rollback contract, including
+  verification without writes and recovery without rolling back work.
+- 2026-12-23: The operator accepted the restart and rollback contract.
+- 2026-12-23: Added the clean-account bootstrap and connected upgrade
+  verification to the Ingress service, claim recovery, and phase policies.
+- 2026-12-23: The operator kept Node and required a self-contained install.
+  Archives carry their own runtime, and the first install no longer needs
+  `npx` or a separate Node. The plan stays approved.
+- 2026-12-23: User documentation now says Fedor can run on a personal
+  computer, an always-on Mac, or a Linux VPS. The plan still names macOS
+  and Linux archives and does not specify VPS size, Docker, or a hosted
+  Fedor service.

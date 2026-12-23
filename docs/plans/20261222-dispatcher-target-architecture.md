@@ -1,0 +1,282 @@
+---
+title: Dispatcher target architecture
+summary: Umbrella plan that brings the dispatcher from one hardcoded workflow to its stated purpose, in twelve stages.
+status: approved
+updated: 2026-12-23
+requires: []
+decisions:
+  - 20261222-dispatcher-purpose.md
+---
+
+# Dispatcher target architecture
+
+## Goal
+
+Bring the dispatcher in line with its
+[purpose](../decisions/20261222-dispatcher-purpose.md): continuous autonomous
+work around GitHub, any practical form of GitHub Flow, and several copies on
+one machine that coordinate.
+
+This is an umbrella plan in broad strokes. Each stage gets its own plan before
+its work starts.
+
+## Current state
+
+The documents and the code in `packages/` were compared on 2026-12-22. Items
+marked (run) were confirmed by calling the functions. The rest come from
+reading the code. Metrics, status, and BB runner modules were not reviewed.
+
+The path of one issue in one repository mostly works: issue, worktree, pull
+request, CI, `main`. Three things keep it from the purpose:
+
+- One workflow is written into the code instead of being configured.
+- Several states have no way out, or can lose work.
+- Nothing exists at machine level, and a claimed issue has no owner.
+
+Worth keeping: the pure `decide()` function, the split of CI failures into
+own, inherited, and infrastructure, separate retry budgets, and one worktree
+per issue. The plan builds on these and does not rewrite the core.
+
+## Target
+
+Each concern has one level that owns it.
+
+| Level              | Owns                                                                                        |
+| ------------------ | ------------------------------------------------------------------------------------------- |
+| GitHub             | Work state, who holds a claim, review state, merge result                                   |
+| SDLC profile       | Base branch, CI gate, merge method, review rules, labels, project commands                  |
+| Harness adapter    | Running agents, including the reviewer                                                      |
+| Dispatcher service | One repository: observe, decide, act. No knowledge of a language or framework               |
+| Machine            | List of dispatchers, shared agent limit, GitHub API budget, ports, upkeep of the dispatcher |
+| Outside            | Releases (the repository's CI), deployment                                                  |
+
+## Constraints
+
+- The installed `com.lampa-classes.dispatch` and `dispatch-improve` services
+  run code from the main checkout of this repository. Develop each stage in a
+  separate worktree, and update the main checkout as a deliberate step.
+- Changing how a repository is identified moves labels, state, and worktrees.
+  Existing installations need a migration that keeps active slots.
+- Every stage must leave the dispatcher working, so it can be released alone.
+
+## Out of scope
+
+- [GitHub's native merge queue](../decisions/20261223-native-merge-queue-out-of-scope.md).
+  The supported automated paths are the dispatcher's own queue and an ordinary
+  GitHub PR merge. A repository that requires the native queue can still use
+  the dispatcher for issue work and merge on GitHub itself.
+- The [dashboard for harness and repository outages](../decisions/20261223-availability-dashboard-is-separate.md).
+  It will have a separate plan. The current roadmap keeps runtime recovery but
+  does not specify how the dashboard presents outages.
+
+## Stages
+
+| Stage | Plan title                                                                 | Requires             | Decisions needed |
+| ----- | -------------------------------------------------------------------------- | -------------------- | ---------------- |
+| 0     | [Settings layers and service setup](20261222-settings-layers-and-setup.md) | None                 | None             |
+| 1     | [Safety and work retention](20261223-safety-and-work-retention.md)         | None                 | None             |
+| 2     | [No dead ends](20261223-no-dead-ends.md)                                   | None                 | None             |
+| 3     | [Owned claims](20261223-owned-claims.md)                                   | 0, 1, 2, 9           | None             |
+| 4     | [Choosing work](20261223-choosing-work.md)                                 | 0, 1, 2, 3, 9        | None             |
+| 5     | [Machine level](20261223-machine-level.md)                                 | 0, 2                 | None             |
+| 6     | [Clean boundaries](20261223-clean-boundaries.md)                           | 0, 2, 4, 5, 8, 9     | None             |
+| 7     | [Settings and docs match](20261223-settings-and-docs-match.md)             | 3, 4, 5, 6, 8, 9, 10, 11 | None         |
+| 8     | [CLI harness adapters](20261223-cli-harness-adapters.md)                   | 0                    | None             |
+| 9     | [Review and landing](20261223-review-and-landing.md)                       | 0, 1, 2              | None             |
+| 10    | [Distribution and updates](20261223-distribution-and-updates.md)           | 0, 3, 5, 6, 8, 9     | None             |
+| 11    | [Blocked recovery skill](20261223-blocked-recovery-skill.md)               | 2                    | None             |
+
+Stages 0, 1, and 2 can run in parallel, though they touch the same files, such as
+`tick.js`.
+
+### 0. Settings layers and service setup
+
+Every setting has one home, and one skill takes a repository to a running
+instance. The [stage plan](20261222-settings-layers-and-setup.md) has the details.
+It also gives an instance its own name, separates it from the checkout directory,
+makes the configured labels, base branch, and CI take effect, lets CI be turned
+off, and limits self-heal to the instance. It records an explicit choice of
+minimal setup and adopts validated SDLC changes for new work or at the next
+phase boundary.
+
+### 1. Safety and work retention
+
+Any repository writer can start and direct work. Work is preserved, and work
+that is not ready to ship can be published only as a draft pull request.
+The [stage plan](20261223-safety-and-work-retention.md) has the details.
+
+### 2. No dead ends
+
+Task waits have an explicit next action or reason. The
+[stage plan](20261223-no-dead-ends.md) owns retries and diagnosis from exact
+CI evidence. Batch failures and dead ends in the queue belong to stage 9.
+
+### 3. Owned claims
+
+Every claim names the instance that holds it, and several dispatchers can serve one
+repository. Any repository writer can request transfer; only the current claim
+owner executes task instructions. Transfer changes the owner atomically on
+the existing claim. The [stage plan](20261223-owned-claims.md) has the details.
+
+### 4. Choosing work
+
+The dispatcher takes only tickets that are free to take, and people can hand it a pull
+request. Explicit minimal setup permits one pass over eligible open issues
+without linked branches or PRs. The [stage plan](20261223-choosing-work.md) has
+the details.
+
+### 5. Machine level
+
+Copies on one machine share an agent limit, a GitHub budget, and ports. The [stage plan](20261223-machine-level.md) has the details.
+
+### 6. Clean boundaries
+
+The core knows no language, framework, or single harness, and problems from outside
+systems become issues through the harness. The
+[stage plan](20261223-clean-boundaries.md) has the details. Deployment leaves the
+dispatcher in stage 1.
+
+### 7. Settings and docs match
+
+Every documented setting works, every command acts on the right repository, and tests keep
+the documents true, including the user pages in `docs/user/`. The
+[stage plan](20261223-settings-and-docs-match.md) has the details and the
+released command list. It comes last and closes what the other stages leave.
+
+### 8. CLI harness adapters
+
+Every harness runs through one real interface, and Claude Code and Codex work
+without BB. The [stage plan](20261223-cli-harness-adapters.md) has the details. It
+also moves the reviewer, fixed to the Codex CLI today, behind an adapter.
+
+### 9. Review and landing
+
+A finished pull request reaches the base branch through one of the supported
+methods, with the dispatcher's own merge queue as the default. The
+[stage plan](20261223-review-and-landing.md) has the details.
+
+### 10. Distribution and updates
+
+The dispatcher reaches machines without its source code, and keeps itself up to date there
+without a person. A release is self-contained: it carries its own Node runtime,
+and a new user does not install Node or use `npx`. The
+[stage plan](20261223-distribution-and-updates.md) covers restarting services
+without cancelling live sessions, and rolling back versions without rolling
+back task progress.
+
+### 11. Blocked recovery skill
+
+After retries are spent, or when `needs-input` sits unanswered, Fedor runs a
+recovery skill that is on by default. The
+[stage plan](20261223-blocked-recovery-skill.md) has the details. Stage 2
+still owns the retry rule and the `blocked` mark.
+
+## Cross-stage handoffs
+
+- **Setup → backlog.** Stage 0 ships the initial `fedor` entry point,
+  records explicit minimal setup, and keeps command-based starts working.
+  Stages 3 and 4 add a shared claim and a resumable initial backlog pass.
+  Stage 7 owns the final CLI migration and verification of the documented
+  paths; it is not a prerequisite for setup.
+- **Phase → transfer → recovery.** Stage 0 owns the validated policy and
+  its identity at phase entry. Stage 3 preserves the same attempt, phase,
+  policy version, and remote checkpoint across ownership change. Stage 10
+  preserves them when the service version changes. Neither handoff is a
+  reason to start a new phase or adopt a new policy.
+- **Publish → CI → landing.** Stage 1 guarantees draft publication and
+  blocks drafts on legacy landing paths. Stage 2 supplies the run evidence.
+  Stage 9 uses that evidence for promotion and landing, including batch
+  diagnosis and refusal of the native queue. Stage 3 binds shared landing
+  work to the claim generation.
+- **Machine → Ingress → update.** Stage 5 owns the shared session limit,
+  stage 6 runs collectors under it and verifies service recovery on both
+  operating systems, and stage 10 verifies switching versions with both
+  services enabled. The stage 7 rename keeps their identities and state.
+
+## Acceptance
+
+- [ ] Every stage plan is `done`.
+- [ ] Two repositories with the same directory name run side by side on one
+      machine, within one shared agent limit.
+- [ ] A repository with another base branch, another CI workflow name, and
+      ordinary pull request merges works through configuration alone.
+- [ ] A person merging a pull request does not stop the dispatcher.
+- [ ] A repository that mandates GitHub's native queue still gets PRs, but
+      the dispatcher does not attempt automated landing there.
+- [ ] An unfinished diff can be shared as a draft and neither landing method
+      can land it while it is a draft.
+- [ ] Task-specific automatic retries are bounded, and tasks that wait for a
+      person have a reason visible through the configured labels or status.
+- [ ] After retries are spent, the recovery skill tries to continue the task
+      and calls a person only when it cannot proceed.
+- [ ] An explicit minimal first run starts eligible, unlinked open issues
+      without creating labels or CI; manual merge completes a published task.
+- [ ] Competing transfers of the same claim leave exactly one owner able to
+      advance the task.
+- [ ] New work uses the active SDLC version, and already-running work changes
+      rules only on entering its next phase.
+- [ ] A machine without the source code, and without a separate Node, is set
+      up once and then follows the releases by itself.
+- [ ] An upgrade or rollback with a live session preserves its work and
+      reconciles its result without starting a duplicate session.
+- [ ] The [documented end-to-end scenarios](20261223-settings-and-docs-match.md#end-to-end-verification)
+      pass for an operator using the released entry points.
+- [ ] The capabilities, commands, artifacts, and defaults in `docs/user/`
+      match the released product.
+- [ ] `docs/architecture.md` describes the system as it works.
+
+## Progress
+
+- 2026-12-22: Draft written from the comparison of documents and code.
+- 2026-12-22: Added stage 0 for settings layers and setup. It took over the
+  repository identity, `.env`, and service settings items from stages 1, 3, 4,
+  and 7.
+- 2026-12-23: Q5 and Q8 were answered by the decisions on
+  [settings layers](../decisions/20261222-settings-layers.md) and
+  [instance limits](../decisions/20261223-instance-identity-and-limits.md). Added
+  stage 8 for harness adapters.
+- 2026-12-23: Q1, Q2, and Q4 were answered by the decisions on
+  [review and landing](../decisions/20261223-review-and-landing.md) and
+  [commands](../decisions/20261223-commands-need-repository-access.md). Added stage 9,
+  which took over the reviewer, queue, and landing items from stages 1, 2, and 4.
+- 2026-12-23: Stage 1 got its own plan, which took over the list of its problems.
+- 2026-12-23: Stage 2 got its own plan, which took over the list of its problems.
+- 2026-12-23: Q3 was answered by the decision on
+  [several dispatchers](../decisions/20261223-several-dispatchers-per-repository.md).
+  Stage 3 got its own plan.
+- 2026-12-23: Stage 4 got its own plan and a new title. Priorities, pause and cancel
+  commands, stacked pull requests, and other base branches are left out for now.
+- 2026-12-23: Q6 was answered by the decision on
+  [dispatchers on one machine](../decisions/20261223-dispatchers-on-one-machine.md).
+  Stage 5 got its own plan.
+- 2026-12-23: Q7 was answered by the decision on
+  [tools and deployment](../decisions/20261223-tools-and-deployment-belong-to-the-repository.md).
+  Stage 6 got its own plan. No open questions remain.
+- 2026-12-23: Stage 7 got its own plan. Added stage 10, because the operator wants to use
+  the dispatcher on several machines, also without its source code, and have it update
+  itself.
+- 2026-12-23: Stage 10 got its own plan and took over updates from stage 5. Every stage has
+  a plan now.
+- 2026-12-23: The operator approved the plan. Work has not started.
+- 2026-12-23: Recorded write access for starting and directing work, draft
+  publication for unfinished work, and the proposed restart and rollback contract.
+  Updated prerequisites for the affected stages.
+- 2026-12-23: Accepted the restart and rollback contract. Recorded the native
+  queue and dashboard exclusions, atomic transfer, CI diagnosis, minimal
+  first run, and SDLC phase boundaries.
+- 2026-12-23: Defined the handoffs and acceptance across stages. Aligned the
+  dependency table with machine capacity for collectors and version switching
+  across both services.
+- 2026-12-23: Recorded the decision to keep Node and ship a self-contained
+  runtime. Stage 10 owns the released install.
+- 2026-12-23: The operator approved
+  [Blocked recovery skill](20261223-blocked-recovery-skill.md) as stage 11.
+  It requires stage 2. Stage 7 now waits for it as well. The umbrella stays
+  approved. Work has not started.
+- 2026-12-23: Compared `docs/user/` with the stage plans. Gaps in commands,
+  default labels, default values, start without labels, and remarks on a
+  pull request were written into the owning stage plans. The umbrella stays
+  approved. Work has not started.
+- 2026-12-23: The operator accepted
+  [Released command names](../decisions/20261223-released-command-names.md).
+  User pages now list those commands.

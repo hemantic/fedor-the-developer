@@ -1,0 +1,127 @@
+---
+title: CLI harness adapters
+summary: Put every harness behind one real adapter interface, and add Claude Code and Codex as harnesses that run through their own CLIs.
+status: approved
+updated: 2026-12-23
+part_of: 20261222-dispatcher-target-architecture.md
+requires:
+  - 20261222-settings-layers-and-setup.md
+decisions:
+  - 20261222-settings-layers.md
+  - 20261223-instance-identity-and-limits.md
+---
+
+# CLI harness adapters
+
+## Goal
+
+An operator who has only Claude Code or only Codex can run a dispatcher. Adding
+another harness means writing one adapter, with no changes to the slot logic.
+
+## Current state
+
+Checked on 2026-12-23.
+
+- The adapters are `cursor-sdk`, `cursor-cli`, and `bb`. Claude Code and Codex can
+  be reached only through BB.
+- `packages/dispatch/lib/adapters/agent.js` defines an interface, but all three
+  adapters are the same object. The real choice is made by checks of the adapter
+  kind throughout `packages/dispatch/lib/agent.js`.
+- Each harness has its own runner: `run-agent.js`, `run-agent-cli.js`, and
+  `run-agent-bb.js`.
+- The reviewer does not use an adapter. `review-run.js` starts `codex exec` with
+  `--dangerously-bypass-approvals-and-sandbox`.
+
+The options below come from the help text of Claude Code 2.1.332 and Codex
+0.172.0. No session was run.
+
+| Need                   | Claude Code                                                             | Codex                                                     |
+| ---------------------- | ----------------------------------------------------------------------- | --------------------------------------------------------- |
+| Run without a terminal | `claude -p`                                                             | `codex exec`                                              |
+| Stream of events       | `--output-format stream-json`                                           | `--json`                                                  |
+| Continue a session     | `--resume <id>`                                                         | `codex exec resume <id>`                                  |
+| Session id             | Can be set with `--session-id <uuid>`                                   | No option found. To be read from the events               |
+| Model                  | `--model`                                                               | `--model`                                                 |
+| Permissions            | `--permission-mode`, `--allowedTools`, `--dangerously-skip-permissions` | `--sandbox`, `--dangerously-bypass-approvals-and-sandbox` |
+| Login check            | `claude auth`. The exact command is to be confirmed                     | `codex login status`                                      |
+
+## Scope
+
+Included: the adapter interface, moving the three existing harnesses behind it,
+new adapters for Claude Code and Codex, their readiness checks, and running the
+reviewer through an adapter.
+
+Left out: Coder and other harnesses, switching harness inside a running task, and
+how a review affects landing ([Review and landing](20261223-review-and-landing.md)).
+
+## Design
+
+An adapter provides:
+
+- **check**: whether the program is installed, logged in, and completes a trial run;
+- **start** and **continue**: run a session in a given worktree;
+- **status** and **cancel**, using a recovery handle that can be saved outside
+  the dispatcher process;
+- **messages**: the session's text for people and for diagnosis;
+- **abilities**: for example, whether a session can be continued. The dispatcher
+  asks about abilities, never about the kind of harness.
+
+All adapters pass one shared set of tests, with a fake program in place of the
+real one.
+
+The harness, model, and permissions belong to the instance. There is no default
+harness: setup chooses one from those that passed the check. The trial run also
+finds the narrowest permissions that are enough, as the instance decision requires. The reviewer has its
+own harness setting, and uses the instance's harness when it is empty.
+
+The target harnesses are Cursor CLI, Cursor SDK, Claude Code, Codex, and BB.
+An instance keeps one harness for a task. Readiness treats a harness as ready
+only when it completes a trial run through a CLI. Cursor SDK may be chosen
+for an instance and does not satisfy that check.
+
+A dispatcher restart first checks the saved handle to distinguish a live
+session, a completed run with an outcome, and unknown status. It does not
+start another writer in the same worktree while status is unknown. A session
+that has ended and cannot be continued starts again with a summary of the
+task and the state of its worktree. The
+[update plan](20261223-distribution-and-updates.md) owns switching versions,
+not the adapter.
+
+## Steps
+
+- [ ] Try both CLIs in a test repository: start, continue, cancel, denied
+      permission, expired login, and usage limit. Record the real events.
+- [ ] Define the interface and shared tests, and move `cursor-cli` behind it.
+- [ ] Move `cursor-sdk` and `bb`, and remove checks of the adapter kind from the
+      slot logic.
+- [ ] Add the Claude Code adapter.
+- [ ] Add the Codex adapter.
+- [ ] Run the reviewer through an adapter. Report a review that could not run to
+      the operator instead of only writing an event.
+- [ ] Add both harnesses to `fedor setup check`, the setup skill, and the docs.
+
+## Acceptance
+
+- [ ] With only Claude Code, and with only Codex, a ticket becomes a pull request,
+      and a follow-up comment continues the same work.
+- [ ] Cancelling a task leaves no running process.
+- [ ] A new dispatcher process can identify a live or finished run from its
+      saved handle. Unknown status never triggers a second writer in the same
+      worktree.
+- [ ] No session has full access unless the operator chose it.
+- [ ] An expired login or a usage limit is reported as such, and does not spend the
+      task's retries.
+- [ ] Tasks with `cursor-sdk`, `cursor-cli`, and `bb` work as before.
+- [ ] No code outside the adapters checks the kind of harness.
+
+## Progress
+
+- 2026-12-23: Draft written after the operator agreed to plan the adapters
+  separately.
+- 2026-12-23: The operator settled the permissions of unattended sessions. No open
+  questions remain.
+- 2026-12-23: The operator approved the plan. Work has not started.
+- 2026-12-23: Added session recovery to the adapter contract for service restarts.
+- 2026-12-23: User documentation lists Cursor CLI, Cursor SDK, Claude Code,
+  Codex, and BB, and says readiness requires a CLI trial run. This plan now
+  states that list.

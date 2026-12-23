@@ -1,0 +1,531 @@
+---
+title: Settings layers and service setup
+summary: Give every setting one home, add SDLC.md, and let an operator connect a repository and start a dispatcher instance through one scripted skill.
+status: approved
+updated: 2026-12-23
+part_of: 20261222-dispatcher-target-architecture.md
+requires: []
+decisions:
+  - 20261222-settings-layers.md
+  - 20261223-sdlc-and-config-split.md
+  - 20261223-sdlc-changes-at-phase-boundaries.md
+  - 20261223-minimal-first-start-without-labels-or-ci.md
+  - 20261223-instance-identity-and-limits.md
+  - 20261223-dispatchers-on-one-machine.md
+  - 20261223-one-command-and-strict-settings.md
+  - 20261223-minimal-self-contained-runtime.md
+  - 20261223-released-command-names.md
+---
+
+# Settings layers and service setup
+
+## Goal
+
+An operator with a GitHub repository runs one skill and ends with a working
+dispatcher instance. The skill checks what is there, helps to create what is
+missing, and starts the service. Every setting it writes has one clear place
+and an effect.
+
+## Current state
+
+Checked in the code on 2026-12-22 and 2026-12-23.
+
+- There are two layers, and they exclude each other. When `FEDOR_CONFIG_DIR` is
+  set, `<repo>/.fedor/` is not read (`packages/core/src/config.js`).
+- The instance has no name of its own. The service label, state, and worktrees
+  come from the checkout's directory name (`packages/core/src/paths.js`).
+- The unit keeps only `FEDOR_REPO_ROOT`, `PATH`, and `FEDOR_CONFIG_DIR`
+  (`packages/dispatch/lib/service-unit.js`). Keys and other variables are lost.
+- The target's `.env` is loaded into the dispatcher (`packages/core/src/env.js`),
+  so the project can change its settings, and application secrets reach agents.
+- `labels` and `ciGate` can be configured but have no effect. The code uses
+  fixed label names, the branch `main`, the workflow `Quality`, and the job
+  `check`. A setup skill built on this would write settings that do nothing.
+- CI cannot be turned off. Without a green `Quality` run, work does not move on.
+- The daemon creates, renames, and deletes labels when it starts
+  (`ensureDispatchLabels` in `packages/dispatch/lib/gh.js`).
+- Settings are cached for the life of the process, so a change needs a restart.
+- Services run from the checkout of this repository, so switching its branch changes
+  the code that the next agents run on.
+- Installation checks nothing except that `REPO` is set
+  (`scripts/dispatch-launch.sh`).
+- The default harness is `cursor-sdk`, which needs an API key and is not a CLI.
+  The CLI adapters are `cursor-cli` and `bb`.
+- The self-heal prompt allows edits to the dispatcher's own code
+  (`packages/dispatch/lib/heal.js`).
+- Some tests write to the real `~/.fedor/worktrees` and leave directories there.
+
+## Scope
+
+Included: the layers, the instance and its directory, `SDLC.md` and its match
+with `.fedor/`, readiness checks, the setup skill and its scripts, starting the
+service, the limits of self-heal, and moving the existing `lampa-classes`
+service.
+
+Left to other plans: new harness adapters
+([CLI harness adapters](20261223-cli-harness-adapters.md)), landing methods,
+review rules, owned claims, and shared limits between instances.
+
+## Design
+
+The decisions listed in the header define the layers, the split between
+`SDLC.md` and `.fedor/`, CI and label behavior, and the instance. This section
+adds what is needed to build them.
+
+### Instance directory
+
+```text
+~/.fedor/<repo>-<hash>/
+  instance.json      repository, checkout path, dispatcher version, declined items
+  settings/          structured settings of this service
+  AGENTS.md          the operator's instructions that specialize this service
+  notes.md           notes for agents, written by self-heal
+  secrets.env        keys, readable only by the user
+  history/           earlier versions of settings and instructions
+  state/             registry, queue, lock, heartbeat, result of the SDLC check
+  logs/
+  worktrees/
+```
+
+`~/.fedor/worktrees` already exists and is not an instance. The list of instances
+is every directory that has an `instance.json`.
+
+### Installed version
+
+Services run from `~/.fedor/app/<version>/`, not from a checkout. Setup
+installs a version there from a commit of this repository, with its
+dependencies, and all services on the machine use the same one. Until
+[Distribution and updates](20261223-distribution-and-updates.md) adds
+releases, that installed tree may still call the Node that setup used, and
+setup may still require Node 22 on a development machine. The released
+install is self-contained: the version directory carries its own Node
+runtime, and a new user does not install Node. Running setup again installs
+a newer version and restarts the services when no session is running.
+
+### Where each existing setting goes
+
+Every setting has exactly one owner. The files are renamed, so that the file name
+shows what is inside. This table follows
+[How SDLC.md and .fedor/ divide the process](../decisions/20261223-sdlc-and-config-split.md).
+
+| New place                        | Settings that exist today                                                                                                                                                                                                                                   | To be added                                                     |
+| -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
+| `.fedor/process.json`            | `labels`, `ciGate` workflow and job names, all of `ship-gate.json`                                                                                                                                                                                          | CI on or off, base branch, start command; later landing, review required |
+| `.fedor/project.json`            | `provisionCommand`, `devCommand`, `stopDevCommand`, `formatCommand`, `prepushCommand`, `agentsFiles`, `extraIncludes`                                                                                                                                       |                                                                 |
+| `.fedor/ingress.json`            | Sentry `host`, `org`, `project`, `minEvents`; Grafana `url`, `app`, `composeProject`, alert names; Aikido `repoName`, `severities`                                                                                                                          | `start` per source: `manual` (default) or `auto`, owned by stage 6 |
+| Instance `settings/service.json` | `maxSlots`, `maxResumes`, `ciHoldMs`, `runTimeoutMin`, `tickIntervalMs` for both services, landing delays, CI watchdog, self-heal and improve schedules, `DISPATCH_NOTIFY_HOOK`                                                                             | Limits that are fixed in code today, such as the format timeout |
+| Instance `settings/harness.json` | `agent.kind`, `command`, extra arguments, all of `bb`, `model`, `reviewModel`, the stronger model, `gh` and Codex paths                                                                                                                                     | Reviewer's harness, permissions                                 |
+| Instance `settings/ingress.json` | `enabled` for each collector, `maxOpen`                                                                                                                                                                                                                     |                                                                 |
+| Instance `secrets.env`           | `CURSOR_API_KEY`                                                                                                                                                                                                                                            |                                                                 |
+| Removed                          | `capacityPhases`, `apiKeyEnv`, `labels.renames`, `useBaseWhenMissing`; `serviceName` and `worktreesBase`, which follow from the instance; `statusContext`, `deploy.defaultBranch`, and `quality.workflowName`, which repeat the base branch and CI settings |                                                                 |
+| Removed by a later stage         | `deploy` (stage 1); `composerVendorGate`, `INTAKE_MCP_CONFIG`, the Sentry and Grafana tokens, quality `baselineFiles` and `jobNamePattern` (stage 6). They keep their present place until then                                                              |                                                                 |
+
+Three placements are less obvious:
+
+- `minEvents` and `severities` are numbers, but they decide which signals deserve a
+  ticket. That is the same for everyone, so they are in the repository.
+- `maxOpen` limits how much work one service brings in, so it is in the instance.
+- The repository says where signals come from, and the instance says whether it
+  collects them. Later, two instances will not open the same tickets.
+
+The dispatcher reads no settings and no keys from environment variables. A command can
+change a setting for one run with an option, and tests pass their values directly. See
+[one command and strict settings](../decisions/20261223-one-command-and-strict-settings.md).
+
+### Default labels and process values
+
+Ordinary setup, when the repository has no labels of its own, creates only these
+nine names. Later work reuses the same names. Minimal setup creates none.
+
+| Role            | Default name     | Who sets it on a ticket                          |
+| --------------- | ---------------- | ------------------------------------------------ |
+| Start           | `go`             | A person with write access                       |
+| Plan required   | `plan-required`  | A person with write access                       |
+| Plan approved   | `approved`       | A person with write access. `/approve` does the same |
+| Land            | `land`           | A person with write access. `/land` does the same |
+| Claimed         | `1. claimed`     | Fedor                                            |
+| Plan            | `2. plan`        | Fedor                                            |
+| Review          | `3. review`      | Fedor                                            |
+| Needs input     | `needs-input`    | Fedor                                            |
+| Blocked         | `blocked`        | Fedor                                            |
+
+When a ticket is claimed, the start label is removed. After merge, `land` is
+removed. Other labels of the team are left alone. Target setup does not create
+`4. ready`, `mq-dropped`, `dispatch-improve`, `source:sentry`, `source:grafana`,
+`source:aikido`, `source:quality`, `ship:auto`, or `ship:review`.
+
+If matching labels already exist, setup keeps those names and maps them to the
+roles. The repository then shows its own names.
+
+Default values that the repository or the operator may leave unset:
+
+| Setting                         | Default                         |
+| ------------------------------- | ------------------------------- |
+| Base branch                     | `main`                          |
+| CI block                        | Off                             |
+| Separate review                 | Off                             |
+| Landing method                  | `queue`                         |
+| Landing mode                    | `command`                       |
+| Project commands                | Empty; an empty command skips the step |
+| Instance `AGENTS.md`            | Empty; the instance is a generalist |
+| Unattended session permissions  | Narrowest mode that can edit files, run project commands, and use the network |
+| Collector `start`               | `manual`                        |
+| Process-improvement issues      | Off                             |
+| Recovery skill                  | On                              |
+
+The default `SDLC.md` and the default `.fedor/` files are a pair and must pass
+the same consistency check. The default `SDLC.md` says, in ordinary language:
+
+- a ticket is ready when a person with write access sets `go`, or comments `/go`;
+- a ticket with `plan-required` waits for a plan and for `approved` or `/approve`;
+- a pull request branches from `main`, solves one ticket, and links it;
+- CI is off until the repository turns it on; with CI off a person merges on GitHub;
+- separate review is off unless the repository turns it on; the agent still checks
+  its own work before the pull request;
+- landing waits for a person's command unless the repository turns on automatic
+  landing together with CI and the path lists;
+- collected issues wait for a person unless that source has `start: auto`.
+
+### Start without labels
+
+When setup maps or creates labels, the start rule is the configured start label
+from a person with write access. When the repository uses no labels, and after
+the one-time minimal pass, work starts on a command. The default start command
+is the GitHub comment `/go` from a person with write access. `/go` is not a
+tenth label. A repository may name another start command in `.fedor/process.json`.
+The same access check applies as for the start label.
+
+CLI names for pause, resume, and remove are in
+[Settings and docs match](20261223-settings-and-docs-match.md#the-command).
+
+### What agents receive
+
+Every session that works on a ticket, including a review, gets in this order:
+
+1. `SDLC.md`, or the default one. The dispatcher passes it itself, because a harness
+   does not load it automatically.
+2. The repository's own instructions.
+3. The operator's instructions for this instance.
+4. The notes from self-heal.
+
+An earlier item wins over a later one.
+
+### Specialization
+
+The third item makes an instance a specialist, for example in interface work or in
+fixing production errors. It is `AGENTS.md` in the instance directory, created
+empty when the instance is created. While it is empty, the instance works as a
+generalist. `instructionsFile` in `settings/service.json` can point to another file
+on the machine, so that several instances can share one.
+
+The file is read when a session starts, so a change needs no restart. Status shows
+which file is connected and whether it is empty. If the file cannot be read, the
+service starts no new sessions and tells the operator, because work without the
+specialization could be wrong.
+
+Worktrees are inside the instance directory, so a harness that looks for `AGENTS.md`
+in parent directories may load this file by itself. Whether each harness does so is
+to be checked, and the file must not reach a session twice.
+
+The file changes how an instance works, not which tickets it takes. Choosing tickets
+by specialization matters once a repository can have several instances, and belongs
+to stage 3 of the umbrella plan.
+
+### Readiness checks
+
+Stage 0 delivers the initial `fedor` entry point: setup, instance selection,
+and starting or inspecting the service installed by setup. It can dispatch
+to the existing command implementations. The setup skill and later stages
+use that entry point as soon as the relevant commands exist.
+[Stage 7](20261223-settings-and-docs-match.md) moves the remaining commands
+and removes the old entry points; it does not introduce `fedor` for the
+first time.
+
+`fedor setup check` runs without an agent and prints a report for people, or
+JSON for the skill. It reports whether the SDLC comparison by an agent is current,
+but does not run it.
+
+| Check                                                              | Level       | When it is missing                                              |
+| ------------------------------------------------------------------ | ----------- | --------------------------------------------------------------- |
+| GitHub repository and a local checkout                             | Required    | Help to create or clone it                                      |
+| `gh` installed, logged in, and allowed to write to this repository | Required    | Help to install it, log in, or get access                       |
+| A supported harness that completes a short trial run through a CLI | Required    | Help to install it and log in                                   |
+| `git` and a writable `~/.fedor`                                    | Required    | Explain how to fix it                                           |
+| Node 22 or later, until a self-contained release is installed      | Required    | Needed only for the pre-release install from a commit           |
+| launchd or systemd                                                 | Desirable   | Offer to run in the foreground                                  |
+| `SDLC.md`                                                          | Desirable   | Draft it from existing documents, or use the default            |
+| `.fedor/` present and valid                                        | Desirable   | Compile it from `SDLC.md`, or use the defaults                  |
+| A suitable set of ticket labels                                    | Desirable   | Map or create the nine roles, start by `/go`, or choose minimal setup with CI off |
+| CI that runs on pull requests                                      | Desirable   | Offer a minimal workflow, or leave the CI block off             |
+| Tests and linters, and documented commands for them                | Desirable   | Find the commands, or offer a minimal setup                     |
+| Agent instructions                                                 | Desirable   | Create a minimal `AGENTS.md`                                    |
+| The application starts in a separate worktree                      | Desirable   | Help to write the preparation command                           |
+| The harness reaches the chosen Ingress sources                     | Desirable   | Help to connect them, or leave the collector off                |
+| Everything agrees                                                  | Consistency | Show each mismatch and offer a fix                              |
+
+`cursor-sdk` can be chosen for an instance, but does not satisfy the harness
+requirement, because it does not run through a CLI.
+
+"Everything agrees" covers at least:
+
+- `.fedor/` matches `SDLC.md`, and no setting is in the wrong layer.
+- Configured labels and the base branch exist on GitHub.
+- When CI is on, the configured workflow and job really ran. When a repository has
+  CI but the block is off, the report says so.
+- Project commands run in a trial worktree.
+- Where the dispatcher's own queue is used, CI runs on pushes to
+  `merge-queue`, and the account may push to the base branch. Stage 9
+  adds the check for GitHub's native queue requirement and the checks
+  for ordinary PR merges.
+
+### The setup skill
+
+The new `skills/dispatcher-setup` is the documented way to create an
+instance after `fedor` is on the machine. Until a self-contained release
+exists, the skill may still be obtained with `npx skills`. After that
+release, `fedor setup` from the downloaded archive installs the skills.
+Scripts do everything that can be decided by rules. The agent does
+what needs judgement.
+
+| Scripts                                                  | Agent                                                       |
+| -------------------------------------------------------- | ----------------------------------------------------------- |
+| Run the checks and detect programs, logins, and services | Explain the results and ask about choices                   |
+| Create labels and write files from templates and answers | Read existing documents and draft `SDLC.md`                 |
+| Validate `.fedor/` and its names                         | Compile `SDLC.md` into `.fedor/`, and compare their meaning |
+| Open the pull request with repository files              | Propose test, linter, and preparation commands              |
+| Create the instance, write settings, install, and start  | Recommend a configuration and agree on it with the operator |
+
+Sequence:
+
+1. **Check.** Run all checks and find instances already serving the repository.
+2. **Required items.** Fix them together. The skill does not continue without
+   them.
+3. **Process.** Draft or read `SDLC.md`, and agree on it with the operator.
+4. **Other desirable items.** For each missing one, create a minimal version or
+   decline it. Declined items are saved, are shown in the status, and use the
+   dispatcher's defaults.
+5. **Repository settings.** Compile `.fedor/`, and compare it with `SDLC.md`.
+6. **Repository changes.** Put new files in one pull request. Labels are created
+   after the operator confirms the list. Ordinary setup without existing labels
+   offers the nine default names above.
+7. **Instance.** Suggest the harness, model, slot limit, Ingress, and
+   notifications from what was found, and agree on them. Offer to fill in the
+   instance's `AGENTS.md`, or to connect another file.
+8. **Install.** Write the instance directory and install the service paused. A
+   paused service observes but does not claim.
+9. **Verify.** Check the heartbeat, GitHub access, the harness as seen from
+   inside the service, and a trial worktree.
+10. **Start.** Claiming turns on after the pull request is merged. With nothing to
+    merge, it turns on at once. The skill shows how to give the service a first
+    ticket, see its status, pause claiming with `fedor pause`, resume it with
+    `fedor resume`, and remove the instance with `fedor remove`.
+
+The skill can be run again at any time. It continues an unfinished setup, or
+checks and changes an existing instance. `daemon install` refuses to run for an
+instance whose required checks have not passed.
+
+### Minimal setup and first start
+
+The skill offers an explicit minimal path when the repository writer declines
+labels and CI. It records that choice as authorization for one initial pass
+over open issues without linked work. It does not create labels or a CI
+workflow, and it does not infer a choice from absent files or labels. Required
+checkout, GitHub access, and harness checks still run. With no setup PR to
+wait for, start after verification.
+
+Stage 0 records and reports the choice. Until the backlog pass in
+[Choosing work](20261223-choosing-work.md) is available, this mode still
+supports starting tickets by command. Stage 4 consumes the explicit
+authorization only once and owns the end-to-end first-run acceptance.
+With CI off, publication is still available and people merge on GitHub.
+The handoff from setup to stage 4 identifies the stable GitHub repository
+and the writer's recorded choice. A rerun of setup reads the existing
+choice and pass state; it does not reset a consumed authorization or
+turn an existing repository SDLC into minimal mode.
+
+### Applying SDLC changes
+
+Read `SDLC.md` and the repository process settings as one version from the
+repository's process source, not a worktree. Keep the last active version
+while a new pair is invalid or its consistency check is pending; activate
+the matched pair together once it validates. The heartbeat never waits for
+an agent to finish the comparison.
+
+When the pair on the base branch no longer matches, the running service keeps
+the last matched pair, tells the operator, names the sentence and the setting,
+and may open a pull request that brings `.fedor/` to the already written
+`SDLC.md`. It never rewrites `SDLC.md`. A local edit or an unmerged pull
+request is not the live process.
+
+Store the selected policy version when a unit of work enters a phase. A
+new unit immediately gets the active version. A unit already in a phase
+finishes it under its stored version, including any retry or restart.
+Select the latest active version at the next phase boundary and revalidate
+what it requires. If the boundary would require changing the target of an
+open PR or otherwise moving incompatible work, preserve the current state
+and report why the phase cannot begin. Retain the old snapshot while it is
+still referenced.
+
+The saved validation result names the exact input revision or digest. If
+another edit arrives while the comparison runs, a late result for the
+previous inputs cannot activate the newer pair or replace a pair already
+activated after it. Save the selected policy with the phase transition
+before launching work in that phase. A retry or restart reads that record;
+it does not reselect the phase's policy.
+
+### When labels disappear
+
+The service checks its configured labels on each heartbeat. If one is missing, it
+stops claiming and stops moving tasks. Running sessions may finish, and their
+results stay in the worktrees. The operator is told which labels are missing. Work
+continues once the labels are back or the settings are changed. A failed request
+to GitHub does not count as a missing label.
+
+## Steps
+
+- [ ] Load all layers together. In the schema, declare the one owner of each
+      setting, and split the files as described above. Make tests use a temporary home.
+- [ ] Add the instance: its name, directory, paths, `--instance`, and a list of
+      instances on the machine.
+- [ ] Load secrets from the instance, and stop loading the target's `.env`.
+- [ ] Make the dispatcher and Ingress use the configured labels and base branch.
+      Read `.fedor/` and `SDLC.md` together without a restart. Persist the
+      policy version for each running phase and use the active version only
+      for new work or when entering the next phase.
+- [ ] Make CI a block that can be turned off, with everything that depends on it.
+      Write explicit CI settings for existing installations, then change the
+      default to off.
+- [ ] Replace label creation at start with a check that stops the service.
+- [ ] Add the default `SDLC.md` and a template with the nine label roles, `/go`,
+      CI off, review off, and landing by command; pass `SDLC.md`, the
+      instance's `AGENTS.md`, and its notes to every session.
+- [ ] Create only those nine labels on ordinary setup, map existing names, and
+      remove the start label on claim.
+- [ ] Add the comparison of `SDLC.md` and `.fedor/`: the script part, the agent
+      part, and the saved result.
+- [ ] Add the initial `fedor` entry point and `fedor setup check` with the
+      human-readable report and JSON output.
+- [ ] Add the scripts that create labels, files, and the pull request.
+- [ ] Install the dispatcher as a version, and run services from it. Keep
+      the layout ready for a self-contained release: the version directory
+      is the only place services run from.
+- [ ] Add the scripts that create, install, verify, pause, and start an instance.
+- [ ] Record explicit minimal setup without creating labels or CI; expose
+      the recorded first-run choice to the backlog selection in stage 4.
+- [ ] Limit self-heal to the instance directory, with history and undo.
+- [ ] Write the `dispatcher-setup` skill. Update the README, `docs/`, the root
+      `SKILL.md`, and `dispatch-loop`. Remove `PROFILE` from the documented path.
+- [ ] Move the `lampa-classes` service: wait until it has no active slots, create
+      its instance, move its state and settings, and keep a way back.
+
+## Acceptance
+
+- [ ] On a clean machine account, the skill takes a new repository to a first
+      ticket that becomes a pull request.
+- [ ] The installed version can run the setup, instance, and service commands
+      used by this stage without waiting for the CLI consolidation in stage 7.
+- [ ] The same works for a repository with another base branch, CI workflow, and
+      label names.
+- [ ] Without any one required item, setup stops and says how to fix it.
+- [ ] With every desirable item declined, the instance still starts, and its
+      status lists what was declined. A ticket started by command becomes a pull
+      request, nothing waits for CI, and a merge by a person completes the task.
+- [ ] Only an explicit minimal choice records first-run backlog authorization.
+      Re-running setup or encountering missing configured labels does not create it.
+- [ ] Deleting a configured label stops the service with a notice. Restoring it
+      resumes work, and nothing is lost.
+- [ ] A changed rule in `SDLC.md` that contradicts `.fedor/` is reported once,
+      with the sentence and the setting. The service keeps the last matched
+      pair and may open a pull request that updates `.fedor/` only.
+- [ ] Ordinary setup without existing labels creates only `go`, `plan-required`,
+      `approved`, `land`, `1. claimed`, `2. plan`, `3. review`, `needs-input`,
+      and `blocked`. Claiming removes `go`. A later start without labels uses
+      `/go` from a person with write access.
+- [ ] A heartbeat makes no LLM call to read the process.
+- [ ] When process settings change during an active phase, a new unit uses the
+      newly validated version, a retry of the old phase uses its saved version
+      even after restart, and entry to the next phase checks the new policy.
+- [ ] Two process edits arrive while validation is pending. A late validation
+      for the first edit cannot activate the second or replace its active
+      snapshot after it passes its own check.
+- [ ] A new instance has an empty `AGENTS.md`. Text added to it reaches the next
+      session once, without a restart, and self-heal never changes it.
+- [ ] Two repositories with the same directory name run side by side.
+- [ ] Switching the branch in a checkout of this repository does not affect a running
+      service.
+- [ ] An interrupted setup continues from where it stopped.
+- [ ] A test fails when a setting has no owner or no reader.
+- [ ] `lampa-classes` runs as an instance and has lost no work.
+
+## Progress
+
+- 2026-12-22: Draft written from the operator's description of the layers and the
+  setup process.
+- 2026-12-23: The operator answered the open questions. `SDLC.md` became the
+  source for `.fedor/`, CI is off by default, missing labels stop the service, and
+  the instance uses a hash in its name and the existing checkout.
+- 2026-12-23: The operator moved timeouts and retries to the instance, and settled
+  what happens on a mismatch and which permissions agents get. Added the placement
+  of every existing setting for review.
+- 2026-12-23: The operator accepted the split and the placement of settings, and
+  asked for a custom instructions file for each instance. It is the instance's own
+  `AGENTS.md`, created empty. No open questions remain.
+- 2026-12-23: The operator approved the plan. Work has not started.
+- 2026-12-23: The operator agreed that services run from an installed version, which
+  adds one step to this plan. It stays approved.
+- 2026-12-23: Settings for deployment, Composer, MCP access, and code quality moved to the
+  list of removed ones, after the decisions for stage 6. The plan stays approved.
+- 2026-12-23: The operator dropped environment variables altogether. The plan stays
+  approved.
+- 2026-12-23: Defined the minimal setup choice and when a new SDLC version
+  takes effect. Stage 4 owns the initial backlog pass.
+- 2026-12-23: Assigned the initial `fedor` entry point to setup and added
+  reusable handoff and validation checks for later stages.
+- 2026-12-23: The operator required a self-contained Node install for the
+  released product. Pre-release setup may still use a local Node 22. The
+  plan stays approved.
+- 2026-12-23: User documentation now answers the first-run question for a
+  person who does not know SDLC: setup drafts or uses the default process,
+  and fully automatic work still needs explicit CI, start, and landing
+  settings. The default `SDLC.md` text is still unwritten.
+- 2026-12-23: User documentation now says an existing team process with its
+  own labels, tests, and review is mapped, not replaced. Setup already
+  plans to map or create labels and to draft `SDLC.md` from existing
+  documents.
+- 2026-12-23: User documentation now says a running service notices a
+  changed `SDLC.md` and `.fedor/` on the repository's default branch
+  without a restart, keeps the last matched pair while a new pair is
+  pending or mismatched, and does not treat a local or unmerged edit as
+  the live process.
+- 2026-12-23: User documentation now explains the detection itself: the
+  service stores a fingerprint of both files, skips an unchanged pair,
+  and on a change runs the script check and one agent comparison of
+  meaning without making the queue wait for that comparison.
+- 2026-12-23: User documentation now lists the label roles Fedor sets and
+  the command labels people set. The default label names after the rewrite
+  are still unwritten, except roles already named in plans such as
+  `1. claimed`, `needs-input`, and `blocked`.
+- 2026-12-23: User documentation now says that after install and ordinary
+  setup the repository can have only `go`, `plan-required`, `approved`,
+  `land`, `1. claimed`, `2. plan`, `3. review`, `needs-input`, and
+  `blocked`. Later work reuses those names. Minimal setup still creates
+  none. The default `SDLC.md` prose is still unwritten.
+- 2026-12-23: User documentation now says remarks on finished work are
+  written as a GitHub comment from a person with write access, preferably
+  on the pull request. The same attempt continues. `/retry` is not used
+  for this. Requested changes on GitHub hold the merge. A land command
+  already given stays in force after the fix. The default `SDLC.md` prose
+  is still unwritten.
+- 2026-12-23: User documentation now has a daily-work example: open an
+  issue and start it, review the pull request, comment on findings, and
+  hand the change to landing on the base branch. Deploy after that merge
+  stays a repository CI step. The default `SDLC.md` prose is still
+  unwritten.
+- 2026-12-23: Compared the user pages with this plan. Recorded the nine
+  default labels, the default process values, the required default
+  `SDLC.md` content, `/go` as the start command when labels are not used,
+  and the offer of a pull request when `SDLC.md` and `.fedor/` diverge.
+  The shipped default `SDLC.md` file is still unwritten; its required
+  content is now in this plan.
+- 2026-12-23: The operator accepted `/go` and the instance commands
+  `pause`, `resume`, and `remove` as the contract.

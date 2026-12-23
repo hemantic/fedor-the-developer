@@ -1,0 +1,305 @@
+---
+title: Review and landing
+summary: Make the path from a finished pull request to the base branch configurable, safe, and free of dead ends, with the merge queue as the default.
+status: approved
+updated: 2026-12-23
+part_of: 20261222-dispatcher-target-architecture.md
+requires:
+  - 20261222-settings-layers-and-setup.md
+  - 20261223-safety-and-work-retention.md
+  - 20261223-no-dead-ends.md
+decisions:
+  - 20261223-review-and-landing.md
+  - 20261223-commands-need-repository-access.md
+  - 20261223-draft-publication-and-work-retention.md
+  - 20261223-minimal-first-start-without-labels-or-ci.md
+  - 20261223-landing-needs-ci-and-release-belongs-to-ci.md
+  - 20261223-tools-and-deployment-belong-to-the-repository.md
+  - 20261223-native-merge-queue-out-of-scope.md
+  - 20261223-ci-failures-need-evidence.md
+  - 20261223-sdlc-changes-at-phase-boundaries.md
+---
+
+# Review and landing
+
+## Goal
+
+A finished pull request reaches the base branch the way its repository wants. The
+merge queue can be trusted as the default: it never gets stuck silently, never lands
+something that was not checked, and works alongside people who merge by hand.
+
+## Current state
+
+From the comparison on 2026-12-22 and the code read on 2026-12-23. Items marked (run)
+were confirmed by calling the functions.
+
+Queue, in `packages/dispatch/lib/land.js`:
+
+- It merges the requested branches into `merge-queue`, waits for CI on the result, and
+  pushes that exact commit to `main`. If `main` moved meanwhile, the push is refused
+  and the batch is built again. This part is sound.
+- It takes whatever is on the branch when the batch is built, not the commit that
+  passed CI and review.
+- Any outside change to `main` pauses claiming. The pause does not end if there is no
+  `Quality` run (run). It is not needed for safety, because the batch is rebuilt.
+- After a single pull request fails in the queue, its slot stays in `review` with no
+  action (run), and the request to land is lost.
+- If the supervisor cannot repair a batch, the batch stays active and blocks the queue.
+- Waiting for CI on `merge-queue` has no limit.
+- A pull request still open right after the push is closed, although GitHub may be
+  about to mark it as merged.
+- A release is requested after landing, with no way to turn it off.
+
+Review, in `review-run.js` and `buildReviewPrompt` in `agent.js`:
+
+- The prompt asks the reviewer to fix findings and commit them. Those commits are
+  never published (run).
+- The review counts as done when it starts. Its result does not affect landing.
+- It needs a review script in the target repository, and is skipped without one.
+
+Around both:
+
+- Required approvals, requested changes, CODEOWNERS, and drafts are not read (run).
+- The `ship:auto` label lands work automatically without a repository setting.
+
+## Scope
+
+Included: review, commands to land, automatic landing, the queue, merging through
+GitHub, removing the release request, and reacting to merges by people.
+
+Left out: checking who may give commands (stage 1), running the reviewer through a
+harness adapter ([CLI harness adapters](20261223-cli-harness-adapters.md)), several
+instances landing in one repository (stage 3), GitHub's native merge queue,
+and deployment, which
+[belongs to the repository](../decisions/20261223-tools-and-deployment-belong-to-the-repository.md).
+
+## Design
+
+### Settings
+
+In `.fedor/process.json`:
+
+```json
+{
+  "review": { "enabled": false },
+  "landing": { "method": "queue", "mode": "command" }
+}
+```
+
+The snippet above is the default. Turning review on sets `review.enabled` to
+`true`.
+
+- `landing.method`: `queue` (the dispatcher's own queue, default) or
+  `pull-request` (an ordinary GitHub PR merge with an allowed style).
+- `landing.mode`: `command` (default) or `auto`. In `auto`, the existing ship gate
+  limits what may land without a person.
+- For `auto`, `process.json` must name three path lists: paths that must not
+  land without a person, paths that count as tests, and dependency files. An
+  empty list does not mean that everything may land. Missing lists are a
+  settings error.
+- `review.enabled`: default `false`. When on, the dispatcher runs a separate
+  review, and landing waits for it. When off, `SDLC.md` may still tell the
+  agent to review its own work.
+
+A person asks to land with `fedor land <issue>`, the comment `/land` on the
+issue or pull request, or the `land` label. All three need write access and
+stay in force until the task lands or a person withdraws them. After merge,
+the `land` label is removed.
+
+Both landing methods need CI. With CI off, the dispatcher lands nothing, and a person
+merges by hand. `auto` with CI off is reported as a settings error.
+
+If the target branch requires GitHub's native merge queue, setup reports
+that dispatcher landing is unsupported, and both methods refuse it. Recheck
+before the write, including when a repository changes the rule after setup.
+Do not silently enqueue through the native queue or bypass the rule. People
+can still merge on GitHub through the repository's own path.
+
+Time limits, the number of review rounds, and the reviewer's model belong to the
+instance.
+
+### Path of a task
+
+1. The dispatcher can publish a draft before the agent finishes. An explicit
+   successful outcome and successful publication checks mark the revision as
+   finished by the agent, not as landable.
+2. CI runs on that revision, if it is on.
+3. The separate review runs on that revision, if it is on. The reviewer can read
+   but not write. It returns a list of findings, each marked as blocking or not,
+   and the dispatcher posts them on the pull request.
+4. Blocking findings go to the agent that did the task. Its fixes go back to step 1.
+   When the rounds are used up, the operator decides.
+5. Promote a dispatcher-managed draft only with evidence for the current
+   revision: finished outcome, enabled CI green, and enabled separate review
+   clear. Request any remaining GitHub approvals after promotion.
+6. The task waits for the command, or continues by itself in `auto` mode.
+   Recheck that the pull request is not a draft, the head still matches,
+   and GitHub's requirements are met, including approvals and requested changes.
+   Explain what is missing and wait if any check fails. Remarks from a person
+   with write access continue the same attempt, as
+   [Safety and work retention](20261223-safety-and-work-retention.md) requires.
+   Requested changes hold the merge until the work is fixed.
+7. The task lands by the chosen method. What happens next, such as a release, is up to
+   the repository's CI.
+
+The checks used for promotion must be able to run on drafts. Setup checks
+this for the configured CI gate and reports a workflow that skips drafts;
+the dispatcher does not promote an unverified draft just to trigger CI.
+An unfinished revision must be published as a draft even when there is already
+a `/land` request. Neither that request nor `landing.mode: auto` overrides
+draft status or a failed check.
+
+With CI off, the path ends after the review: the dispatcher reports that the pull
+request is ready to be merged by hand, and completes the task once it is merged. A
+`/land` comment gets an answer that explains this.
+
+A command to land stays in force until the task lands or a person withdraws it. New
+commits pass CI and review again, but do not need a second command. Landing always
+takes the exact commit that passed.
+
+Each phase uses its saved SDLC version. On entry to a new phase, use the
+active version and revalidate evidence for the same head against its
+requirements. For example, a review completed under the previous policy may
+need another check before entering landing. Do not silently retarget an
+existing PR to a new base or carry an incompatible queue item forward.
+
+### Ordinary PR merge
+
+Use an ordinary merge operation that cannot fall back to enqueueing or
+enabling GitHub auto-merge. Pass the approved PR head as an expected
+revision and let GitHub enforce its live branch rules. An expected head
+does not check the base. Where the selected gate requires validation
+against the current base, only land if that property can be enforced at
+merge time; otherwise leave the PR open with the reason. Use the
+dispatcher's own queue or the repository's manual path when ordinary merge
+cannot enforce the configured gate.
+
+An accepted request is not enough to mark the task done. If a merge result
+is missing or uncertain, read GitHub's PR and base state before retrying,
+closing the issue, or removing its worktree.
+
+### Queue
+
+- **Record what was tested.** Store the base SHA, member head SHAs, candidate
+  SHA, policy versions, and exact CI evidence. If the base or members change
+  or a new phase requires a different gate, rebuild or revalidate before landing.
+- **Failure of one task.** Return the task to its agent with precise evidence
+  only if the failure is isolated to that task. Confirmed infrastructure and
+  base failures use the [shared CI diagnosis](20261223-no-dead-ends.md#ci).
+  Conflicts go to the owners of the conflicting changes. Attempts are limited.
+- **Failure of a batch.** Compare against the tested base and split the batch
+  into candidates built on that same base. A check failing in every subset
+  is not evidence that the base is broken. If the full batch fails and
+  individual candidates pass, record a possible interaction and narrow the
+  combination within the retry budget. Do not return or blame every task.
+  Leave an unresolved combination out of landing with an explanation, while
+  independently passing candidates can continue if they pass on the current
+  base. Never push a failing candidate.
+- **A batch that cannot be repaired.** It is dissolved, the tasks return to the queue
+  or to the operator, and the operator is told. The queue continues.
+- **No CI on `merge-queue`.** After a time limit the batch is dissolved, and the
+  operator is told what to check.
+- **After landing.** The dispatcher waits for GitHub to mark the pull request as
+  merged. If the result is uncertain, reconcile the candidate and the PR
+  state. Any fallback close requires proof that this attempt landed; a
+  timeout on its own does not complete the task.
+- **Repository rules that forbid a direct push.** Setup finds this in advance and
+  offers the ordinary `pull-request` method when repository rules support it.
+
+### Changes by people
+
+A merge or push by a person never pauses claiming. An unfinished batch is built again
+on the new base. Pull requests that now conflict go to their agents. If CI on the base
+branch is red, landing waits and the operator is told, while other work continues. A
+task whose pull request was merged by a person is complete.
+
+## Steps
+
+- [ ] Add the settings with their defaults, the three path lists for `auto`,
+      and describe the path in the default `SDLC.md`.
+- [ ] Accept `fedor land`, `/land`, and the `land` label as the same request,
+      and remove `land` after merge.
+- [ ] Stop pausing claiming after an outside change to the base branch.
+- [ ] Land the exact checked commit, and keep the command to land after a fix.
+- [ ] Promote drafts only from readiness evidence for the current head.
+      Reject drafts at queue admission and again before landing by either method.
+- [ ] Return failed and conflicting tasks to their agents, with a limit on attempts.
+- [ ] Add time limits, and dissolve batches that cannot be repaired.
+- [ ] Read GitHub's requirements at setup and before landing. Refuse native
+      queue requirements in both methods.
+- [ ] Record and compare batch evidence, including same-cause base failures,
+      failed subsets with a green base, and failures that need a combination.
+- [ ] Make the reviewer read-only, with a structured result, rounds, and a notice when
+      the review could not run.
+- [ ] Make landing wait for the review when it is on.
+- [ ] Add the `pull-request` method with an expected head, explicit native
+      queue refusal, and recovery of an uncertain merge result.
+- [ ] Connect automatic landing to `landing.mode`, and move the ship gate settings
+      into use.
+- [ ] Land nothing when CI is off, and answer `/land` with the reason.
+- [ ] Add a template of a release workflow that starts on a schedule and does not overlap,
+      as [the decision](../decisions/20261223-tools-and-deployment-belong-to-the-repository.md)
+      describes. Offer it to connected repositories that rely on the release request.
+- [ ] Remove the release request and its state from the queue. First check that each
+      connected repository starts its release by itself.
+- [ ] Have setup warn when the base branch requires an approval that the `gh` account
+      cannot give to its own pull requests.
+- [ ] Add the queue and rule checks to `fedor setup check`, and update the docs.
+
+## Acceptance
+
+- [ ] With default settings and CI on, nothing lands without a command.
+      `review.enabled` is off, `landing.method` is `queue`, and `landing.mode`
+      is `command`.
+- [ ] `fedor land 12`, `/land`, and the `land` label from a person with write
+      access are the same request. After merge, `land` is gone.
+- [ ] A draft never enters or advances through either landing method, even
+      with `/land` or `auto`. A queued PR switched to draft does not land.
+- [ ] A draft can run enabled CI and review and be promoted for the same head.
+      A repository whose workflow skips drafts gets an explanation, not an
+      automatic promotion. Required approvals are still checked before landing.
+- [ ] A person merges a pull request while a batch is running. The batch is rebuilt,
+      claiming continues, and all tasks finish.
+- [ ] A commit pushed after the checks does not land without passing them.
+- [ ] If the target base changes during ordinary PR landing and the selected
+      gate requires the current base, stale validation does not permit the
+      merge. Losing the response to a successful merge does not cause a
+      second attempt or premature cleanup.
+- [ ] A failure in the queue ends with a landed task or a notice to the operator.
+- [ ] On a repository that requires GitHub's native queue, neither method
+      writes a merge or enqueue request, including if the rule changes after
+      setup. A manual GitHub merge still completes the task.
+- [ ] A green base with red subsets is not classified as broken base.
+      A failing combination with passing singletons is reported as such,
+      and the red candidate does not land.
+- [ ] A new SDLC requirement at the entry to landing forces revalidation
+      rather than reusing incompatible checks or silently changing the base.
+- [ ] Stopping CI on `merge-queue` produces a notice, and the queue is not stuck.
+- [ ] A review leaves no commits, and a blocking finding prevents landing.
+- [ ] With review off, no separate review starts and landing does not wait for one.
+- [ ] With CI off, `/land` merges nothing and says why, and a merge by a person
+      completes the task.
+- [ ] Landing starts no release workflow by itself.
+- [ ] With the template, ten landings within an hour lead to at most one release per
+      scheduled time, releases never overlap, and each takes the newest green commit.
+- [ ] A pull request without a required approval does not land, and says why.
+- [ ] The same task lands through `pull-request` in a repository that forbids direct
+      pushes.
+
+## Progress
+
+- 2026-12-23: Draft written after the operator settled review, landing, and commands.
+- 2026-12-23: The operator answered L1 to L4, recorded in
+  [landing needs CI](../decisions/20261223-landing-needs-ci-and-release-belongs-to-ci.md). No open questions remain.
+- 2026-12-23: The operator approved the plan. Work has not started.
+- 2026-12-23: Added the release workflow template, because the operator leaves releases to
+  CI only without overlap. The plan stays approved.
+- 2026-12-23: Separated draft publication, promotion, and eligibility to land.
+  Draft publication and access checks come from stage 1.
+- 2026-12-23: Explicitly excluded GitHub's native queue. Added evidence-based
+  batch diagnosis and validation at the SDLC phase boundary.
+- 2026-12-23: Defined what ordinary PR landing must enforce and how both
+  landing paths recover after an uncertain GitHub result.
+- 2026-12-23: User documentation names `fedor land`, `/land`, and the `land`
+  label, keeps review off by default, and requires path lists for automatic
+  landing. This plan now states those defaults and commands.
