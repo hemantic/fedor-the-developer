@@ -142,7 +142,6 @@ account.
 | `session[s]`       | Live or ended; a chat session is not in `places`                                         | Session       |
 | `budget[a][api]`   | Last known remaining and reset time, per account and for GraphQL and REST                | Machine file  |
 | `ghRemaining[a][api]` | The real remaining, which people and agents also spend                                | GitHub        |
-| `ports`            | Port to task                                                                              | Machine file  |
 
 ### Actions
 
@@ -158,13 +157,10 @@ account.
 - `lowerLimit(n)`: stops no session.
 - `ghRequest(i, api)`: records the remaining and reset time GitHub reports.
 - `rateLimited(i, api)`: records exhaustion for the account until reset.
-- `allocPort(t)`, `releasePort(t)`: under AS3, and the port is also checked
-  for a listener.
 
 ### Environment
 
-FM1, FM4, FM5, FM7, AS3. Other programs can hold ports. People and agents
-spend the account's budget.
+FM1, FM4, FM5, FM7, AS3. People and agents spend the account's budget.
 
 ### Invariants
 
@@ -183,7 +179,9 @@ spend the account's budget.
 - **ML-I7 `exhaustionIsShared`.** After any instance records exhaustion for
   an account and API, no instance of that account sends a request on that
   API before the reset time.
-- **ML-I8 `portsUnique`.** No port is held by two tasks.
+- **ML-I8.** Removed: ports belong to the application, as
+  [the decision](../decisions/20261224-dev-server-belongs-to-the-application.md)
+  says.
 - **ML-I9 `chatNotCounted`.** Chat sessions take no place.
 - **ML-I10 `everyKindCounts`.** Work, planning, review, queue repair,
   self-heal, and self-improvement sessions each take a place.
@@ -206,7 +204,7 @@ spend the account's budget.
 | ML-S2 | After a forced stop a live session still counts; ended ones free places | Test; ML-I3       |
 | ML-S3 | Below the reserve nothing is claimed; started tasks finish          | Test; ML-I6           |
 | ML-S4 | One instance meets exhaustion; the others send nothing until reset  | ML-I7                 |
-| ML-S5 | Two dev servers started together get different ports               | ML-I8                 |
+| ML-S5 | Removed with ML-I8                                                  | —                     |
 | ML-S6 | With no override, five per machine and per instance                 | Test with default constants |
 
 ### Not modeled
@@ -262,4 +260,5 @@ the status output, and the Prometheus files.
   application. Ports, `ports.json`, and their step and acceptance are
   removed. The plan stays approved.
 - 2026-12-24: Added the Model section for the Quint model. Goal and scope
-  are unchanged. The plan stays approved.
+  are unchanged. Ports left the model with the dev server: ML-I8 and ML-S5
+  are removed and their IDs are not reused. The plan stays approved.

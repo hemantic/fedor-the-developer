@@ -276,7 +276,10 @@ batch size up to three, two review rounds, attempts in the queue 2.
 - `promote(t)`: the head equals `finished[t]`, CI is green on it when
   enabled, and the review is clear when enabled. Sets draft to false.
 - `requestLand(u, t)`: `u` has write access; the command, the comment, and
-  the label are one action.
+  the label are one action. A request that names the ticket or its pull
+  request is the same request for task `t`, as
+  [the decision](../decisions/20261224-land-accepts-ticket-or-pull-request.md)
+  says.
 - `withdrawLand(u, t)`: `u` has write access; removing the `land` label and
   `fedor land <issue> --cancel` are one action.
 - `personPush(t)`, `personToggleDraft(t)`, `personMerge(t)`,
