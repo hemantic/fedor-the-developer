@@ -26,7 +26,6 @@
 Целевые harness:
 
 - Cursor CLI;
-- Cursor SDK;
 - Claude Code;
 - Codex;
 - BB.

@@ -2,7 +2,7 @@
 title: Distribution and updates
 summary: The dispatcher is installed from GitHub Releases with one command on any machine and keeps itself up to date there without a person.
 status: approved
-updated: 2026-12-24
+updated: 2026-12-25
 part_of: 20261222-dispatcher-target-architecture.md
 requires:
   - 20261222-settings-layers-and-setup.md
@@ -21,6 +21,9 @@ decisions:
   - 20261224-one-command-install.md
   - 20261224-cli-flags-and-help.md
   - 20261224-cli-for-agents-and-people.md
+  - 20261225-every-install-requires-gh.md
+  - 20261225-intel-macs-stay-supported.md
+  - 20261225-build-is-what-runs.md
 ---
 
 # Distribution and updates
@@ -48,8 +51,8 @@ From the code read on 2026-12-23. Nothing was run, except the request to GitHub.
 Included: releases of this repository, installation without the source code, automatic and
 manual updates, going back, converting settings and state, and updating skills.
 
-Left out: updating harnesses, `git`, or `gh`; bundling those programs; a
-rewrite onto another language; and other places to install from, such as a language package registry
+Left out: updating harnesses, `git`, or `gh`; bundling those programs;
+and other places to install from, such as a language package registry
 or a system package manager. The bundled runtime inside a version is part of that version and
 changes only when the dispatcher version changes.
 
@@ -66,13 +69,16 @@ The number grows by itself in its last part. The button can raise the others. Th
 from the titles of landed pull requests.
 
 Each release has one archive per platform, for macOS and Linux on both
-processors. The archive is self-contained: it includes the bundled runtime that
+processors, arm64 and x64. Intel Macs keep their archive after 2028 as well.
+The archive is self-contained: it includes the bundled runtime that
 version needs, the dispatcher code, production dependencies, the starter, and
 the skills. After the archive is installed, the dispatcher itself needs
-`git` and a writable `~/.fedor`. Repository work still needs `gh` and a
-harness. The machine does not need a separate runtime, a package manager, or a package runner. GitHub's
+`git`, `gh` with a completed login, and a writable `~/.fedor`. Repository
+work also needs write access through `gh` and a harness. The machine does not need a separate runtime, a package manager, or a package runner. GitHub's
 attestation proves that the workflow of this repository built the archive
-from `main`. A machine checks it before it unpacks.
+from `main`. A machine checks it through `gh` before it unpacks. When the
+release is one executable that contains its runtime, "the bundled runtime"
+in this plan means that executable.
 
 ### On the machine
 
@@ -365,7 +371,7 @@ units, settings renames, skill files, and the release workflow.
 
 ## Acceptance
 
-- [ ] A clean machine without the source code, a separate runtime, package manager, or package runner gets
+- [ ] A clean machine with `git` and a logged-in `gh`, without the source code, a separate runtime, package manager, or package runner gets
       Fedor from the one install command. From an application checkout the
       same command then runs `fedor init`.
 - [ ] The installed service keeps running after the machine's own runtime is
@@ -427,3 +433,7 @@ units, settings renames, skill files, and the release workflow.
   plan stays approved.
 - 2026-12-24: Added the Model section for the Quint model. Goal and scope
   are unchanged. The plan stays approved.
+- 2026-12-25: Every install requires `gh`, which also verifies the
+  attestation. Intel Macs keep an archive after 2028. The exclusion of a
+  rewrite is removed, because there is no earlier code to rewrite. The plan
+  stays approved.

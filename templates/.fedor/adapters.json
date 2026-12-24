@@ -4,8 +4,7 @@
     "command": "gh"
   },
   "agent": {
-    "kind": "cursor-sdk",
-    "command": "cursor",
-    "apiKeyEnv": "CURSOR_API_KEY"
+    "kind": "cursor-cli",
+    "command": "agent"
   }
 }

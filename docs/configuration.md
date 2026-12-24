@@ -12,7 +12,7 @@ Set these in the service environment, outside the project tree:
 | `FEDOR_REPO_ROOT`      | Target checkout the dispatcher watches                 |
 | `FEDOR_CONFIG_DIR`     | Optional profile directory. Wins over `<repo>/.fedor/` |
 | `FEDOR_WORKTREES_BASE` | Absolute override for the worktree home                |
-| `CURSOR_API_KEY`       | Cursor SDK harness                                     |
+| `CURSOR_API_KEY`       | Optional for Cursor CLI, instead of its own login      |
 | `FEDOR_AGENT_COMMAND`  | Cursor CLI binary                                      |
 | `FEDOR_BB_COMMAND`     | BB binary                                              |
 | `FEDOR_GH_COMMAND`     | GitHub CLI binary                                      |
@@ -61,15 +61,11 @@ In `adapters.json`:
 ```json
 {
   "github": { "kind": "gh-cli", "command": "gh" },
-  "agent": {
-    "kind": "cursor-sdk",
-    "command": "cursor",
-    "apiKeyEnv": "CURSOR_API_KEY"
-  }
+  "agent": { "kind": "cursor-cli", "command": "agent" }
 }
 ```
 
-`agent.kind` is `cursor-sdk`, `cursor-cli`, or `bb`. For BB also set
+`agent.kind` is `cursor-cli` or `bb`. For BB also set
 `adapters.agent.bb.provider`. See `templates/.fedor/adapters.bb.json`.
 
 The adapter is fixed for the installed service. Slot agents do not switch

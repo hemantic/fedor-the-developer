@@ -2,7 +2,7 @@
 title: Settings layers and service setup
 summary: Give every setting one home, add SDLC.md, and let an operator connect a repository and start a dispatcher instance through one scripted skill.
 status: approved
-updated: 2026-12-24
+updated: 2026-12-25
 part_of: 20261222-dispatcher-target-architecture.md
 requires: []
 decisions:
@@ -126,7 +126,7 @@ shows what is inside. This table follows
 | Instance `settings/service.json` | `maxSlots`, `maxResumes`, `ciHoldMs`, `runTimeoutMin`, `tickIntervalMs` for both services, landing delays, CI watchdog, self-heal and improve schedules, `DISPATCH_NOTIFY_HOOK`                                                                             | Limits that are fixed in code today, such as the format timeout                             |
 | Instance `settings/harness.json` | `agent.kind`, `command`, extra arguments, all of `bb`, `model`, `reviewModel`, the stronger model, `gh` and Codex paths                                                                                                                                     | Reviewer's harness, permissions                                                             |
 | Instance `settings/ingress.json` | `enabled` for each collector, `maxOpen`                                                                                                                                                                                                                     |                                                                                             |
-| Instance `secrets.env`           | `CURSOR_API_KEY`                                                                                                                                                                                                                                            |                                                                                             |
+| Instance `secrets.env`           | `CURSOR_API_KEY`, optional                                                                                                                                                                                                                                  |                                                                                             |
 | Removed                          | `capacityPhases`, `apiKeyEnv`, `labels.renames`, `useBaseWhenMissing`; `serviceName` and `worktreesBase`, which follow from the instance; `statusContext`, `deploy.defaultBranch`, and `quality.workflowName`, which repeat the base branch and CI settings |                                                                                             |
 | Removed by a later stage         | `deploy` (stage 1); the consumer vendor gate, `INTAKE_MCP_CONFIG`, the Sentry and Grafana tokens, quality `baselineFiles` and `jobNamePattern` (stage 6). They keep their present place until then                                                          |                                                                                             |
 
@@ -272,9 +272,6 @@ but does not run it.
 | The application starts in a separate worktree                      | Desirable   | Help to write the preparation command                                                                                                                          |
 | The harness reaches the chosen Ingress sources                     | Desirable   | Help to connect them, or leave the collector off                                                                                                               |
 | Everything agrees                                                  | Consistency | Show each mismatch and offer a fix                                                                                                                             |
-
-`cursor-sdk` can be chosen for an instance, but does not satisfy the harness
-requirement, because it does not run through a CLI.
 
 "Everything agrees" covers at least:
 
@@ -802,3 +799,6 @@ instance directory and its files, and how the comparison of meaning works.
   authorization. Goal and scope are unchanged. The operator settled that a
   missing label stops claiming and phase changes, while finishing and saving
   the work of a closed issue continue. The plan stays approved.
+- 2026-12-25: Cursor SDK is no longer a harness, as
+  [Cursor runs only through its CLI](../decisions/20261225-cursor-runs-only-through-its-cli.md)
+  says. `CURSOR_API_KEY` is optional. The plan stays approved.

@@ -87,7 +87,6 @@ The dispatcher owns adapters, not the harness itself:
 
 | Adapter kind | Harness                                                                                        |
 | ------------ | ---------------------------------------------------------------------------------------------- |
-| `cursor-sdk` | Cursor agent SDK                                                                               |
 | `cursor-cli` | Cursor CLI (`agent`)                                                                           |
 | `bb`         | BB, with `adapters.agent.bb.provider` selecting the model backend such as Codex or Claude Code |
 

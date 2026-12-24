@@ -3,7 +3,7 @@ title: One-command install
 summary: A person or an agent installs Fedor with one command and no extra programs; from a GitHub checkout the same command also sets up that application, missing gh or a harness stops with setup instructions, and the install page is enough for an agent to finish the job.
 status: accepted
 kind: product
-updated: 2026-12-24
+updated: 2026-12-25
 ---
 
 # One-command install
@@ -31,7 +31,8 @@ agent can follow to the end.
    globally.
 3. **`gh`.** The installer checks that `gh` is present and logged in. If
    not, it stops before repository setup and tells the person or the agent
-   to install `gh` and log in first.
+   to install `gh` and log in first. The check was extended to every
+   install by [Every install requires gh](20261225-every-install-requires-gh.md).
 4. **Harness.** The installer checks for harnesses it knows. If exactly one
    ready harness is present, it uses that one. If several are present and
    the install is for an application, it asks which one to use. If none is
@@ -75,8 +76,9 @@ Repository work still needs `gh` with write access and a supported harness.
   install page.
 - Running the same command again from another application checkout sets up
   that application on a machine that already has Fedor.
-- Cursor SDK still does not count as a ready harness, because readiness
-  requires a CLI trial run.
+- Readiness requires a CLI trial run. Cursor SDK is no longer a harness, as
+  [Cursor runs only through its CLI](20261225-cursor-runs-only-through-its-cli.md)
+  says.
 - User pages, the setup plan, and the distribution plan have to match this
   decision. The current archive steps in `docs/user/install.md` do not
   follow it yet.

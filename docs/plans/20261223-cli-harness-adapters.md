@@ -2,7 +2,7 @@
 title: CLI harness adapters
 summary: Put every harness behind one real adapter interface, and add Claude Code and Codex as harnesses that run through their own CLIs.
 status: approved
-updated: 2026-12-24
+updated: 2026-12-25
 part_of: 20261222-dispatcher-target-architecture.md
 requires:
   - 20261222-settings-layers-and-setup.md
@@ -10,6 +10,7 @@ decisions:
   - 20261222-settings-layers.md
   - 20261223-instance-identity-and-limits.md
   - 20261224-primary-and-side-sessions-in-a-slot.md
+  - 20261225-cursor-runs-only-through-its-cli.md
 ---
 
 # CLI harness adapters
@@ -78,14 +79,14 @@ stops and asks to install and log in first. The trial run also
 finds the narrowest permissions that are enough, as the instance decision requires. The reviewer has its
 own harness setting, and uses the instance's harness when it is empty.
 
-The target harnesses are Cursor CLI, Cursor SDK, Claude Code, Codex, and BB.
+The target harnesses are Cursor CLI, Claude Code, Codex, and BB. Each is a
+separate program; the dispatcher loads none of them as a library.
 An instance keeps one harness for a task. A task has one primary session and
 fresh side sessions for narrow fixes, as
 [Primary and side sessions in a slot](../decisions/20261224-primary-and-side-sessions-in-a-slot.md)
 requires. The slot's catalog of sessions and the agent's reading of another
 session use only `start`, `continue`, and `messages`. Readiness treats a harness as ready
-only when it completes a trial run through a CLI. Cursor SDK may be chosen
-for an instance and does not satisfy that check.
+only when it completes a trial run through a CLI.
 
 A dispatcher restart first checks the saved handle to distinguish a live
 session, a completed run with an outcome, and unknown status. It does not
@@ -100,7 +101,7 @@ not the adapter.
 - [ ] Try both CLIs in a test repository: start, continue, cancel, denied
       permission, expired login, and usage limit. Record the real events.
 - [ ] Define the interface and shared tests, and move `cursor-cli` behind it.
-- [ ] Move `cursor-sdk` and `bb`, and remove checks of the adapter kind from the
+- [ ] Move `bb`, and remove checks of the adapter kind from the
       slot logic.
 - [ ] Add the Claude Code adapter.
 - [ ] Add the Codex adapter.
@@ -119,7 +120,7 @@ not the adapter.
 - [ ] No session has full access unless the operator chose it.
 - [ ] An expired login or a usage limit is reported as such, and does not spend the
       task's retries.
-- [ ] Tasks with `cursor-sdk`, `cursor-cli`, and `bb` work as before.
+- [ ] Tasks with `cursor-cli` and `bb` work as before.
 - [ ] With every adapter, a CI fix starts a side session, and the slot agent
       can read the primary session's text through the internal slot tool.
 - [ ] No code outside the adapters checks the kind of harness.
@@ -141,3 +142,5 @@ not the adapter.
 - 2026-12-24: The operator kept primary and side sessions in a slot and
   reading other sessions as an internal slot tool. The adapters carry that
   catalog. The plan stays approved.
+- 2026-12-25: The operator dropped Cursor SDK. Cursor is reached through
+  Cursor CLI only. The plan stays approved.

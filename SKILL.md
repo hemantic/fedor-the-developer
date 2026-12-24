@@ -52,7 +52,7 @@ for a complete profile. Details: [docs/configuration.md](docs/configuration.md).
 ## Adapters
 
 - **GitHub:** `gh` CLI (`adapters.github.command`, or `FEDOR_GH_COMMAND`)
-- **Harness:** `cursor-sdk` (default, needs `CURSOR_API_KEY`), `cursor-cli` (`adapters.agent.command` / `FEDOR_AGENT_COMMAND`), or `bb` ([getbb.app](https://getbb.app); set `adapters.agent.bb.provider`, optional `FEDOR_BB_COMMAND`)
+- **Harness:** `cursor-cli` (default; `adapters.agent.command` / `FEDOR_AGENT_COMMAND`) or `bb` ([getbb.app](https://getbb.app); set `adapters.agent.bb.provider`, optional `FEDOR_BB_COMMAND`)
 
 The adapter is a property of the running dispatcher service.
 

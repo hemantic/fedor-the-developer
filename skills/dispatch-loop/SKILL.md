@@ -21,11 +21,11 @@ Architecture: [docs/architecture.md](../../docs/architecture.md).
 
 ## Prerequisites
 
-- Harness credentials for the selected adapter (`CURSOR_API_KEY` for Cursor SDK)
+- The harness of the selected adapter, installed and logged in
 - `gh` authenticated to the target repository
 - Optional: `DISPATCH_MODEL` (default `composer-2.5`)
-- Optional: `DISPATCH_REVIEW_MODEL` (another family than the author; Cursor
-  SDK last-chance model when `DISPATCH_STRONGER_MODEL` is unset)
+- Optional: `DISPATCH_REVIEW_MODEL` (another family than the author; the
+  last-chance model when `DISPATCH_STRONGER_MODEL` is unset)
 - Optional: `DISPATCH_CODEX_REVIEW_MODEL` (default `gpt-6.2-astra`) — Codex
   CLI slug for the post-publish review. The CLI has no Astra group flag;
   this pins the current Astra model (`gpt-6-astra` is the previous one)

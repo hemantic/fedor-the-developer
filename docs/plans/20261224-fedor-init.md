@@ -2,7 +2,7 @@
 title: fedor init
 summary: After Fedor is installed, fedor init connects a repository: it checks gh, harness, and the checkout, warns about running dispatchers, adopts existing SDLC and CI, and lets the person refuse a new configuration.
 status: approved
-updated: 2026-12-24
+updated: 2026-12-25
 part_of: 20261222-dispatcher-target-architecture.md
 requires:
   - 20261222-settings-layers-and-setup.md
@@ -19,6 +19,7 @@ decisions:
   - 20261224-tune-command.md
   - 20261224-cli-flags-and-help.md
   - 20261224-cli-for-agents-and-people.md
+  - 20261225-cursor-runs-only-through-its-cli.md
 ---
 
 # fedor init
@@ -102,8 +103,7 @@ already installed, connecting another repository is `fedor init` alone.
 
 Known harnesses and readiness are the same as in
 [One-command install](20261224-one-command-install.md): Cursor CLI, Claude
-Code, Codex, and BB, each after a CLI trial run. Cursor SDK does not count
-as ready.
+Code, Codex, and BB, each after a CLI trial run.
 
 Login stays with the person. After the missing item is fixed, the same
 `fedor init` is run again.
@@ -287,3 +287,5 @@ The page also contains an instruction block for an agent:
   application checkout runs `fedor init`, and a refusal of every offered
   configuration stops without creating an instance unless the person
   chooses the minimal path. Work has not started.
+- 2026-12-25: Cursor SDK is no longer a harness, so the exception for it is
+  removed. The plan stays approved.

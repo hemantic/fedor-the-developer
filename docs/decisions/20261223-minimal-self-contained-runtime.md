@@ -3,7 +3,7 @@ title: Minimal self-contained runtime
 summary: An installed version carries its own runtime and dependencies, a machine needs only version control, repository access, and a harness, and the first install does not require a separate runtime or package manager.
 status: accepted
 kind: architecture
-updated: 2026-12-24
+updated: 2026-12-25
 ---
 
 # Minimal self-contained runtime
@@ -30,7 +30,8 @@ The implementation language is not fixed by this decision.
    the usual account tools of the operating system. Work on a repository
    still needs repository access, logged in with write permission, and a
    supported harness. The target repository may need its own tools; those
-   belong to that repository.
+   belong to that repository. The install itself also needs `gh`, as
+   [Every install requires gh](20261225-every-install-requires-gh.md) says.
 3. **What is not bundled.** The release does not bundle version control,
    the repository client, or a harness. It does not update those
    programs.

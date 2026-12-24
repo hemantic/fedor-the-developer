@@ -2,7 +2,7 @@
 title: One-command install
 summary: A person or an agent installs Fedor with one command; from an application checkout the same command then runs fedor init for that repository.
 status: approved
-updated: 2026-12-24
+updated: 2026-12-25
 part_of: 20261222-dispatcher-target-architecture.md
 requires:
   - 20261222-settings-layers-and-setup.md
@@ -16,6 +16,9 @@ decisions:
   - 20261224-fedor-init.md
   - 20261224-cli-flags-and-help.md
   - 20261224-cli-for-agents-and-people.md
+  - 20261225-cursor-runs-only-through-its-cli.md
+  - 20261225-every-install-requires-gh.md
+  - 20261225-intel-macs-stay-supported.md
 ---
 
 # One-command install
@@ -44,9 +47,8 @@ Nothing was installed.
 - [Settings layers and service setup](20261222-settings-layers-and-setup.md)
   starts repository setup after `fedor` is already on the machine, and
   treats missing `gh` or harness as items the setup skill helps to fix.
-- Known harnesses in the plans are Cursor CLI, Cursor SDK, Claude Code,
-  Codex, and BB. Readiness requires a CLI trial run. Cursor SDK does not
-  satisfy that check.
+- Known harnesses in the plans are Cursor CLI, Claude Code, Codex, and BB.
+  Readiness requires a CLI trial run.
 
 ## Scope
 
@@ -73,8 +75,9 @@ curl -fsSL https://github.com/hemantic/fedor-the-developer/releases/latest/downl
 ```
 
 `install.sh` is a release asset. It detects macOS or Linux and arm64 or
-x64, downloads the matching archive, verifies the attestation from this
-repository's workflow on `main`, unpacks it, and runs the bundled
+x64, checks that `gh` is present and logged in, downloads the matching
+archive, verifies through `gh` the attestation from this repository's
+workflow on `main`, unpacks it, and runs the bundled
 installer. It does not call a runtime, a package manager, a package runner,
 or a checkout of this repository. Failure to verify leaves no activated
 version and no service.
@@ -129,17 +132,16 @@ place. An unfinished application setup continues from where it stopped.
 
 The installer runs these checks without an agent.
 
-| Check                                                 | Global install                                                  | Application install                                                 |
-| ----------------------------------------------------- | --------------------------------------------------------------- | ------------------------------------------------------------------- |
-| macOS or Linux, supported processor                   | Required                                                        | Required                                                            |
-| HTTPS download, unpacking, `git`, writable `~/.fedor` | Required                                                        | Required                                                            |
-| Release attestation                                   | Required                                                        | Required                                                            |
-| `gh` present and logged in                            | Checked; if missing, say so and still finish the global install | Required. Stop and tell how to install `gh` and run `gh auth login` |
-| `gh` can write to this repository                     | Not applicable                                                  | Required. Stop and name the missing access                          |
-| Known harnesses                                       | Detect and report                                               | Required, with the selection rules below                            |
+| Check                                                 | Global install                                                                  | Application install                        |
+| ----------------------------------------------------- | ------------------------------------------------------------------------------- | ------------------------------------------ |
+| macOS or Linux, supported processor                   | Required                                                                        | Required                                   |
+| HTTPS download, unpacking, `git`, writable `~/.fedor` | Required                                                                        | Required                                   |
+| Release attestation, verified through `gh`            | Required                                                                        | Required                                   |
+| `gh` present and logged in                            | Required. Install nothing, and tell how to install `gh` and run `gh auth login` | The same                                   |
+| `gh` can write to this repository                     | Not applicable                                                                  | Required. Stop and name the missing access |
+| Known harnesses                                       | Detect and report                                                               | Required, with the selection rules below   |
 
-Known harnesses are Cursor CLI, Claude Code, Codex, and BB. Cursor SDK may
-be chosen later for an instance and does not count as a ready harness.
+Known harnesses are Cursor CLI, Claude Code, Codex, and BB.
 
 Harness selection on an application install:
 
@@ -225,7 +227,8 @@ the stop messages exist on the released install path.
       and unpack the platform archive.
 - [ ] Make the installer read the working directory and choose global
       install or application setup.
-- [ ] Add the `gh` check and the stop that asks to install and log in.
+- [ ] Add the `gh` check before anything is installed, and the stop that asks
+      to install and log in.
 - [ ] Add detection of known harnesses, automatic use of a single ready
       harness, the question when several are ready, and the stop when none
       is ready.
@@ -241,13 +244,15 @@ the stop messages exist on the released install path.
 ## Acceptance
 
 - [ ] On a clean macOS account and a clean Linux account, with no separate runtime,
-      package manager, or package runner, the one command installs Fedor.
+      package manager, or package runner, and with `gh` logged in, the one
+      command installs Fedor.
 - [ ] The same command run outside a GitHub checkout installs Fedor
       globally and creates no instance.
 - [ ] The same command run inside an application checkout installs Fedor
       if needed and then runs `fedor init` for that checkout.
-- [ ] Without `gh`, or with `gh` not logged in, application setup does not
-      start, and the installer says to install `gh` and log in first.
+- [ ] Without `gh`, or with `gh` not logged in, nothing is installed from any
+      directory, and the installer says to install `gh` and log in first.
+- [ ] Without a ready harness, a global install still finishes.
 - [ ] With one ready harness, application setup uses it and does not ask.
 - [ ] With several ready harnesses, application setup asks which one to
       use and does not continue without an answer. `--harness` answers
@@ -278,3 +283,7 @@ the stop messages exist on the released install path.
   Fedor and then runs that command.
 - 2026-12-24: The installer forwards CLI flags to `fedor init`, so a
   fully specified install does not prompt. The plan stays approved.
+- 2026-12-25: Every install now requires `gh`, present and logged in, and
+  verifies the attestation through it. This replaces the 2026-12-24 note
+  that a missing `gh` still allows a global install. A missing harness still
+  does. Cursor SDK is removed. The plan stays approved.

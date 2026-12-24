@@ -5,8 +5,7 @@
   },
   "agent": {
     "kind": "bb",
-    "command": "cursor",
-    "apiKeyEnv": "CURSOR_API_KEY",
+    "command": "agent",
     "bb": {
       "command": "bb",
       "provider": "codex",
