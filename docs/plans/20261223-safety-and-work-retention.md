@@ -2,7 +2,7 @@
 title: Safety and work retention
 summary: Only people with write access can direct an agent, and no action of the dispatcher loses work or passes unfinished work off as finished.
 status: approved
-updated: 2026-12-23
+updated: 2026-12-24
 part_of: 20261222-dispatcher-target-architecture.md
 requires: []
 decisions:
@@ -136,7 +136,9 @@ branch, and worktree, for example `12-fix-login-2`. The dispatcher looks only at
 requests of the current attempt. Earlier pull requests and saved branches are listed in
 the first prompt.
 
-A branch prepared before the first claim, for example with `--carry`, is still used.
+A branch pushed for the issue before the first claim is still used. The dispatcher does
+not copy files from the operator's checkout
+([Work starts from an issue](../decisions/20261224-work-starts-from-an-issue.md)).
 
 ### Draft publication and failed runs
 
@@ -223,3 +225,6 @@ It is removed, together with the rollback that Grafana alerts can start, because
 - 2026-12-23: User documentation says remarks on finished work are a GitHub
   comment from a person with write access, preferably on the pull request, and
   that the same attempt continues. This plan now states that path.
+- 2026-12-24: The operator dropped `ensure-triple` and `--carry`. A branch
+  prepared before the first claim is one pushed for the issue. The plan
+  stays approved.

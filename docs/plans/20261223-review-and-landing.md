@@ -2,7 +2,7 @@
 title: Review and landing
 summary: Make the path from a finished pull request to the base branch configurable, safe, and free of dead ends, with the merge queue as the default.
 status: approved
-updated: 2026-12-23
+updated: 2026-12-24
 part_of: 20261222-dispatcher-target-architecture.md
 requires:
   - 20261222-settings-layers-and-setup.md
@@ -18,6 +18,10 @@ decisions:
   - 20261223-native-merge-queue-out-of-scope.md
   - 20261223-ci-failures-need-evidence.md
   - 20261223-sdlc-changes-at-phase-boundaries.md
+  - 20261224-sdlc-overrides-github-repository-settings.md
+  - 20261224-repository-rules-read-when-configuring.md
+  - 20261224-call-a-person-with-label-and-comment.md
+  - 20261224-land-accepts-ticket-or-pull-request.md
 ---
 
 # Review and landing
@@ -109,9 +113,32 @@ the `land` label is removed.
 Both landing methods need CI. With CI off, the dispatcher lands nothing, and a person
 merges by hand. `auto` with CI off is reported as a settings error.
 
-If the target branch requires GitHub's native merge queue, setup reports
-that dispatcher landing is unsupported, and both methods refuse it. Recheck
-before the write, including when a repository changes the rule after setup.
+Landing uses the effective base branch rules that stage 0 reads from GitHub
+and `SDLC.md` while the configuration is prepared
+([Base branch rules](20261222-settings-layers-and-setup.md#base-branch-rules)).
+It does not read them again before each landing:
+
+- `requiredChecks`, `requiredApprovals`, `codeOwnerReview`: wait until they
+  are met for the exact head.
+- `pushRestricted`: the queue does not push the base branch; setup offers
+  the `pull-request` method.
+- `linearHistory` and `mergeMethods`: choose the merge method.
+- `pushEnvironment`: set exactly these variables when pushing the base
+  branch or `merge-queue`, and nothing else. This replaces the hardcoded
+  `ALLOW_MAIN_PUSH` in `land.js` and `mq-failure.js`.
+
+When GitHub refuses a write because of a rule the saved result did not
+have, or one that `SDLC.md` allowed, the task gets `needs-input` and a
+comment that names the rule, as
+[Call a person](../decisions/20261224-call-a-person-with-label-and-comment.md)
+requires, and the operator is told to run `fedor tune check`.
+
+If the target branch requires GitHub's native merge queue, or that rule is
+unknown, setup reports that dispatcher landing is unsupported, and both
+methods refuse it. This one rule is rechecked before the write, including
+when a repository changes it after setup, as the
+[native queue decision](../decisions/20261223-native-merge-queue-out-of-scope.md)
+requires: one request to `rules/branches/{base}`.
 Do not silently enqueue through the native queue or bypass the rule. People
 can still merge on GitHub through the repository's own path.
 
@@ -225,8 +252,11 @@ task whose pull request was merged by a person is complete.
       Reject drafts at queue admission and again before landing by either method.
 - [ ] Return failed and conflicting tasks to their agents, with a limit on attempts.
 - [ ] Add time limits, and dissolve batches that cannot be repaired.
-- [ ] Read GitHub's requirements at setup and before landing. Refuse native
-      queue requirements in both methods.
+- [ ] Land by the base branch rules saved in stage 0. Recheck only the
+      native queue rule before the write, and refuse it in both methods.
+      Replace `ALLOW_MAIN_PUSH` with `pushEnvironment`.
+- [ ] Classify a GitHub refusal caused by a branch rule, set `needs-input`,
+      and comment with the rule and its source.
 - [ ] Record and compare batch evidence, including same-cause base failures,
       failed subsets with a green base, and failures that need a combination.
 - [ ] Make the reviewer read-only, with a structured result, rounds, and a notice when
@@ -285,6 +315,10 @@ task whose pull request was merged by a person is complete.
 - [ ] A pull request without a required approval does not land, and says why.
 - [ ] The same task lands through `pull-request` in a repository that forbids direct
       pushes.
+- [ ] When `SDLC.md` allows a direct push that GitHub restricts, GitHub
+      refuses it, and the task gets `needs-input` and a comment naming the rule.
+- [ ] A repository whose hook needs `ALLOW_MAIN_PUSH` lands only after
+      `SDLC.md` names it, and the dispatcher code no longer contains that name.
 
 ## Progress
 
@@ -303,3 +337,7 @@ task whose pull request was merged by a person is complete.
 - 2026-12-23: User documentation names `fedor land`, `/land`, and the `land`
   label, keeps review off by default, and requires path lists for automatic
   landing. This plan now states those defaults and commands.
+- 2026-12-24: Landing uses the base branch rules that stage 0 reads while
+  the configuration is prepared, with `SDLC.md` winning over GitHub. Only
+  the native queue rule is rechecked before a write. `pushEnvironment`
+  replaces `ALLOW_MAIN_PUSH`. The plan stays approved.

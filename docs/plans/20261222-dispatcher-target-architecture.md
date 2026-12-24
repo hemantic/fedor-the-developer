@@ -47,7 +47,7 @@ Each concern has one level that owns it.
 | SDLC profile       | Base branch, CI gate, merge method, review rules, labels, project commands                  |
 | Harness adapter    | Running agents, including the reviewer                                                      |
 | Dispatcher service | One repository: observe, decide, act. No knowledge of a language or framework               |
-| Machine            | List of dispatchers, shared agent limit, GitHub API budget, ports, upkeep of the dispatcher |
+| Machine            | List of dispatchers, shared agent limit, GitHub API budget, upkeep of the dispatcher        |
 | Outside            | Releases (the repository's CI), deployment                                                  |
 
 ## Constraints
@@ -129,7 +129,9 @@ the details.
 
 ### 5. Machine level
 
-Copies on one machine share an agent limit, a GitHub budget, and ports. The [stage plan](20261223-machine-level.md) has the details.
+Copies on one machine share an agent limit and a GitHub budget. The dev
+server and its ports
+[belong to the application](../decisions/20261224-dev-server-belongs-to-the-application.md). The [stage plan](20261223-machine-level.md) has the details.
 
 ### 6. Clean boundaries
 
@@ -200,7 +202,8 @@ still owns the retry rule and the `blocked` mark.
   preserves them when the service version changes. Neither handoff is a
   reason to start a new phase or adopt a new policy.
 - **Publish → CI → landing.** Stage 1 guarantees draft publication and
-  blocks drafts on legacy landing paths. Stage 2 supplies the run evidence.
+  blocks drafts on legacy landing paths. Stage 0 reads the base branch rules
+  from GitHub and `SDLC.md`. Stage 2 supplies the run evidence.
   Stage 9 uses that evidence for promotion and landing, including batch
   diagnosis and refusal of the native queue. Stage 3 binds shared landing
   work to the claim generation.

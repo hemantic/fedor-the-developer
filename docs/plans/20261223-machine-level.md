@@ -1,6 +1,6 @@
 ---
 title: Machine level
-summary: Dispatchers on one machine share an agent limit, a GitHub budget, and ports, and appear in one status.
+summary: Dispatchers on one machine share an agent limit and a GitHub budget, and appear in one status.
 status: approved
 updated: 2026-12-24
 part_of: 20261222-dispatcher-target-architecture.md
@@ -10,6 +10,7 @@ requires:
 decisions:
   - 20261223-dispatchers-on-one-machine.md
   - 20261223-instance-identity-and-limits.md
+  - 20261224-dev-server-belongs-to-the-application.md
 ---
 
 # Machine level
@@ -29,7 +30,10 @@ From the code read on 2026-12-23. Nothing was run. Paths are in `packages/dispat
   `registry.js`). The others find out by their own failed requests. Nobody slows down
   before the budget ends.
 - `choosePort` in `dev.js` checks that nobody listens on a port. Two tasks that start at
-  the same moment can choose the same one.
+  the same moment can choose the same one. The dev server
+  [belongs to the application](../decisions/20261224-dev-server-belongs-to-the-application.md),
+  so this stage does not fix that; [Clean boundaries](20261223-clean-boundaries.md)
+  removes it.
 - Each project has a daily improvement service. For a problem in the dispatcher it starts
   an agent directly in the dispatcher's checkout and tells it to create a branch there
   (`improve.js`). All services run from that checkout.
@@ -54,7 +58,6 @@ Left out: installing from a version (stage 0), updates
   settings.json     agent limit, GitHub reserve, self-improvement on or off
   agents.json       running sessions, and instances that wait for a place
   github/           budget for each account
-  ports.json        ports held by tasks
   metrics/          one Prometheus text file per instance
 ```
 
@@ -101,12 +104,6 @@ kinds of requests that the dispatcher uses, GraphQL and REST, have separate budg
 - **Used up**, or refused for too many requests at once, all instances of the account wait
   until the time GitHub gives. This uses no retries.
 
-### Ports
-
-A task gets its ports from `ports.json` when its dev server starts and keeps them until
-the server stops or the task ends. The check that nobody listens remains, because other
-programs use ports too.
-
 ### Status
 
 `fedor status` without an instance shows every instance on the machine: repository, state,
@@ -132,7 +129,6 @@ If the account may not push there, the run stops and the status says why.
 - [ ] Add the shared files with their lock and rebuilding.
 - [ ] Count sessions of all kinds, and add the machine's limit with turns.
 - [ ] Share the GitHub budget, with the reserve.
-- [ ] Hold ports for tasks.
 - [ ] Add the status of the whole machine.
 - [ ] Replace the improvement services of projects with one per machine, off by default.
       When an existing installation has one, ask the operator.
@@ -148,7 +144,6 @@ If the account may not push there, the run stops and the status says why.
 - [ ] With the budget below the reserve, no ticket is taken, and started tasks finish.
 - [ ] When one instance meets a used-up budget, the others of that account send no
       requests until the reset.
-- [ ] Two dev servers started at the same moment get different ports.
 - [ ] Switching the branch in a checkout of this repository changes nothing for running
       services.
 - [ ] Self-improvement never changes files that a service runs from.
@@ -173,3 +168,6 @@ If the account may not push there, the run stops and the status says why.
   plan stays approved.
 - 2026-12-24: The machine directory also holds one Prometheus text file
   per instance. The plan stays approved.
+- 2026-12-24: The operator settled that the dev server belongs to the
+  application. Ports, `ports.json`, and their step and acceptance are
+  removed. The plan stays approved.

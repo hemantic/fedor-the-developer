@@ -20,6 +20,9 @@ decisions:
   - 20261224-tune-command.md
   - 20261224-cli-flags-and-help.md
   - 20261224-cli-for-agents-and-people.md
+  - 20261224-sdlc-overrides-github-repository-settings.md
+  - 20261224-repository-rules-read-when-configuring.md
+  - 20261224-dev-server-belongs-to-the-application.md
 ---
 
 # Settings layers and service setup
@@ -119,8 +122,8 @@ shows what is inside. This table follows
 
 | New place                        | Settings that exist today                                                                                                                                                                                                                                   | To be added                                                     |
 | -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
-| `.fedor/process.json`            | `labels`, `ciGate` workflow and job names, all of `ship-gate.json`                                                                                                                                                                                          | CI on or off, base branch, start command; later landing, review required |
-| `.fedor/project.json`            | `provisionCommand`, `devCommand`, `stopDevCommand`, `formatCommand`, `prepushCommand`, `agentsFiles`, `extraIncludes`                                                                                                                                       |                                                                 |
+| `.fedor/process.json`            | `labels`, `ciGate` workflow and job names, all of `ship-gate.json`                                                                                                                                                                                          | CI on or off, base branch, start command, `baseBranchRules`; later landing, review required |
+| `.fedor/project.json`            | `provisionCommand`, `formatCommand`, `prepushCommand`, `agentsFiles`, `extraIncludes`. `devCommand` and `stopDevCommand` are removed: the [dev server belongs to the application](../decisions/20261224-dev-server-belongs-to-the-application.md) |                                                                 |
 | `.fedor/ingress.json`            | Sentry `host`, `org`, `project`, `minEvents`; Grafana `url`, `app`, `composeProject`, alert names; Aikido `repoName`, `severities`                                                                                                                          | `start` per source: `manual` (default) or `auto`, owned by stage 6 |
 | Instance `settings/service.json` | `maxSlots`, `maxResumes`, `ciHoldMs`, `runTimeoutMin`, `tickIntervalMs` for both services, landing delays, CI watchdog, self-heal and improve schedules, `DISPATCH_NOTIFY_HOOK`                                                                             | Limits that are fixed in code today, such as the format timeout |
 | Instance `settings/harness.json` | `agent.kind`, `command`, extra arguments, all of `bb`, `model`, `reviewModel`, the stronger model, `gh` and Codex paths                                                                                                                                     | Reviewer's harness, permissions                                 |
@@ -286,6 +289,114 @@ requirement, because it does not run through a CLI.
   `merge-queue`, and the account may push to the base branch. Stage 9
   adds the check for GitHub's native queue requirement and the checks
   for ordinary PR merges.
+- The base branch rules from GitHub agree with `SDLC.md`, as described
+  below.
+
+### Base branch rules
+
+The dispatcher needs the rules of the base branch: who may push, which
+checks and approvals are required, whether GitHub's native merge queue is
+required, and which merge methods are allowed. It takes them from GitHub
+when it can read them and from `SDLC.md`, and `SDLC.md` wins, as
+[SDLC.md overrides GitHub repository settings](../decisions/20261224-sdlc-overrides-github-repository-settings.md)
+and [Repository rules are read when the configuration is prepared](../decisions/20261224-repository-rules-read-when-configuring.md)
+require. Stage 9 uses the result; this stage reads, combines, stores, and
+reports it.
+
+Today the dispatcher reads no branch protection, ruleset, or merge
+setting, and `land.js` and `mq-failure.js` set `ALLOW_MAIN_PUSH`, the hook
+convention of one consumer repository.
+
+**The rules.** The list is closed: a new rule needs a change to this plan.
+
+| Rule | GitHub source | What stage 9 does with it |
+| --- | --- | --- |
+| `protected` | branch endpoint | Context for the report |
+| `pushRestricted` | ruleset `update` and `non_fast_forward`, classic `restrictions` | The queue cannot fast-forward the base branch; setup offers the `pull-request` method |
+| `requiredChecks` | ruleset `required_status_checks`, classic `required_status_checks` | Landing waits for them. Checks missing from the CI settings are reported |
+| `requiredApprovals` | ruleset `pull_request`, classic `required_pull_request_reviews` | Landing waits for that many approvals. Setup warns when the `gh` account cannot approve its own pull request |
+| `codeOwnerReview` | the same | Landing waits for a code owner |
+| `nativeMergeQueue` | ruleset `merge_queue` | Both methods refuse to land |
+| `linearHistory` | ruleset `required_linear_history`, classic `required_linear_history` | No merge commits |
+| `mergeMethods` | repository endpoint | Methods the `pull-request` landing may use |
+| `pushEnvironment` | none | Variables the repository's hooks expect when the dispatcher pushes the base branch or `merge-queue`, such as `ALLOW_MAIN_PUSH`. Only `SDLC.md` can name them |
+
+**State of a rule read from GitHub.**
+
+- **known**: GitHub returned the value.
+- **absent**: GitHub said the rule is not there: `404 Branch not protected`,
+  or an empty list of rules.
+- **unknown**: GitHub refused or failed: `403`, a network error, or a
+  `protected: true` branch whose protection the readable rulesets do not
+  explain while classic protection cannot be read.
+
+`unknown` is never treated as `absent`.
+
+**Reading GitHub.** One read, in this order. Each request records its own
+result, so a later failure keeps the earlier ones.
+
+1. `gh api repos/{owner}/{repo}`: default branch, merge methods, and the
+   account's `permissions`.
+2. `gh api repos/{owner}/{repo}/branches/{base}`: the `protected` flag.
+3. `gh api repos/{owner}/{repo}/rules/branches/{base}`: active ruleset rules.
+   This needs metadata read, not admin.
+4. `gh api repos/{owner}/{repo}/branches/{base}/protection`: classic
+   protection, only when `permissions.admin` is true. Without admin this
+   request is skipped.
+
+The account needs write access, not admin, so classic protection is often
+unreadable. A ruleset applies to the account unless GitHub reports a
+bypass for it.
+
+**Reading `SDLC.md`.** `SDLC.md` states rules in words, for example "only
+the merge queue pushes to `main`, with `ALLOW_MAIN_PUSH=1`" or "two
+approvals before merge". The agent compiles each such statement into
+`.fedor/process.json`:
+
+```json
+{
+  "baseBranchRules": {
+    "requiredApprovals": 2,
+    "pushEnvironment": { "ALLOW_MAIN_PUSH": "1" }
+  }
+}
+```
+
+A rule `SDLC.md` does not mention is left out. The comparison of `SDLC.md`
+and `.fedor/` covers this section like any other. Nothing read from GitHub
+is written into `.fedor/`.
+
+**Combining.** For each rule:
+
+1. `SDLC.md` names it: the effective value is from `SDLC.md`. If GitHub's
+   value is known and differs, record a mismatch.
+2. `SDLC.md` is silent, GitHub's value is known or absent: use GitHub's.
+3. `SDLC.md` is silent, GitHub's value is unknown: the rule stays unknown.
+
+`SDLC.md` decides what the dispatcher does; it does not lift a rule that
+GitHub enforces. When `SDLC.md` is stricter, the dispatcher enforces the
+stricter rule itself. When it is looser, GitHub refuses the write, and
+stage 9 reports that refusal as the mismatch. An unknown
+`nativeMergeQueue` stops landing until it is known or `SDLC.md` names it.
+Other unknown rules do not stop landing: GitHub enforces them.
+
+**When.** The rules are read and combined while the configuration is
+prepared and checked against `SDLC.md`: in `fedor init`, in `fedor tune`
+and `fedor tune check`, and in the comparison that runs when the pair on the
+base branch changes. The result is saved in the instance `state/` with the
+result of the SDLC check: base branch, time of the read, the account's
+permissions, and each rule with its state, value, and source (`sdlc`,
+`github`, or `unknown`). The service does not read the rules again on
+start or on a schedule. Stage 9 adds one exception that the
+[native queue decision](../decisions/20261223-native-merge-queue-out-of-scope.md)
+requires.
+
+**Report.** `fedor tune check` lists every rule with its effective value,
+its source, and each mismatch, in text and JSON. A mismatch, or an unknown
+rule that stops landing, is a consistency finding with an offered fix:
+usually a sentence for `SDLC.md`, or admin read access for the account.
+`fedor status --instance <name>` shows the time of the read and the rules
+that stop landing.
 
 ### The setup skill
 
@@ -428,6 +539,13 @@ to GitHub does not count as a missing label.
       part, and the saved result.
 - [ ] Add the initial `fedor` entry point and `fedor tune check` with the
       human-readable report and JSON output.
+- [ ] Read the base branch rules from GitHub with the three states, and test
+      the reader with recorded `200`, `404`, `403`, and empty responses, with
+      and without admin.
+- [ ] Add `baseBranchRules` to `.fedor/process.json` and the default
+      `SDLC.md`, combine them with GitHub's rules, save the result with the
+      SDLC check, and show rules and mismatches in `fedor tune check` and
+      `fedor status`.
 - [ ] Add the scripts that create labels, files, and the pull request.
 - [ ] Install the dispatcher as a version, and run services from it. Keep
       the layout ready for a self-contained release: the version directory
@@ -470,6 +588,15 @@ to GitHub does not count as a missing label.
       `approved`, `land`, `1. claimed`, `2. plan`, `3. review`, `needs-input`,
       and `blocked`. Claiming removes `go`. A later start without labels uses
       `/go` from a person with write access.
+- [ ] On a repository without protection, every rule read from GitHub is
+      `absent`. With a ruleset that requires the native queue, an account
+      without admin still reads it. With classic protection and no admin,
+      the affected rules are `unknown`, and the report names the fix.
+- [ ] When `SDLC.md` requires two approvals and GitHub one, the effective
+      value is two, and `fedor tune check` shows the mismatch. No value read
+      from GitHub appears in `.fedor/`.
+- [ ] The service reads the base branch rules only while the configuration
+      is prepared and checked, not on start or on a schedule.
 - [ ] A heartbeat makes no LLM call to read the process.
 - [ ] When process settings change during an active phase, a new unit uses the
       newly validated version, a retry of the old phase uses its saved version
@@ -570,3 +697,11 @@ to GitHub does not count as a missing label.
   to the machine metrics directory. The plan stays approved.
 - 2026-12-24: Harness, configuration, and the other setup choices can
   also be given as flags. The plan stays approved.
+- 2026-12-24: The operator asked to include the base branch rules in this
+  stage: they are read from GitHub while the configuration is prepared and
+  checked, combined with `SDLC.md`, which wins, and reported. Stage 9 uses
+  them. The `gh` requests were tried with an admin account on an
+  unprotected branch; reading without admin follows GitHub's documentation
+  and   is not yet tried. The plan stays approved.
+- 2026-12-24: The dev server belongs to the application, so `devCommand`
+  and `stopDevCommand` leave `.fedor/project.json`. The plan stays approved.

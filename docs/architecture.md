@@ -69,7 +69,9 @@ From those rules it:
 - decides which issues are ready to claim
 - opens a slot and chooses plan vs implement
 - advances phase labels as the pull request and CI move
-- resumes a harness session for CI failure, prepush failure, or conflict
+- starts a fresh side session for a CI failure, prepush failure, or
+  conflict, and continues the slot's primary session for everything else
+  ([Primary and side sessions in a slot](decisions/20261224-primary-and-side-sessions-in-a-slot.md))
 - parks the slot when the operator must answer
 - lands through the merge queue when the repository uses that path
 

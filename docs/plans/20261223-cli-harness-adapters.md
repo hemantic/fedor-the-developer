@@ -9,6 +9,7 @@ requires:
 decisions:
   - 20261222-settings-layers.md
   - 20261223-instance-identity-and-limits.md
+  - 20261224-primary-and-side-sessions-in-a-slot.md
 ---
 
 # CLI harness adapters
@@ -79,7 +80,11 @@ finds the narrowest permissions that are enough, as the instance decision requir
 own harness setting, and uses the instance's harness when it is empty.
 
 The target harnesses are Cursor CLI, Cursor SDK, Claude Code, Codex, and BB.
-An instance keeps one harness for a task. Readiness treats a harness as ready
+An instance keeps one harness for a task. A task has one primary session and
+fresh side sessions for narrow fixes, as
+[Primary and side sessions in a slot](../decisions/20261224-primary-and-side-sessions-in-a-slot.md)
+requires. The slot's catalog of sessions and the agent's reading of another
+session use only `start`, `continue`, and `messages`. Readiness treats a harness as ready
 only when it completes a trial run through a CLI. Cursor SDK may be chosen
 for an instance and does not satisfy that check.
 
@@ -116,6 +121,8 @@ not the adapter.
 - [ ] An expired login or a usage limit is reported as such, and does not spend the
       task's retries.
 - [ ] Tasks with `cursor-sdk`, `cursor-cli`, and `bb` work as before.
+- [ ] With every adapter, a CI fix starts a side session, and the slot agent
+      can read the primary session's text through the internal slot tool.
 - [ ] No code outside the adapters checks the kind of harness.
 
 ## Progress
@@ -132,3 +139,6 @@ not the adapter.
 - 2026-12-24: Install now uses one ready harness, asks when several are
   ready, and stops when none is ready.
 - 2026-12-24: `--harness` can name the harness without a prompt.
+- 2026-12-24: The operator kept primary and side sessions in a slot and
+  reading other sessions as an internal slot tool. The adapters carry that
+  catalog. The plan stays approved.

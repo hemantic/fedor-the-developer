@@ -2,7 +2,7 @@
 title: Clean boundaries
 summary: The dispatcher works with any stack through the repository's commands and CI, and collects outside problems through the harness.
 status: approved
-updated: 2026-12-23
+updated: 2026-12-24
 part_of: 20261222-dispatcher-target-architecture.md
 requires:
   - 20261222-settings-layers-and-setup.md
@@ -17,6 +17,8 @@ decisions:
   - 20261223-minimal-first-start-without-labels-or-ci.md
   - 20261223-ci-failures-need-evidence.md
   - 20261223-availability-dashboard-is-separate.md
+  - 20261224-dev-server-belongs-to-the-application.md
+  - 20261224-ingress-noise-filters-and-broken-base-limit.md
 ---
 
 # Clean boundaries
@@ -42,16 +44,18 @@ Tools of one stack, in `packages/dispatch/lib/`:
 - Prompts in `agent.js` and messages in `tick.js` name `make format`,
   `make setup-worktree`, and Composer. The review prompt names tracks and a file of one
   project.
-- `dev.js` treats commands that start with `make` differently. `cleanup-orphans.js` stops
-  only `php -S` and Vite.
+- `dev.js` starts a dev server, picks ports 8001 and 5173, writes an App URL into the
+  slot and an issue comment, and treats commands that start with `make` differently.
+  `cli.js stop-dev` stops it. `cleanup-orphans.js` stops only `php -S` and Vite.
 
 Collectors, in `packages/intake/lib/`:
 
 - `mcp.js` connects to MCP servers itself, with Cursor's files and login.
 - `sentry.js` moves its cursor past issues that it skipped for the event threshold or the
-  limit of open tickets. They never come back.
+  limit of open tickets. They never come back. It drops `chrome-extension` frames and
+  `ResizeObserver loop` errors by patterns written in the code.
 - `quality.js` runs although it is disabled, counts PHPStan exceptions, and ignores its
-  settings.
+  settings. Its issue is opened even when `maxOpen` is reached.
 - `issues.js` looks only for open issues, so a problem whose issue was closed gets a new
   one on a later check.
 - Tickets from Sentry, Aikido, and `quality.js`, and application alerts from Grafana, get
@@ -76,14 +80,16 @@ collectors for other systems.
 
 ### Commands of the repository
 
-`.fedor/project.json` can name commands to prepare a worktree, start and stop the
-application, format, and check before publishing. All are empty by default, and an empty
-one is skipped.
+`.fedor/project.json` can name commands to prepare a worktree, format, and check before
+publishing. All are empty by default, and an empty one is skipped.
 
 - The preparation also runs again after the dispatcher merges the base branch into a
   worktree, because dependencies may have changed. It has to be safe to repeat. This
   replaces the Composer check.
-- Ports are passed to every start command in the same way.
+- The dev server
+  [belongs to the application](../decisions/20261224-dev-server-belongs-to-the-application.md).
+  The dispatcher does not start or stop it, choose ports, or write an App URL. If the
+  agent needs a running application, the repository's instructions say how.
 - The dispatcher remembers the processes that it started, and stops those. It does not
   search by name.
 
@@ -139,9 +145,16 @@ may leave unset:
 | Sentry `host`         | `https://sentry.io`             |
 | Sentry `minEvents`    | `1`                             |
 | Aikido `severities`   | `critical`, `high`              |
+| `noise` for each source | Empty list of patterns        |
 | `start` for each source | `manual`                      |
 | Check interval        | One hour after the last check   |
 | Instance `maxOpen`    | `20`                            |
+
+`noise` lists patterns that mark a source's problems as noise, such as
+`ResizeObserver loop`. The script drops matching problems before it opens
+issues. The dispatcher has no built-in patterns, as
+[Ingress noise filters](../decisions/20261224-ingress-noise-filters-and-broken-base-limit.md)
+requires.
 
 The instance setting `enabled` decides whether that collector runs. A missing
 MCP, or a source that stops answering, is a source error, never an empty list.
@@ -170,6 +183,8 @@ the failed checks and the run. Unknown results and unavailable GitHub are not
 proof that the base is broken. Tasks that wait for the base branch link to
 that issue. If the checks pass again before anybody has started on the issue,
 the dispatcher closes it.
+
+This issue is opened even when `maxOpen` is reached, and does not count toward it.
 
 With CI off, this source is off.
 
@@ -201,7 +216,8 @@ an agent session. While that issue is open, it opens no other.
 - [ ] Remove Composer, Pint, Rector, and `make` from publishing, the queue, prompts, and
       messages. Run the preparation again after a merge of the base branch.
 - [ ] Remove stack-specific matching and consume the shared CI diagnosis.
-- [ ] Pass ports in one way, and stop processes that the dispatcher started.
+- [ ] Remove the dev server: `dev.js`, `stop-dev`, ports, the App URL, and
+      `devCommand` and `stopDevCommand`. Stop only processes that the dispatcher started.
 - [ ] Take the lists of the ship gate from the settings, and move the gate to the
       dispatcher's service.
 - [ ] Write the existing commands and lists of connected repositories into their
@@ -210,6 +226,8 @@ an agent session. While that issue is open, it opens no other.
 - [ ] Read sources through harness sessions, and remove `mcp.js`, `cursor-auth.js`, and
       the REST access.
 - [ ] Add `start` for each source, and the rules for closed issues.
+- [ ] Add `noise` for each source. Write today's Sentry patterns into the
+      `.fedor/ingress.json` of connected repositories, then remove them from the code.
 - [ ] Replace `quality.js` with the source for the base branch.
 - [ ] Install the collectors' service on Linux and register its pending
       writes and pause state for shared service management.
@@ -240,8 +258,11 @@ an agent session. While that issue is open, it opens no other.
 - [ ] An expired source login leads to one issue with `needs-input` when the
       harness and GitHub are reachable, and is never taken for an empty list.
 - [ ] A problem closed as not planned gets no second issue.
-- [ ] Failing CI on the base branch leads to one issue, and no source runs when it is
-      disabled.
+- [ ] Failing CI on the base branch leads to one issue, also when `maxOpen` is
+      reached, and no source runs when it is disabled.
+- [ ] A Sentry problem that matches a `noise` pattern gets no issue. With an empty
+      list, nothing is dropped.
+- [ ] The dispatcher starts no dev server, holds no ports, and writes no App URL.
 - [ ] Both services install, pause and restart after a reboot on Linux and
       macOS. With the machine quota full, a collector cannot start another
       session. A collector with a pending write can be identified for
@@ -262,3 +283,6 @@ an agent session. While that issue is open, it opens no other.
 - 2026-12-23: User documentation states collector defaults: hourly checks,
   `start: manual`, Sentry `minEvents` 1, and process-improvement issues off.
   This plan now lists those values.
+- 2026-12-24: The operator settled that the dev server belongs to the
+  application, that noise patterns are repository Ingress settings, and that
+  the broken base branch issue ignores `maxOpen`. The plan stays approved.
