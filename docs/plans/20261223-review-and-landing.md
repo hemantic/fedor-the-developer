@@ -107,8 +107,9 @@ The snippet above is the default. Turning review on sets `review.enabled` to
 
 A person asks to land with `fedor land <issue>`, the comment `/land` on the
 issue or pull request, or the `land` label. All three need write access and
-stay in force until the task lands or a person withdraws them. After merge,
-the `land` label is removed.
+stay in force until the task lands or a person withdraws them. A person with
+write access withdraws the request by removing the `land` label or with
+`fedor land <issue> --cancel`. After merge, the `land` label is removed.
 
 Both landing methods need CI. With CI off, the dispatcher lands nothing, and a person
 merges by hand. `auto` with CI off is reported as a settings error.
@@ -240,6 +241,149 @@ on the new base. Pull requests that now conflict go to their agents. If CI on th
 branch is red, landing waits and the operator is told, while other work continues. A
 task whose pull request was merged by a person is complete.
 
+## Model
+
+Quint module: `spec/quint/landing.qnt`. Prefix: `RL`. Bounds: three tasks,
+batch size up to three, two review rounds, attempts in the queue 2.
+
+### State
+
+| Variable              | Meaning                                                                                  | Owner            |
+| --------------------- | ---------------------------------------------------------------------------------------- | ---------------- |
+| `settings`            | `ciEnabled`, `reviewEnabled`, `method` (`queue`, `pullRequest`), `mode` (`command`, `auto`) | Instance durable, from the phase policy |
+| `rules`               | `nativeQueueRequired`, `directPushAllowed`, approvals required; can change at any time  | GitHub           |
+| `pr[t]`               | Head sha, draft, state (`open`, `closed`, `merged`), approvals met, changes requested    | GitHub           |
+| `finished[t]`         | The sha marked finished by an explicit success and publication checks, or none         | Instance durable |
+| `ci[sha]`             | Evidence on that sha: base sha, result                                                    | GitHub           |
+| `review[t][sha]`      | `none`, `clear`, or `blocking`; rounds used                                              | Instance durable |
+| `landRequest[t]`      | In force or not, and the writer who gave it                                              | GitHub           |
+| `gateAllows[t]`       | The `auto` ship gate's answer, chosen by the environment                                 | Instance volatile |
+| `base`                | Head of the base branch                                                                  | GitHub           |
+| `queue`               | Entries: task, sha, policy; the batch: base, member heads, candidate, evidence, state    | Instance durable |
+| `mergeSent[t]`        | A merge or push was sent and its answer is not known                                     | Instance durable |
+| `done[t]`             | The task is complete                                                                     | Instance durable |
+| `landedBy`            | History: each sha on the base with who put it there                                      | Model only       |
+
+### Actions
+
+- `publishDraft(t, sha)`: sets the head of a draft PR.
+- `markFinished(t, sha)`: an explicit successful outcome and publication
+  checks for `sha`.
+- `ciReport(sha, base, result)`: the environment.
+- `runReview(t, sha)`: reads only; sets `review[t][sha]`. Blocking findings
+  return the task to its agent until the rounds are used up, then to the
+  operator.
+- `promote(t)`: the head equals `finished[t]`, CI is green on it when
+  enabled, and the review is clear when enabled. Sets draft to false.
+- `requestLand(u, t)`: `u` has write access; the command, the comment, and
+  the label are one action.
+- `withdrawLand(u, t)`: `u` has write access; removing the `land` label and
+  `fedor land <issue> --cancel` are one action.
+- `personPush(t)`, `personToggleDraft(t)`, `personMerge(t)`,
+  `personPushBase`, `changeRules`: the environment.
+- `admit(t)`: CI on, PR not draft, head equals `finished[t]`, evidence for
+  the head, review clear when on, approvals met, no requested changes, no
+  native queue rule, and a land request in `command` mode or
+  `gateAllows[t]` in `auto` mode.
+- `buildBatch`, `batchCiReport`, `splitBatch`, `dissolveBatch`,
+  `ciTimeout`: the queue.
+- `pushCandidate`: rechecks admission for every member, then pushes the
+  candidate to the base (AS5).
+- `prMerge(t)`: rechecks admission, then merges with the expected head
+  (AS4).
+- `observeMerged(t)`: reads GitHub and sets `done[t]` when the PR is merged
+  or the candidate is on the base.
+
+### Environment
+
+FM1, FM2, FM3, FM4, FM6, AS4, AS5. In the composition the queue belongs to
+the holder of `landing` (OC-I10).
+
+### Invariants
+
+- **RL-I1 `landsOnlyCheckedCommit`.** Every sha the dispatcher puts on the
+  base has green evidence on that exact sha; for the queue the candidate was
+  built on the base it is pushed onto.
+- **RL-I2 `noDraftLands`.** No PR is admitted, or merged or pushed by the
+  dispatcher, while it is draft.
+- **RL-I3 `noCiNoLanding`.** With CI off, the dispatcher sends no merge and
+  no push to the base.
+- **RL-I4 `commandModeNeedsRequest`.** In `command` mode every dispatcher
+  landing of `t` happens while a land request from a writer is in force.
+- **RL-I5 `nativeQueueRefused`.** No merge or enqueue write is sent while
+  the base requires the native queue at that moment.
+- **RL-I6 `reviewerDoesNotWrite`.** A review never changes a head or a
+  branch.
+- **RL-I7 `blockingReviewBlocks`.** With review on, a head whose latest
+  review is blocking does not land.
+- **RL-I8 `newHeadNeedsNewEvidence`.** A landing of sha `s` uses evidence
+  and review for `s` only.
+- **RL-I9 `noSecondMerge`.** While `mergeSent[t]` is unknown, no second
+  merge or push is sent for `t`, and its worktree and issue are not cleaned
+  up.
+- **RL-I10 `doneNeedsProof`.** `done[t]` only when GitHub shows the PR
+  merged, by anyone, or the candidate on the base.
+- **RL-I11 `failingCandidateNotPushed`.** A candidate with failing evidence
+  is never pushed.
+- **RL-I12 `interactionNotBlamed`.** When a full batch fails and its
+  members pass alone on the same base, no member alone is returned to its
+  agent, and the base is not called broken while its run is green.
+- **RL-I13 `requestSurvivesFixes`.** A new commit does not end a land
+  request; only landing or a withdrawal does.
+- **RL-I14 `requirementsChecked`.** Nothing lands with approvals missing or
+  changes requested.
+- **RL-I15 `baseMoveDoesNotPauseClaiming`.** A push or merge by a person to
+  the base never pauses claiming.
+- **RL-I16 `policyAtEntry`.** Landing uses the policy chosen at entry to
+  the landing phase, and evidence revalidated against it (SL-I6).
+
+### Liveness
+
+- **RL-L1 `queueNeverStuck`** (F1, F2, F4). Every admitted entry eventually
+  lands, returns to its owner, or is reported to the operator, and the
+  queue goes on to the next entry.
+- **RL-L2 `personMergeCompletes`** (F1, F2). A PR that a person merged
+  eventually makes its task done.
+- **RL-L3 `uncertainMergeResolves`** (F1, F2). An unknown merge answer is
+  eventually resolved by reading GitHub.
+
+### Witnesses
+
+- **RL-W1 `landsByQueue`.** A task lands through the queue after `/land`.
+- **RL-W2 `landsByPullRequest`.** A task lands through the PR method in a
+  repository that forbids direct pushes.
+- **RL-W3 `rebuiltAfterPersonMerge`.** A batch is rebuilt after a person
+  merges and then lands.
+
+### Scenarios
+
+| ID     | Acceptance item                                                      | Checked by          |
+| ------ | -------------------------------------------------------------------- | ------------------- |
+| RL-S1  | Default settings: nothing lands without a command                    | RL-I4               |
+| RL-S2  | `fedor land`, `/land`, and the label are one request; `land` goes after merge | Test       |
+| RL-S3  | A draft never lands, even with `/land` or `auto`; a PR switched to draft in the queue does not land | RL-I2 |
+| RL-S4  | A draft runs CI and review and is promoted for the same head; approvals are checked | Test; RL-I14 |
+| RL-S5  | A person merges during a batch; it is rebuilt, claiming goes on, all finish | RL-W3, RL-I15  |
+| RL-S6  | A commit after the checks does not land without them                 | RL-I8               |
+| RL-S7  | The base changes during PR landing; a lost answer to a merge         | Test; RL-I9         |
+| RL-S8  | A queue failure ends with a landing or a notice                      | RL-L1               |
+| RL-S9  | Native queue required, also after setup: no merge or enqueue; a manual merge completes | RL-I5, RL-L2 |
+| RL-S10 | Green base and red subsets; a failing combination of passing members | RL-I12, RL-I11      |
+| RL-S11 | A new SDLC requirement at landing entry forces revalidation          | RL-I16              |
+| RL-S12 | No CI on `merge-queue` gives a notice and the queue goes on          | Test; RL-L1         |
+| RL-S13 | A review leaves no commits; a blocking finding prevents landing      | RL-I6, RL-I7        |
+| RL-S14 | Review off: no review, no wait for one                               | Test                |
+| RL-S15 | CI off: `/land` merges nothing; a person's merge completes the task  | RL-I3, RL-L2        |
+| RL-S16 | A PR without a required approval does not land                       | RL-I14              |
+| RL-S17 | The PR method works where direct pushes are forbidden                | RL-W2               |
+
+### Not modeled
+
+The release workflow template and its schedule, setup warnings, the
+contents of the three path lists (`gateAllows` stands for the ship gate),
+and which GitHub requirements make up "approvals met". Landing starts no
+release because the model has no release action.
+
 ## Steps
 
 - [ ] Add the settings with their defaults, the three path lists for `auto`,
@@ -341,3 +485,7 @@ task whose pull request was merged by a person is complete.
   the configuration is prepared, with `SDLC.md` winning over GitHub. Only
   the native queue rule is rechecked before a write. `pushEnvironment`
   replaces `ALLOW_MAIN_PUSH`. The plan stays approved.
+- 2026-12-24: Added the Model section for the Quint model. Goal and scope
+  are unchanged. The operator settled how a request is withdrawn: by
+  removing the `land` label or with `fedor land <issue> --cancel`. The plan
+  stays approved.

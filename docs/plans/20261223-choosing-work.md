@@ -2,7 +2,7 @@
 title: Choosing work
 summary: The dispatcher takes only tickets that are free to take, can finish a person's pull request on request, and lands Dependabot through the queue.
 status: approved
-updated: 2026-12-23
+updated: 2026-12-24
 part_of: 20261222-dispatcher-target-architecture.md
 requires:
   - 20261222-settings-layers-and-setup.md
@@ -147,6 +147,115 @@ unless a person writes `/take`. With CI off, the dispatcher lands none of them.
 If the dispatcher's queue is unavailable for the repository, do not replace
 it with a direct or native-queue submission for Dependabot.
 
+## Model
+
+Quint module: `spec/quint/choosing.qnt`. Prefix: `CW`. Bounds: five
+tickets, page size 2, instance limit 1, one writer, one other user.
+
+### State
+
+| Variable              | Meaning                                                                            | Owner            |
+| --------------------- | ---------------------------------------------------------------------------------- | ---------------- |
+| `ticket[t]`           | Open, created at, start signal (by whom, when), assignees, blocked by, readable blockers | GitHub     |
+| `links[t]`            | Linked branches and PRs, or `unknown` when the check could not complete            | GitHub           |
+| `ghAccount`           | The account logged in to `gh`                                                      | Instance durable |
+| `authorization`       | Minimal setup authorization: absent, recorded, or consumed                         | GitHub repository identity, durable |
+| `inventory`           | Cutoff, members, and the disposition of each: `pending`, `admitted`, `skipped(reason)`, `unchecked` | Instance durable |
+| `skipped[t]`          | The reason shown in status                                                         | Instance volatile |
+| `takeReq[p]`          | `/take` on PR `p`: author, fork, state, base, already owned                        | GitHub           |
+| `prBranch[p]`         | The author's branch and its shas                                                   | GitHub           |
+| `dependabot[p]`       | A Dependabot PR and whether it is in the queue                                     | GitHub           |
+
+### Actions
+
+- `pick(i)`: reads pages oldest first until it has enough free tickets or
+  reaches the end; claims through OC `claim`.
+- `skip(t, reason)`: records the reason in status only.
+- `startPass`: consumes `authorization` once and sets the cutoff.
+- `admitFromPass(t)`: a member is still open, eligible, and unlinked; claims
+  it through OC `claim` and stores its text.
+- `advancePass(t)`: records the disposition. A separate step, so a crash can
+  fall between the claim and the record.
+- `processChanged`: the process no longer permits the pass; no new members
+  are taken.
+- `take(u, p)`: `u` has write access. Refuses for a fork, a closed PR,
+  another base, or an owned PR; otherwise claims `p` and starts from its
+  branch.
+- `fetchAuthorBranch(p)`, `authorPush(p)`: before every run the branch is
+  fetched; the agent merges the author's commits.
+- `enqueueDependabot(p)`: through RL `admit` only.
+- People and the environment: open, close, assign, add or close a blocker,
+  push.
+
+### Environment
+
+FM1, FM2, FM3, FM4, FM6. Claims follow the OC model.
+
+### Invariants
+
+- **CW-I1 `onlyFreeTickets`.** A ticket is claimed at start only when the
+  start rule holds, it has no assignee or the `gh` account among them, no
+  open or unreadable issue blocks it, and it fits the instance.
+- **CW-I2 `skipWritesNothing`.** A skip writes nothing to GitHub.
+- **CW-I3 `startConditionsOnlyAtStart`.** An assignment or a blocker added
+  later never stops a claimed task.
+- **CW-I4 `passIsBounded`.** Every inventory member was open and created
+  before the cutoff.
+- **CW-I5 `authorizationConsumedOnce`.** At most one inventory exists per
+  repository identity; a rerun of setup creates none.
+- **CW-I6 `uncheckedNeverStarts`.** A member whose link check is `unknown`
+  is not claimed by the pass.
+- **CW-I7 `oneAttemptPerStart`.** A crash between the claim and the
+  inventory record recovers the same attempt. A start racing the pass
+  makes one attempt, and the winner's text is kept.
+- **CW-I8 `afterPassNeedsStart`.** After the pass, a new issue is claimed
+  only on the repository's start rule.
+- **CW-I9 `takeRefusals`.** `/take` on a fork, a closed PR, another base, or
+  an owned PR claims nothing, and no session runs code from a fork.
+- **CW-I10 `authorBranchKept`.** The dispatcher never force-pushes or
+  deletes a taken branch, and the author's shas stay in its history.
+- **CW-I11 `dependabotThroughQueue`.** A Dependabot PR lands only through
+  the dispatcher's queue, under RL-I4 in `command` mode, and never with CI
+  off.
+
+### Liveness
+
+- **CW-L1 `freeTicketTaken`** (F1, F2). A free ticket is eventually claimed
+  when capacity frees, however many skipped tickets come before it.
+- **CW-L2 `unblockedTicketTaken`** (F1, F2). A ticket whose blocker closes
+  is eventually claimed without another command.
+- **CW-L3 `passCompletes`** (F1, F2). Every inventory member eventually has
+  a final disposition.
+
+### Witnesses
+
+- **CW-W1 `passLands`.** A member of the minimal pass becomes a PR that a
+  person merges.
+
+### Scenarios
+
+| ID     | Acceptance item                                                  | Checked by       |
+| ------ | ---------------------------------------------------------------- | ---------------- |
+| CW-S1  | A ticket assigned to another person is skipped, then taken after unassignment | Test; CW-I1 |
+| CW-S2  | A ticket assigned to the `gh` account is taken                   | Test             |
+| CW-S3  | A writer can start a ticket assigned to the account, not one assigned only to another person | CW-I1 |
+| CW-S4  | A blocked ticket is taken after its blocker closes               | CW-L2            |
+| CW-S5  | Many skipped tickets in front; the next free one is taken        | Test with page size 2; CW-L1 |
+| CW-S6  | The minimal pass takes eligible unlinked issues, skips linked ones, creates no labels or CI | Test; CW-W1 |
+| CW-S7  | A crash during the pass duplicates nothing; later issues stay out; no authorization or an unknown link starts nothing | CW-I4, CW-I5, CW-I6 |
+| CW-S8  | A crash after the claim recovers the same attempt; a racing start makes one attempt | CW-I7 |
+| CW-S9  | After `/take`, failing CI turns green and the author's commits stay | Test; CW-I10  |
+| CW-S10 | `/take` without write access does nothing; on a fork it is refused | SW-I1, CW-I9   |
+| CW-S11 | A taken branch is not deleted after landing                      | CW-I10           |
+| CW-S12 | Dependabot lands only through the queue, by command when `auto` is off | CW-I11     |
+| CW-S13 | After the pass a new issue waits for `/go`                       | CW-I8            |
+
+### Not modeled
+
+What the GitHub request for blockers returns across repositories (the
+plan's first step), the order of the status list, and the labels used to
+divide tickets, which are in the OC model.
+
 ## Steps
 
 - [ ] Try the GitHub request for blocking issues, including closed ones and ones in
@@ -206,3 +315,5 @@ it with a direct or native-queue submission for Dependabot.
   from the inventory to a recoverable claim.
 - 2026-12-23: User documentation says that after the minimal pass new issues
   start on a command. This plan now names `/go` as that default command.
+- 2026-12-24: Added the Model section for the Quint model. Goal and scope
+  are unchanged. The plan stays approved.

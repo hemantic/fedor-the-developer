@@ -90,6 +90,57 @@ Whatever must be answered before approval. Remove the section when empty.
 An umbrella plan lists stages in place of steps. Each stage gets its own plan
 before its work starts.
 
+## Model section
+
+A plan that describes dispatcher behavior adds `## Model` after its design,
+as [Plans are the specification](../decisions/20261224-plans-are-the-specification-for-quint.md)
+requires. The shared terms, failure model (`FM`), atomicity assumptions
+(`AS`), and fairness (`F`) are in
+[Formal model](20261224-formal-model.md#design); a Model section only
+refers to them.
+
+```markdown
+## Model
+
+Quint module: `spec/quint/<name>.qnt`. Prefix: `XX`.
+
+### State
+
+| Variable | Meaning | Owner |
+
+### Actions
+
+- `name(args)`: who does it, the guard, and the effect.
+
+### Environment
+
+Which of FM1 to FM7 and AS1 to AS6 apply, and anything this plan adds.
+
+### Invariants
+
+- **XX-I1 `quintName`.** The property in one or two sentences.
+
+### Liveness
+
+- **XX-L1 `quintName`** (F1, F2). The property.
+
+### Witnesses
+
+- **XX-W1 `quintName`.** A good state the model must reach.
+
+### Scenarios
+
+| ID | Acceptance item | Checked by |
+
+### Not modeled
+
+What the acceptance list checks only by integration tests.
+```
+
+Owner is one of GitHub, instance durable, instance volatile, machine file,
+or session. A guard names only state the actor can read. IDs never change
+meaning; a removed property keeps its ID unused.
+
 ## List all plans
 
 ```bash

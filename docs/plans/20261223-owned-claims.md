@@ -2,7 +2,7 @@
 title: Owned claims
 summary: Every task belongs to one named instance, so several dispatchers can serve one repository without taking the same ticket or landing against each other.
 status: approved
-updated: 2026-12-23
+updated: 2026-12-24
 part_of: 20261222-dispatcher-target-architecture.md
 requires:
   - 20261222-settings-layers-and-setup.md
@@ -82,8 +82,12 @@ repository can read them.
    the instance's name.
 4. Create the worktree and start the agent.
 
-The claim is removed when the task ends. A failure in steps 3 and 4 follows the retry
-rule and keeps the claim.
+When the task ends, its owner marks the claim `ended` with a conditional
+update and keeps the number of the last attempt in it. The ref is not
+deleted. A later claim of the same issue is a conditional update of that
+`ended` record, and takes the next attempt number. Step 2 then means: create
+the ref, or update it from `ended`. A failure in steps 3 and 4 follows the
+retry rule and keeps the claim.
 
 On start, an instance continues only the tasks whose claim names it, within its limit.
 The label alone never makes a task its own.
@@ -102,8 +106,13 @@ can be lost there.
 
 An instance updates its record every hour while it runs. After a day without an update,
 the general instance, or any other when that one is silent, marks the open tasks of the
-silent one with `needs-input` and says so once in a comment. A paused service still
-updates its record.
+silent one with `needs-input` and says so once in a comment. Several instances
+may notice the same silence, so the notice is first recorded on the claim with a
+conditional update. Only the instance whose update succeeds comments. The
+notice names the silent instance and the time of its last update, which
+together identify one silence period. The notice stays on the claim when the claim ends and when a new claim updates the
+`ended` record, so one silence period gets one comment per task even if the
+task is released and claimed again. A paused service still updates its record.
 
 A repository user with write access can leave the task waiting or transfer it:
 
@@ -118,13 +127,21 @@ A repository user with write access can leave the task waiting or transfer it:
 1. Register `/transfer` once by command ID. Conditionally replace the
    active claim with a handover record naming the existing owner, generation,
    and requested receiver. The claim is never deleted. Competing requests
-   for that generation do not start a second handover.
+   for that generation do not start a second handover. A request that
+   names an instance without a record is refused with a reason. A handover
+   to an instance that is silent stays pending while it is silent.
 2. Before shared task writes, workers register their operation against the
    active claim generation using the same conditional update. A handover
    blocks new operations by the old owner and invalidates queued work that
    has not acquired permission to execute. Reconcile already registered
    writes against GitHub before clearing them; a stale observation or a
-   timeout by itself does not prove that a write did not happen.
+   timeout by itself does not prove that a write did not happen. A request
+   without an answer can still take effect later. A registered write
+   counts as settled only when its sender got a definite answer, or when
+   the write is conditional on a value that has changed since, such as an
+   expected claim version or head, so it can no longer take effect. A
+   plain write without an answer from a silent owner keeps the handover
+   pending, and the operator decides.
 3. If reachable, the old instance stops its run and records the last safe
    GitHub checkpoint. If silent, use the last confirmed checkpoint only
    when no remote operation is unresolved. Preserve the current phase and
@@ -182,6 +199,165 @@ one it asks which labels it takes, and whether to move the general, landing, or 
 role. `fedor tune check` finds roles without a holder and labels that do not exist.
 Removing an instance ends or transfers its tasks first, and moves its roles.
 
+## Model
+
+Quint module: `spec/quint/claims.qnt`. Prefix: `OC`. Bounds: three
+instances on two machines, three tasks, one writer and one triage user.
+
+### State
+
+| Variable                | Meaning                                                                                       | Owner              |
+| ----------------------- | --------------------------------------------------------------------------------------------- | ------------------ |
+| `claim[t]`              | Absent; `ended` with the last attempt; or owner, attempt, generation, phase, policy, checkpoint, `ops`, `handover`, `readyToLand`, silence notice | GitHub (ref) |
+| `claim[t].ops`          | Registered writes: op id, generation, kind (publish, land, cleanup, labels), result known or not | GitHub (ref)    |
+| `claim[t].handover`     | None, or from, to, generation, command id                                                     | GitHub (ref)       |
+| `instanceRec[i]`        | Labels taken, general or not, last active time                                                | GitHub (ref)       |
+| `role[r]`               | Holder of `landing`, `general`, `ingress`                                                     | GitHub (ref)       |
+| `issue[t]`              | Open or closed, labels, start signal, comments with author                                    | GitHub             |
+| `remoteHead[t]`         | Head of the attempt's branch, and saved rescue branches                                       | GitHub             |
+| `owned[i]`              | Tasks the instance believes it owns, each with the generation it last read                    | Instance durable   |
+| `unpushed[i][t]`        | Shas in the instance's worktree that are not on GitHub                                        | Instance durable   |
+| `up[i]`                 | The service runs                                                                               | Environment        |
+| `chatHeld[t]`           | A person holds the task in a chat                                                             | Instance durable   |
+| `queue`                 | Landing entries: task, sha, generation; and the current batch with its reservations           | Landing instance durable |
+| `appliedWrites`         | History: every dispatcher write GitHub applied, with task, instance, and generation           | Model only         |
+
+### Actions
+
+- `claim(i, t)`: `i` is up, `t` is ready and fits `i`, `i` is under its
+  limit. Creates `claim[t]` with owner `i`, generation 0, and attempt 1
+  (AS1), or updates an `ended` record to the next attempt (AS2). Fails when
+  another instance created or updated it first.
+- `announce(i, t)`: owner only. Sets the claim label, removes the start
+  label, and comments with the name. A separate step, so a crash can fall
+  between `claim` and `announce`.
+- `provision(i, t)`: owner only, after `announce`. Creates the worktree and
+  starts a session.
+- `heartbeat(i)`: up, paused or not. Updates `instanceRec[i]`.
+- `markSilent(j, i)`: `j` is general and up, or any up instance when the
+  general one is silent. For each open task of `i` after a day of silence,
+  records the notice on `claim[t]` with AS2, and only if that succeeds sets
+  `needs-input` and comments.
+- `returnFromSilence(i)`: removes the mark from its own tasks and continues.
+- `requestTransfer(u, t, to, cmd)`: `u` has write access and `to` has a
+  record. Registers `cmd` once. Updates `claim[t]` with AS2 from no handover
+  to a handover of the current generation. Refused with a reason when `to`
+  has no record.
+- `registerOp(i, t, op)`: updates `claim[t]` with AS2, guarded by owner
+  `i`, the generation `i` holds, and no handover.
+- `sendOp(i, t, op)`: sends the write. Its effect follows FM2.
+- `settleOp(x, t, op)`: removes `op` from `ops` only when its sender got a
+  definite answer, or `op` is conditional on a value that has changed so it
+  can no longer take effect.
+- `checkpoint(i, t)`: the old owner, if up, stops its session and records
+  the confirmed remote head, phase, and policy.
+- `commitHandover(x, t)`: `ops` is empty, a checkpoint is confirmed, and
+  the handover is still the one recorded. Updates `claim[t]` with AS2 to
+  owner `to`, generation plus one, no handover.
+- `abortHandover(x, t)`: only if no commit happened and `ops` is empty.
+  Restores the old owner at the same generation.
+- `receiverStart(to, t)`: reads a committed record that names `to`, and the
+  task is not chat-held.
+- `staleOwnerReturns(i, t)`: `i` reads a generation newer than its own.
+  Stops its session, pushes `unpushed[i][t]` to a rescue branch, links it.
+- `markReadyToLand(i, t, sha)`: owner; updates `claim[t].readyToLand`.
+- `enqueue(l, t)`: `l` holds `landing`; `readyToLand` is current and the PR
+  is not draft. The entry records the generation.
+- `reserve(l, batch, t)`: one AS2 update per member.
+- `landWrite(l, batch)`: every member reserved at its current generation.
+- `releaseClaim(i, t)`: task ended; marks `claim[t]` `ended` with AS2
+  against the generation `i` holds, and keeps the last attempt number.
+  `claim` then also accepts an `ended` record and takes the next attempt.
+
+### Environment
+
+FM1 to FM7, AS1, AS2. People act only through comments, labels, and
+`/transfer`; their other actions are in the other modules.
+
+### Invariants
+
+- **OC-I1 `ownerMatchesClaim`.** If an instance holds task `t` at
+  generation `g` and `claim[t]` has generation `g`, the claim names that
+  instance.
+- **OC-I2 `noStaleWrite`.** GitHub never applies a dispatcher write for
+  `t` whose generation is older than the claim generation at the moment it
+  is applied.
+- **OC-I3 `receiverWaitsForCommit`.** The receiver starts no session and
+  sends no write for `t` before the committed record names it.
+- **OC-I4 `noUnclaimedInterval`.** From the first claim until the task
+  ends, `claim[t]` exists and is not `ended`. Once created, `claim[t]` is
+  never absent.
+- **OC-I15 `attemptsGrow`.** Each new claim of an issue has a higher attempt
+  number than every earlier one.
+- **OC-I16 `oneSilenceNotice`.** At most one comment per task and silence
+  period says that its instance is silent.
+- **OC-I5 `oneCommitPerGeneration`.** At most one handover commits for each
+  generation, and each commit raises the generation by exactly one.
+- **OC-I6 `labelNeverOwns`.** An instance acts on `t` only when the claim
+  names it. The claim label alone gives nothing.
+- **OC-I7 `silenceNeverTransfers`.** The owner changes only through
+  `commitHandover` after a `/transfer` from a user with write access.
+- **OC-I8 `staleOwnerKeepsWork`.** After a commit, the old owner's
+  unpushed shas end on a rescue branch, and it never moves the new owner's
+  head or PR.
+- **OC-I9 `batchAllOrNothing`.** A landing write is sent only when every
+  member holds a reservation at its current generation. If a member's
+  generation changed before all reservations were recorded, none is sent.
+- **OC-I10 `oneLander`.** Only the holder of `landing` sends landing writes.
+- **OC-I11 `checkpointCarriesPolicy`.** After a commit, the task's phase and
+  policy version equal those in the checkpoint.
+- **OC-I12 `chatHeldNotLaunched`.** No receiver starts a session for a
+  chat-held task.
+- **OC-I13 `oneIngress`.** Only the holder of `ingress` runs collectors.
+- **OC-I14 `ticketsGoWhereTheyFit`.** A ticket with an instance's label is
+  claimed by an instance that takes the label, or by the general one when
+  every instance that takes it has been silent for a day. A ticket without
+  such a label is claimed only by the general one.
+
+### Liveness
+
+- **OC-L1 `readyTicketClaimed`** (F1, F2). A ready ticket that fits an up
+  instance with free capacity is eventually claimed.
+- **OC-L2 `handoverResolves`** (F1, F2). A handover whose old owner is up
+  eventually commits or aborts. With a silent owner it resolves when no op
+  is unsettled.
+- **OC-L3 `silentTasksMarked`** (F1, F2). The open tasks of an instance
+  silent for a day eventually have `needs-input`, when another instance is
+  up.
+
+### Witnesses
+
+- **OC-W1 `transferCompletes`.** A task changes owner and the receiver
+  publishes.
+- **OC-W2 `batchLands`.** A batch with members of two owners lands.
+
+### Scenarios
+
+| ID     | Acceptance item                                                    | Checked by           |
+| ------ | ------------------------------------------------------------------ | -------------------- |
+| OC-S1  | Two instances, 20 ready tickets, each claimed once                 | Test with three tasks; OC-I1, OC-I4 |
+| OC-S2  | The comment names the instance; claiming removes the start label   | Test                 |
+| OC-S3  | An empty registry adopts nothing                                   | OC-I6                |
+| OC-S4  | A specialist's label goes to the specialist, the rest to general   | Test; OC-I14         |
+| OC-S5  | A day of silence gives `needs-input`; nobody else starts the tasks | Test; OC-L3, OC-I7   |
+| OC-S6  | After `/transfer` the receiver continues; the old one keeps its work on a branch | Test; OC-I8 |
+| OC-S7  | Concurrent transfers give one owner, no unclaimed interval         | OC-I5, OC-I4, OC-I3  |
+| OC-S8  | A transfer interrupted before and after commit                     | Tests with a crash at each step; OC-I2 |
+| OC-S9  | An unsettled old write keeps the handover pending; a silent owner without writes transfers from the checkpoint | Two tests |
+| OC-S10 | A member's generation changes before all reservations              | OC-I9                |
+| OC-S11 | Transfer during an SDLC change keeps the phase policy              | Test; OC-I11, SL-I1  |
+| OC-S12 | A writer who is not the owner transfers; a triage user cannot      | Test                 |
+| OC-S13 | Both instances land through one queue; a failure returns to its owner | Test; OC-I10      |
+| OC-S14 | One instance works as before                                       | Test with one general instance |
+| OC-S15 | A silent owner releases a task and claims it again within one silence period; no second notice | Test; OC-I16 |
+| OC-S16 | A handover to an instance that is up but silent stays pending until it updates its record | Test; OC-I3 |
+
+### Not modeled
+
+Refs or branches as the storage (AS1 and AS2 stand for both), whether refs
+start CI or appear in branch lists, what records contain, setup and
+`fedor tune check`.
+
 ## Steps
 
 - [ ] Try the refs on GitHub: creation by two clients at once, conflicting updates,
@@ -220,6 +396,10 @@ Removing an instance ends or transfers its tasks first, and moves its roles.
       duplicates the transfer nor allows a stale worker to publish or land.
 - [ ] An unresolved old write keeps the handover pending. A silent owner
       without outstanding writes transfers from the last confirmed checkpoint.
+- [ ] A task released and claimed again during one silence period of its
+      owner gets one silence comment, not two.
+- [ ] A handover to an instance that runs but has not updated its record for
+      a day stays pending until that instance updates its record.
 - [ ] If a member changes claim generation before all batch reservations are
       recorded, no landing write is sent.
 - [ ] Transferring a task in a running phase while the SDLC changes preserves
@@ -245,3 +425,10 @@ Removing an instance ends or transfers its tasks first, and moves its roles.
   specified recovery for a batch that has reserved only some of its claims.
 - 2026-12-23: User documentation says the start label is removed when a task
   is claimed. This plan now states that.
+- 2026-12-24: Added the Model section for the Quint model. Goal and scope
+  are unchanged. The operator settled four points the model needed: a
+  registered write without an answer is settled only by a definite answer
+  or a changed condition; a transfer to an unknown instance is refused and
+  one to a silent instance waits; an ended claim stays as an `ended` record
+  with its last attempt; and one conditional update decides who posts the
+  silence notice. The plan stays approved.

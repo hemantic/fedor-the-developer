@@ -15,10 +15,13 @@
     "typecheck": "npm run typecheck -w @fedor/core -w @fedor/dispatch -w @fedor/intake",
     "lint": "eslint \"packages/*/src/**/*.{js,ts}\" \"packages/*/lib/**/*.{js,ts}\" \"packages/*/cli.js\" \"packages/*/run-agent*.js\" \"packages/*/provision-job.js\"",
     "lint:fix": "npm run lint -- --fix",
+    "spec:test": "for f in spec/quint/tests/*_test.qnt; do quint test \"$f\" || exit 1; done",
+    "spec:run": "quint run spec/quint/tests/claims_test.qnt --invariant=allInvariants --max-samples=3000 --max-steps=100 --verbosity=1 && ! quint run spec/quint/tests/claims_test.qnt --invariant=transferCompletesNever --max-samples=3000 --max-steps=100 --verbosity=0 2>/dev/null",
     "format": "prettier --write \"packages/**/*.{js,ts,json,md}\" \"defaults/**/*\" \"skills/**/*.md\" \"*.md\" \"*.json\" \"*.yml\"",
     "format:check": "prettier --check \"packages/**/*.{js,ts,json,md}\" \"defaults/**/*\" \"skills/**/*.md\" \"*.md\" \"*.json\" \"*.yml\""
   },
   "devDependencies": {
+    "@informalsystems/quint": "^0.35.1",
     "@types/node": "^22.15.0",
     "eslint": "^9.25.0",
     "prettier": "^3.5.3",

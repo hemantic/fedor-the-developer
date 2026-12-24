@@ -38,6 +38,7 @@ repository. Examples use generic names such as `example-app`.
 | System docs                                 | `README.md`, `AGENTS.md`, `docs/` |
 | Plans                                       | `docs/plans/`                     |
 | Decisions                                   | `docs/decisions/`                 |
+| Formal model (Quint)                        | `spec/quint/`                     |
 
 Project SDLC for a consumer app lives in that app's repository: its
 `AGENTS.md`, labels, CI, and process skills. Do not copy those files into
@@ -93,6 +94,9 @@ grep -E '^(summary|status):' docs/decisions/2*.md docs/plans/2*.md
   is not approval to carry it out.
 - Set `in_progress` when work starts. Update the steps, `Progress`, and
   `updated` in the same pull request as the work they describe.
+- A plan with a `## Model` section is the specification for the Quint
+  model. A change to the behavior it describes updates that section in the
+  same pull request. Do not take model state or actions from the code.
 - Set `done` only after checking every acceptance criterion. If something was
   left out, say so in the plan.
 - If the work shows that the plan is wrong, update the plan before continuing.

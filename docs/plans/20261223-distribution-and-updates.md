@@ -210,6 +210,130 @@ presentation is outside this plan.
 Setup records where it put the skills. An update replaces them there. A skill that the
 operator has changed is left alone, and the status says so.
 
+## Model
+
+Quint module: `spec/quint/update.qnt`. Prefix: `DU`. Bounds: one machine,
+two services (dispatch and collector), versions old and new, one live
+session, two tasks, verification limit 2 steps and 2 failed starts.
+
+### State
+
+| Variable          | Meaning                                                                                      | Owner            |
+| ----------------- | -------------------------------------------------------------------------------------------- | ---------------- |
+| `installed`       | Installed versions; `current`, `previous`, `pin`, `skipped`                                  | Machine file     |
+| `releases`        | Published versions, publish time, withdrawn or not                                           | GitHub           |
+| `txn`             | `none`, or old, new, expected services, and step: `prepared`, `barrier`, `switched`, `verifying`, `committed`, `rollingBack` | Machine file |
+| `barrier`         | Dispatcher writes on the machine are paused                                                  | Machine file     |
+| `service[s]`      | `running`, `stopped`, `paused`, or `disabled`; version; mode `normal` or `verify`; failed starts | Machine file |
+| `inFlight`        | Writes sent and not settled, with their task and generation (OC `ops`)                       | Instance durable |
+| `session[x]`      | Live or ended; starting version; recovery handle; task, attempt, generation, phase, policy  | Session and instance durable |
+| `results`         | Durable outcomes not yet consumed                                                            | Instance durable |
+| `stateFormat[v]`  | Local state migrated for version `v`, beside the old one                                     | Instance durable |
+| `blockedScope`    | Tasks whose writes stay paused until they are reconciled                                     | Instance durable |
+| `mutations`       | History: each write with the version of the service that sent it                             | Model only       |
+
+### Actions
+
+- `check`: one checker under AS3 chooses an eligible release: published
+  longer ago than the delay, not withdrawn, not skipped, not past a pin.
+- `prepare`: installs the release beside the current one and records the
+  transaction.
+- `raiseBarrier`: stops new launches, publishes, claims, landing, Ingress,
+  and cleanup.
+- `settleInFlight`: each in-flight write finishes or is recorded as unknown.
+- `migrate`, `switch`: prepares state for the new version without replacing
+  the old, activates the new version in `verify` mode, restarts only the
+  services that were running.
+- `verifyTick(s)`: a read-only recovery tick: opens state, recognizes live
+  sessions and unconsumed results. Fails locally, or meets an outside
+  outage, which is not a failure.
+- `commit`: all participating services verified; the barrier is lowered.
+- `rollback`: after the verification limit or the failed-start limit;
+  returns to the previous version and compatible state, and adds the new
+  version to `skipped`.
+- `crash`, `recover`: a crash at any step; recovery resumes or unwinds the
+  recorded transaction before any write.
+- `sessionEnds(x)`: writes a durable result both versions can read.
+- `consume(x)`: reads a result once; an unfinished one goes through the
+  draft rule.
+- `reboot`: ends local sessions; a retry waits until the old run is known to
+  have ended.
+- `personMerge(t)`, `withdraw(v)`, `manualDowngrade(v)`, `autoupdate(on)`.
+
+### Environment
+
+FM1, FM2, FM4, FM5, AS3. The claims, policy, and landing modules give the
+task state that the transaction must preserve.
+
+### Invariants
+
+- **DU-I1 `oneMutatingVersion`.** At any step, at most one version sends
+  dispatcher writes on the machine, and none does between `raiseBarrier`
+  and `commit` or the end of `rollback`.
+- **DU-I2 `barrierHolds`.** While the barrier is up, no launch, claim,
+  publish, landing, Ingress, or cleanup write starts.
+- **DU-I3 `sessionsSurvive`.** No transaction step ends a live session, and
+  no restart starts a second writer in its worktree.
+- **DU-I4 `resultConsumedOnce`.** Each durable result is consumed exactly
+  once, across a switch and a rollback.
+- **DU-I5 `workIsNotRolledBack`.** A rollback changes only the executable and
+  local service state; worktrees, branches, PRs, and claims are untouched.
+- **DU-I6 `failedReleaseSkipped`.** A version left by rollback or
+  `--back` is not installed again automatically.
+- **DU-I7 `withdrawnNotInstalled`.** A release withdrawn within its delay is
+  never installed.
+- **DU-I8 `serviceStatePreserved`.** A disabled service stays disabled and a
+  paused one stays paused through the switch and rollback.
+- **DU-I9 `retryAfterRebootWaits`.** An interrupted run is retried only
+  after the old run is known to have ended.
+- **DU-I10 `taskStatePreserved`.** A switch or rollback keeps each task's
+  attempt, generation, phase, policy, and pending handover.
+- **DU-I11 `unreconciledStaysPaused`.** Writes for a task in `blockedScope`
+  stay paused until it is reconciled.
+- **DU-I12 `newerFormatIsReadOnly`.** An instance that meets a shared record
+  of a newer format changes nothing there and claims no new ticket.
+- **DU-I13 `downgradeKeepsProgress`.** A manual downgrade either keeps
+  every result and write accepted since activation, or is refused and
+  leaves the current version active.
+- **DU-I14 `noDuplicateAfterRecovery`.** Recovery publishes no result twice
+  and retries no merged work.
+
+### Liveness
+
+- **DU-L1 `transactionEnds`** (F1, F4). Every transaction eventually commits
+  or rolls back.
+- **DU-L2 `releaseArrives`** (F1, F2, F4). With automatic updates on, an
+  eligible release is eventually current.
+
+### Witnesses
+
+- **DU-W1 `upgradeWithLiveSession`.** A session that started on the old
+  version ends after the switch, and its result is published.
+- **DU-W2 `rollbackCompletes`.** A release that cannot verify is rolled
+  back and work continues.
+
+### Scenarios
+
+| ID     | Acceptance item                                                   | Checked by          |
+| ------ | ----------------------------------------------------------------- | ------------------- |
+| DU-S1  | A new release arrives after the delay and all services run it     | Test; DU-L2         |
+| DU-S2  | Dispatch and collector switch in one transaction; disabled and paused stay so; an uncertain collector write makes no duplicate issue | Test; DU-I8 |
+| DU-S3  | A session running during the update finishes and is published     | DU-W1               |
+| DU-S4  | A restart frees no live place and starts no second writer; after a reboot the run waits | DU-I3, DU-I9, ML-I3 |
+| DU-S5  | A release that cannot verify rolls back; a result and a person's merge during verification are both kept | Test; DU-I14 |
+| DU-S6  | A crash before or after activation leaves one mutating version    | Tests with a crash at each step; DU-I1 |
+| DU-S7  | A manual downgrade keeps progress or is refused                  | DU-I13              |
+| DU-S8  | A pending transfer and the phase policy survive; a late unfinished outcome is consumed once, as a draft | DU-I10, DU-I4, SW-I8 |
+| DU-S9  | A withdrawn release is not installed                              | DU-I7               |
+| DU-S10 | With GitHub unreachable, services keep running their version      | Test                |
+| DU-S11 | After `--back`, the left version is not installed again           | DU-I6               |
+| DU-S12 | Two machines with different versions do not damage claims         | DU-I12, OC-I2       |
+
+### Not modeled
+
+Archives, attestation, the bundled Node, the starter, operating system
+units, settings renames, skill files, and the release workflow.
+
 ## Steps
 
 - [ ] Try on both systems whether agents survive a restart of the service, and set the units
@@ -301,3 +425,5 @@ operator has changed is left alone, and the status says so.
   approved.
 - 2026-12-24: The install command forwards flags to `fedor init`. The
   plan stays approved.
+- 2026-12-24: Added the Model section for the Quint model. Goal and scope
+  are unchanged. The plan stays approved.

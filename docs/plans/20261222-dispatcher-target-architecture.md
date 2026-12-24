@@ -337,3 +337,10 @@ still owns the retry rule and the `blocked` mark.
 - 2026-12-24: The operator approved
   [Prometheus metrics](20261224-prometheus-metrics.md). Work has not
   started. The umbrella stays approved.
+- 2026-12-24: The operator chose Quint for a formal model of the algorithm
+  and made the plans its specification, recorded in
+  [Plans are the specification](../decisions/20261224-plans-are-the-specification-for-quint.md).
+  Stages 0, 1, 2, 3, 4, 5, 9, 10, and 11 got a Model section. The shared
+  part and the cross-stage properties are in
+  [Formal model](20261224-formal-model.md), which stays `draft`. The
+  umbrella stays approved.

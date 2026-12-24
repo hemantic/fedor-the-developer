@@ -510,10 +510,103 @@ it does not reselect the phase's policy.
 ### When labels disappear
 
 The service checks its configured labels on each heartbeat. If one is missing, it
-stops claiming and stops moving tasks. Running sessions may finish, and their
-results stay in the worktrees. The operator is told which labels are missing. Work
+stops claiming and stops moving tasks between phases. Running sessions may finish,
+and their results stay in the worktrees. Finishing and saving the work of a closed
+issue continue. The operator is told which labels are missing. Work
 continues once the labels are back or the settings are changed. A failed request
 to GitHub does not count as a missing label.
+
+## Model
+
+Quint module: `spec/quint/policy.qnt`. Prefix: `SL`. Only the rules that
+decide behavior at run time are modeled: SDLC versions at phase
+boundaries, missing labels, and the minimal setup authorization. Bounds:
+three edits of the process pair, two tasks, phases `plan`, `implement`,
+`review`, `landing`.
+
+### State
+
+| Variable           | Meaning                                                                                  | Owner            |
+| ------------------ | ---------------------------------------------------------------------------------------- | ---------------- |
+| `pair`             | Revisions of `SDLC.md` and `.fedor/` on the base branch, in the order they arrived       | GitHub           |
+| `validation[r]`    | For revision `r`: `pending`, `valid`, `invalid`, or `mismatch(sentence, setting)`         | Instance durable |
+| `active`           | The active policy version                                                                 | Instance durable |
+| `snapshots`        | Retained policy versions                                                                  | Instance durable |
+| `task[t]`          | Phase, the policy version saved at entry, and whether its session was launched           | Instance durable |
+| `labels`           | Configured labels that exist on GitHub, or `unknown` after a failed request              | GitHub           |
+| `halted`           | Claiming and phase changes are stopped because a label is missing                        | Instance volatile |
+| `authorization`    | Minimal setup authorization: absent, recorded, consumed                                  | GitHub repository identity, durable |
+
+### Actions
+
+- `edit(r)`: a merge to the base branch changes the pair.
+- `validate(r)`: the script check and the agent comparison end, at any
+  later step, with a result for exactly revision `r`.
+- `activate(r)`: `r` is valid, it is the newest revision with a result, and
+  no later revision was activated.
+- `enterPhase(t, p)`: saves `active` with the phase before launching work.
+  If the new policy requires moving incompatible work, such as retargeting
+  an open PR, the task keeps its state and reports why.
+- `retry(t)`, `restart`: read the saved version and never reselect it.
+- `release(v)`: drops a snapshot that no task references.
+- `labelDeleted(l)`, `labelRestored(l)`, `labelReadFails`: the environment.
+- `setupMinimal(u)`: an explicit choice by a writer records the
+  authorization. `setupRerun` and any other path record nothing.
+
+### Environment
+
+FM1, FM2, FM4, FM6. Agent comparisons can finish in any order.
+
+### Invariants
+
+- **SL-I1 `phaseKeepsVersion`.** A task in a phase uses the version saved
+  at entry, through retries, restarts, transfers, and version switches.
+- **SL-I2 `newWorkGetsActive`.** A task entering its first phase saves the
+  version active at that step.
+- **SL-I3 `onlyValidPairsActive`.** `active` is always a valid pair.
+  Pending, invalid, and mismatched revisions never become active.
+- **SL-I4 `lateResultCannotActivate`.** A result for revision `r` never
+  activates `r` after a later revision was activated, and never activates a
+  later revision.
+- **SL-I5 `referencedSnapshotKept`.** Every version saved on a task is in
+  `snapshots`.
+- **SL-I6 `boundaryRevalidates`.** On entry to a phase, evidence is checked
+  against the new version. Work that would have to move is kept with a
+  reason and does not enter.
+- **SL-I7 `policySavedBeforeLaunch`.** No session of a phase starts before
+  that phase's version is saved.
+- **SL-I8 `missingLabelHalts`.** While a configured label is missing, no
+  ticket is claimed and no task changes phase. A failed request alone does
+  not halt. Finishing and saving the work of a closed issue are not halted.
+- **SL-I9 `authorizationOnlyByChoice`.** The authorization is recorded only
+  by an explicit minimal choice, at most once per repository identity.
+
+### Liveness
+
+- **SL-L1 `labelsBackResume`** (F1, F2). After the labels are restored,
+  claiming and phase changes resume.
+- **SL-L2 `validPairActivates`** (F1). The newest valid revision eventually
+  becomes active when no newer one arrives.
+
+### Witnesses
+
+- **SL-W1 `twoVersionsRunTogether`.** One task finishes a phase under the
+  old version while a new task runs under the new one.
+
+### Scenarios
+
+| ID    | Acceptance item                                                     | Checked by          |
+| ----- | ------------------------------------------------------------------- | ------------------- |
+| SL-S1 | Only an explicit minimal choice records the authorization           | SL-I9               |
+| SL-S2 | Deleting a label stops the service; restoring it resumes and loses nothing | Test; SL-I8, SL-L1 |
+| SL-S3 | A contradicting `SDLC.md` keeps the last matched pair               | SL-I3               |
+| SL-S4 | A change during a phase: new units get it, a retry keeps the saved one after restart, the next phase checks the new one | Test; SL-I1, SL-I2, SL-W1 |
+| SL-S5 | Two edits during validation: a late result for the first does not win | SL-I4             |
+
+### Not modeled
+
+Setup dialogs, the content of `SDLC.md` and `.fedor/`, the label names, the
+instance directory and its files, and how the comparison of meaning works.
 
 ## Steps
 
@@ -705,3 +798,8 @@ to GitHub does not count as a missing label.
   and   is not yet tried. The plan stays approved.
 - 2026-12-24: The dev server belongs to the application, so `devCommand`
   and `stopDevCommand` leave `.fedor/project.json`. The plan stays approved.
+- 2026-12-24: Added the Model section for the Quint model, covering SDLC
+  versions at phase boundaries, missing labels, and the minimal setup
+  authorization. Goal and scope are unchanged. The operator settled that a
+  missing label stops claiming and phase changes, while finishing and saving
+  the work of a closed issue continue. The plan stays approved.

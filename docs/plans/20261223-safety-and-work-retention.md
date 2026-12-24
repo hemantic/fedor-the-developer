@@ -76,8 +76,9 @@ waiting states without a limit (stage 2), and who owns a claim (stage 3).
 ### Who can direct an agent
 
 One function answers whether a GitHub user has write access. It asks GitHub and keeps
-the answer for a short time. When GitHub does not answer, the command waits for the
-next tick.
+the answer for a time set in the instance settings. Within that time, a command from
+a user whose access was just removed can still have effect; this is accepted. When
+GitHub does not answer, the command waits for the next tick.
 
 - **Start and instructions.** Any user with write access may use the configured
   start command or label, or direct the task, including after a transfer. They do
@@ -166,6 +167,118 @@ path may act on a draft.
 It is removed, together with the rollback that Grafana alerts can start, because
 [deployment belongs to the repository](../decisions/20261223-tools-and-deployment-belong-to-the-repository.md).
 
+## Model
+
+Quint module: `spec/quint/safety.qnt`. Prefix: `SW`. Bounds: two tasks,
+two attempts each, one writer, one triage user, one user without access.
+
+### State
+
+| Variable               | Meaning                                                                                 | Owner            |
+| ---------------------- | --------------------------------------------------------------------------------------- | ---------------- |
+| `access[u]`            | Current access of each user; can change at any time                                     | GitHub           |
+| `accessCache[u]`       | The last answer and its time; valid for `accessTtl`, the instance setting               | Instance volatile |
+| `labelSetter[t][l]`    | Who set `go`, `land`, or `approved` last                                                | GitHub           |
+| `comments[t]`          | Comments and inline review comments: author, kind (command or free text), id            | GitHub           |
+| `issueText[t]`         | Current title and text, with the author of each edit                                    | GitHub           |
+| `storedText[t][a]`     | The approved text of attempt `a`                                                        | Instance durable |
+| `attempt[t]`           | Current attempt number; each has its own branch, worktree, and PR                       | Instance durable |
+| `worktree[t][a]`       | `absent`, `present(dirty, localShas)`, or `asideDamaged`                                | Machine          |
+| `remote`               | Branches and their reachable shas                                                       | GitHub           |
+| `pr[t][a]`             | Head, draft, state                                                                      | GitHub           |
+| `finished[t][a]`       | Sha marked finished by an explicit success, or none                                     | Instance durable |
+| `session[t]`           | Live or ended                                                                           | Session          |
+| `produced`             | History: every sha any session created                                                  | Model only       |
+| `prompts`              | History: every prompt with the text it carried                                          | Model only       |
+
+### Actions
+
+- `comment(u, t, c)`, `setLabel(u, t, l)`, `editText(u, t)`: people (FM6).
+- `checkAccess(u)`: asks GitHub, or uses the cache within `accessTtl`. With
+  GitHub unreachable it gives no answer and the command waits.
+- `applyCommand(t, c)`, `applyLabel(t, l)`, `passRemark(t, c)`: only when
+  the author or setter has write access by `checkAccess`.
+- `claimAttempt(t)`: a new attempt with its own branch and worktree, and
+  the issue text as it was at the start signal.
+- `agentCommit(t)`: adds a sha to the worktree.
+- `runEnds(t, outcome)`: outcome is `done`, other, none, or invalid.
+- `publishUnfinished(t)`: if a PR exists, confirm or set draft first; if
+  that fails, push to a separate saved branch, or keep the worktree.
+- `closeIssue(u, t)`, `reopen(u, t)`: people.
+- `finish(t)`: the one function, as five separate steps: stop and wait for
+  the session; commit uncommitted changes, treating an unknown git status as
+  dirty; push unless already in the base; remove the worktree and phase
+  labels; delete the branch only when merged.
+- `damageWorktree(t)`, `moveAside(t)`: the environment and the repair.
+
+### Environment
+
+FM1, FM2, FM4, FM5, FM6, AS6.
+
+### Invariants
+
+- **SW-I1 `onlyWritersDirect`.** Every command, label, or remark that has
+  an effect came from a user whose write access was confirmed within
+  `accessTtl`.
+- **SW-I2 `agentSeesApprovedText`.** Every prompt carries `storedText` of
+  its attempt, and `storedText` changes only by an edit of a writer.
+- **SW-I3 `strangerEditDoesNotBlock`.** An edit by a user without write
+  access changes no prompt and stops no task.
+- **SW-I4 `noWorkLost`.** Every sha in `produced` is reachable from a
+  branch on GitHub, or is in a worktree that is present or moved aside.
+- **SW-I5 `worktreeOutlivesSession`.** A worktree is removed only after its
+  session ended and its shas reached GitHub or the base.
+- **SW-I6 `branchDeletedOnlyWhenMerged`.** A branch is deleted only when its
+  head is in the base or is the head of a merged PR.
+- **SW-I7 `unknownStatusIsDirty`.** When git status fails, the worktree is
+  treated as changed.
+- **SW-I8 `unfinishedIsDraft`.** A PR whose head is not `finished` is draft.
+  A ready PR's head is never moved to an unfinished sha.
+- **SW-I9 `noOutcomeIsNotReady`.** A missing or invalid outcome never sets
+  `finished`.
+- **SW-I10 `currentAttemptOnly`.** A merged PR of an earlier attempt never
+  completes the current one.
+- **SW-I11 `reopenNeedsStart`.** A reopened issue is claimed only after a
+  start signal from a writer given after the reopening.
+- **SW-I12 `onePrPerAttempt`.** At most one open PR per attempt.
+- **SW-I13 `closedIssueStopsSession`.** After an issue is closed and
+  `finish` completed, no session of it is live.
+
+### Liveness
+
+- **SW-L1 `closedWorkReachesGitHub`** (F1, F2, F3). The work of a closed
+  issue eventually is on GitHub, and its session has ended.
+
+### Witnesses
+
+- **SW-W1 `squashMergeCleansUp`.** A squash-merged task leaves no branch
+  and no worktree.
+- **SW-W2 `secondAttemptLands`.** A reopened issue gets a second PR that
+  merges.
+
+### Scenarios
+
+| ID     | Acceptance item                                                   | Checked by      |
+| ------ | ----------------------------------------------------------------- | --------------- |
+| SW-S1  | `/land`, `/approve`, or text from a user without write access do nothing | SW-I1    |
+| SW-S2  | A writer's remark on the PR, also inline, continues the same attempt | Test         |
+| SW-S3  | `go` set by a triage user starts nothing                          | SW-I1           |
+| SW-S4  | A writer who is not the installer or assignee starts a ticket     | Test            |
+| SW-S5  | A stranger's edit after `go` does not reach the agent and blocks nothing | SW-I2, SW-I3 |
+| SW-S6  | Reopening starts nothing until the start rule is met              | SW-I11          |
+| SW-S7  | Closing during work leaves no running agent and all changes on GitHub | SW-I13, SW-L1 |
+| SW-S8  | With GitHub unreachable, closing does not remove the worktree     | SW-I5           |
+| SW-S9  | A squash-merged task is cleaned up; a commit after the merge is kept | SW-W1, SW-I6 |
+| SW-S10 | A reopened issue with a merged PR gets a new branch and a second PR | SW-W2, SW-I10 |
+| SW-S11 | A run stopped halfway makes a draft; a repeat updates it; no diff opens nothing | Test; SW-I12 |
+| SW-S12 | A failed run cannot move a ready PR's head before it is draft     | SW-I8           |
+
+### Not modeled
+
+What the GitHub requests for access and edit history return (the plan's
+first step), the marker in agent comments, and the removal of the deploy
+train.
+
 ## Steps
 
 - [ ] Try the GitHub requests for access, label authors, and the edit history of an
@@ -228,3 +341,7 @@ It is removed, together with the rollback that Grafana alerts can start, because
 - 2026-12-24: The operator dropped `ensure-triple` and `--carry`. A branch
   prepared before the first claim is one pushed for the issue. The plan
   stays approved.
+- 2026-12-24: Added the Model section for the Quint model. Goal and scope
+  are unchanged. The operator accepted that an answer about write access
+  is reused for a time set in the instance settings, and SW-I1 is stated
+  with that bound. The plan stays approved.

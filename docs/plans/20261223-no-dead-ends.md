@@ -2,7 +2,7 @@
 title: No dead ends
 summary: Every automatic wait ends by itself, by one retry rule, or with a label that calls a person, and waiting tasks do not hold up the others.
 status: approved
-updated: 2026-12-23
+updated: 2026-12-24
 part_of: 20261222-dispatcher-target-architecture.md
 requires: []
 decisions:
@@ -119,7 +119,14 @@ If the same failure returns after a reset by an agent, the problem was not solve
 the count continues from where it was. This keeps an agent from resetting itself
 forever. `/retry` from a person always starts from zero, as today.
 
-The dispatcher also resets the count by itself when the checks turn green.
+Two failures are the same when they have the same kind and the same
+fingerprint: the names of the failed checks for CI, the class of the error
+for an agent run, and the failing command for preparing the worktree or the
+checks before publishing.
+
+The dispatcher also resets counts by itself when the checks turn green: the
+counts of the CI kinds and of failed agent runs. The counts for planning and
+for preparing the worktree stay.
 
 ### CI
 
@@ -182,6 +189,147 @@ agent.
   aside, landing stops, and the status command and the log say so. The other tasks
   continue.
 
+## Model
+
+Quint module: `spec/quint/retry.qnt`. Prefix: `ND`. Bounds: three tasks,
+retry count 2 for every kind, first pause 1, longest pause 4.
+
+### State
+
+| Variable              | Meaning                                                                                      | Owner            |
+| --------------------- | -------------------------------------------------------------------------------------------- | ---------------- |
+| `count[t][k]`         | Retries used for kind `k`                                                                     | Instance durable |
+| `nextAt[t][k]`        | Time of the next retry, or none                                                               | Instance durable |
+| `lastFailure[t][k]`   | Fingerprint of the last failure: failed check names, error class, or failing command         | Instance durable |
+| `saved[t][k]`         | Count before an agent's reset, kept until a different failure or green checks                 | Instance durable |
+| `wait[t]`             | `running`, `retry`, `person(reason)`, `baseBroken(checks)`, `landing`, or `chat`             | Instance durable |
+| `harnessPause`        | Machine pause for launches: until when, and the step of the growing pause                    | Machine file     |
+| `ciRuns`              | Runs: sha, base sha, workflow, event, run and attempt ids, conclusion, provider evidence     | GitHub           |
+| `diagnosis[t]`        | `missing`, `infra`, `baseBroken`, `candidate`, `unresolved`, `green`, or `unknown`           | Instance volatile |
+| `queueFile`           | `ok`, `damaged`, or `asideAndStopped`                                                         | Instance durable |
+| `lock`                | Holder pid and start time                                                                     | Machine file     |
+
+Kinds `k`: `agentRun`, `planning`, `provision`, `prepush`, `conflict`,
+`checkFailed`, `ciInfra`, `ciMissing`, `ciUnresolved`.
+
+### Actions
+
+- `fail(t, k, fp)`: a problem of kind `k` with fingerprint `fp`. If
+  `count[t][k]` is below the limit, it grows by one and `nextAt` is
+  `now + pause(count)`, with `pause(n) = min(first * 2^(n-1), longest)`.
+  If the limit is reached, `wait[t]` becomes `person(blocked)` and one
+  comment says what was tried.
+- `newProblem(t, k2)`: the agent fixed one failure and another appeared.
+  The next run starts at once; `count[t][k2]` still grows.
+- `retryDue(t, k)`: `now >= nextAt[t][k]`; `wait[t]` becomes `running`.
+- `personRetry(u, t)`: `u` has write access. Every count of `t` becomes 0,
+  and `t` runs at once.
+- `agentRetry(t)`: keeps the counts in `saved`, sets them to 0, and runs at
+  once. A later failure with the same fingerprint restores `saved` and adds
+  one.
+- `checksGreen(t)`: resets `checkFailed`, `ciInfra`, `ciMissing`,
+  `ciUnresolved`, and `agentRun`; `planning` and `provision` stay.
+- `harnessDown`, `harnessUp`: launches pause by the growing pause; no count
+  changes.
+- `observeCi(t)`: computes `diagnosis[t]` from runs of the exact candidate
+  sha and configured workflow, and comparable base runs.
+- `baseRepaired(checks)`: the base runs of those checks pass; every task in
+  `baseBroken(checks)` gets its branch updated and runs CI again.
+- `outcome(t, o)`: the session ends with `done`, `needs_input`,
+  `no_change`, `blocked`, none, or invalid.
+- `handoff(t)`, `release(t)`: a person takes the task into a chat and gives
+  it back.
+- `publishStart(t)`, `publishEnd(t)`: publishing runs in its own process;
+  ticks go on meanwhile.
+- `damageQueue`, `crashWithLock`, `reboot`: the environment.
+
+### Environment
+
+FM1, FM2, FM4, FM5, FM6, AS3. CI results are chosen by the environment for
+each sha and base, and a run can be missing, unfinished, cancelled with or
+without a reason, or rerun.
+
+### Invariants
+
+- **ND-I1 `retriesBounded`.** `count[t][k]` never exceeds the limit of
+  `k`; reaching it puts the task in `person(blocked)`.
+- **ND-I2 `pauseBounded`.** No pause is longer than the longest pause.
+- **ND-I3 `kindsIndependent`.** A failure of kind `k` changes the count and
+  the next retry of `k` only.
+- **ND-I4 `waitingIsNotActive`.** A task in `retry`, `person`,
+  `baseBroken`, `landing`, or waiting for CI uses no place in the instance
+  limit.
+- **ND-I5 `everyWaitHasAReason`.** Every claimed task that is not running
+  is in exactly one wait, and a `person` wait has a visible reason: a label,
+  or a comment when the repository uses no labels.
+- **ND-I6 `harnessOutageIsFree`.** While the harness is unavailable, no
+  count changes.
+- **ND-I7 `agentResetDoesNotLoop`.** A failure with the same fingerprint
+  after an agent's reset continues the earlier count. The runs for one
+  fingerprint never exceed the limit plus the number of resets by people.
+- **ND-I8 `evidenceIsExact`.** A diagnosis uses only runs of the current
+  candidate sha and the configured workflow. With GitHub unreachable it is
+  `unknown`, and nothing is decided from it.
+- **ND-I9 `baseBrokenNeedsEvidence`.** `baseBroken` only with a comparable
+  base run that fails the same way.
+- **ND-I10 `cancelIsNotInfra`.** A cancellation without provider evidence
+  is not `infra`.
+- **ND-I11 `newHeadNeedsNewChecks`.** Green runs of an older head never
+  make a newer head green.
+- **ND-I12 `noChangeAsksOnce`.** `no_change` gives `needs-input`, one
+  comment, and no further run until a person acts.
+- **ND-I13 `failedPlanNeverAwaitsApproval`.** A failed or timed-out
+  planning run never enters the wait for plan approval.
+- **ND-I14 `chatKeepsItsTask`.** While a chat holds a task, no session is
+  started for it, after a CI failure or a conflict too.
+- **ND-I15 `personWaitHasNoTimeout`.** No step leaves a `person` wait or
+  closes the issue because time passed.
+- **ND-I16 `damagedQueueIsNotEmpty`.** A damaged queue file is never read
+  as an empty queue; landing stops and other tasks continue.
+- **ND-I17 `reusedPidIsNotALock`.** A lock whose pid now has another start
+  time is not held.
+
+### Liveness
+
+- **ND-L1 `noDeadEnd`** (F1, F3, F4). Every claimed task eventually runs
+  again, ends, or reaches a `person` wait.
+- **ND-L2 `baseRepairResumes`** (F1, F2). After `baseRepaired`, every task
+  that waited on those checks runs CI again without a command.
+- **ND-L3 `publishingDoesNotStall`** (F1). While one task publishes, other
+  tasks keep taking steps.
+
+### Witnesses
+
+- **ND-W1 `blockedReached`.** A task that keeps failing reaches `blocked`.
+- **ND-W2 `recoveredAfterRetry`.** A blocked task runs again after
+  `personRetry` and ends.
+
+### Scenarios
+
+| ID     | Acceptance item                                                   | Checked by               |
+| ------ | ----------------------------------------------------------------- | ------------------------ |
+| ND-S1  | CI off on the server: growing pauses, `blocked`, others claimed   | Test; ND-I4, ND-W1       |
+| ND-S2  | No pause longer than a day                                         | ND-I2                    |
+| ND-S3  | Settings of one kind do not affect others                         | ND-I3                    |
+| ND-S4  | After `fedor retry` the task runs; the same failure continues the count | Test; ND-I7        |
+| ND-S5  | A person wait is not closed and has no time limit                 | ND-I15                   |
+| ND-S6  | `main` broken: five waiting tasks do not stop claiming; all continue after repair | Test; ND-I4, ND-L2 |
+| ND-S7  | Candidate failure on a green base, base failure, and infra failure are told apart | Tests; ND-I9, ND-I10 |
+| ND-S8  | Cancellation, unreachable GitHub, or a stale run decide nothing   | ND-I8, ND-I10            |
+| ND-S9  | A new head does not reuse old green checks                        | ND-I11                   |
+| ND-S10 | `no_change`: one comment, no second run                           | ND-I12                   |
+| ND-S11 | A failed planning run never waits for approval                    | ND-I13                   |
+| ND-S12 | A chat keeps its task after a CI failure and a conflict           | ND-I14                   |
+| ND-S13 | Ten-minute checks of one task do not hold the others              | ND-L3                    |
+| ND-S14 | After a reboot the service starts without removing the lock by hand | Test; ND-I17           |
+| ND-S15 | A damaged queue file is not replaced by an empty one              | ND-I16                   |
+
+### Not modeled
+
+Which ways of starting a missing run GitHub supports (a nondeterministic
+flag), log content, the meaning of a failure for the agent, and status
+output.
+
 ## Steps
 
 - [ ] Pass exact run evidence to the slot. Test comparison against a base run,
@@ -242,3 +390,8 @@ agent.
 - 2026-12-23: User documentation names `fedor handoff` and `fedor release` for
   chat, and describes a wait for a person with no timeout. Retry and chat
   commands now use those names.
+- 2026-12-24: Added the Model section for the Quint model. Goal and scope
+  are unchanged. The operator settled what the model needed: the same
+  failure means the same kind and fingerprint, and green checks reset the
+  CI and agent-run counts but not planning or worktree preparation. The
+  plan stays approved.

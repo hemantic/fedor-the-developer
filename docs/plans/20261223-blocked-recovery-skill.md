@@ -2,7 +2,7 @@
 title: Blocked recovery skill
 summary: Give Fedor a skill that diagnoses piled-up blocked and unanswered needs-input tasks, fixes what it is allowed to fix, comments /retry when the cause is solved, and calls a person only when it cannot proceed.
 status: approved
-updated: 2026-12-23
+updated: 2026-12-24
 part_of: 20261222-dispatcher-target-architecture.md
 requires:
   - 20261223-no-dead-ends.md
@@ -118,6 +118,88 @@ The skill must not comment `/retry` on the same task in a loop.
 The skill uses the same harness and permission limits as other unattended
 sessions. It writes as the logged-in `gh` account.
 
+## Model
+
+Quint module: `spec/quint/recovery.qnt`. Prefix: `BR`. The skill's
+reasoning is not modeled: its diagnosis is a choice by the environment
+among the six results above, limited by what is true. Bounds: three tasks,
+two causes.
+
+### State
+
+| Variable           | Meaning                                                                                 | Owner            |
+| ------------------ | --------------------------------------------------------------------------------------- | ---------------- |
+| `stop[t]`          | `blocked(cause)`, `needsInput(question or cause)`, or another wait from the ND model    | Instance durable |
+| `cause[c]`         | Present or gone; where it lives: instance, repository, dispatcher, product question     | Environment      |
+| `recovery`         | Recovery sessions: the tasks and the cause each covers                                  | Session          |
+| `skillRetried[t]`  | The fingerprints for which the skill already commented `/retry`                         | GitHub           |
+| `openedIssues`     | Issues and PRs the skill opened, by cause                                               | GitHub           |
+
+### Actions
+
+- `trigger`: a task enters `blocked`, several blocked tasks share a cause,
+  or several `needs-input` tasks wait without an answer. Starts one
+  recovery session per cause; it takes a machine place (ML-I10).
+- `diagnose(x)`: picks one of the six results. The result "cause gone" is
+  possible only when the cause is gone.
+- `repairInstance(c)`: only for a cause in the instance.
+- `commentRetry(t)`: only after evidence that the cause is gone, and only
+  for a fingerprint not in `skillRetried[t]`. Acts as an agent reset (ND
+  `agentRetry`).
+- `openIssue(c)`: for a cause in the repository or the dispatcher, once per
+  cause.
+- `callPerson(t, missing)`.
+
+### Environment
+
+FM1, FM5. Causes appear and go away at any step.
+
+### Invariants
+
+- **BR-I1 `retryNeedsEvidence`.** The skill comments `/retry` only when the
+  cause is gone.
+- **BR-I2 `noRetryLoop`.** The skill comments `/retry` at most once per task
+  and fingerprint. A returning failure continues the count (ND-I7).
+- **BR-I3 `productQuestionWaits`.** A `needs-input` with a product question
+  leaves `needs-input` only by a person.
+- **BR-I4 `noForbiddenRepair`.** The skill never creates a label, never
+  edits `SDLC.md` or the operator's `AGENTS.md`, and never edits the
+  operator's checkout.
+- **BR-I5 `otherWaitsKept`.** A landing wait, a chat-held task, a GitHub
+  dependency, a missing label, and a silent instance stay in their wait.
+- **BR-I6 `oneSessionPerCause`.** Tasks with one shared cause get one
+  recovery session and at most one opened issue.
+
+### Liveness
+
+- **BR-L1 `blockedStartsRecovery`** (F1, F3). A task that enters `blocked`
+  eventually has a recovery session, without an operator comment.
+- **BR-L2 `goneCauseResumes`** (F1, F3). A blocked task whose cause is gone
+  eventually runs again.
+
+### Witnesses
+
+- **BR-W1 `sharedCauseRepairedOnce`.** Two tasks blocked by one harness
+  failure run again after one recovery.
+
+### Scenarios
+
+| ID    | Acceptance item                                                    | Checked by          |
+| ----- | ------------------------------------------------------------------ | ------------------- |
+| BR-S1 | A task entering `blocked` starts recovery without a comment        | BR-L1               |
+| BR-S2 | A pile of `needs-input` starts recovery; a product question waits  | Test; BR-I3         |
+| BR-S3 | A gone cause gives `/retry` and the task continues                 | BR-L2               |
+| BR-S4 | Several tasks with one cause are diagnosed as one                  | BR-I6, BR-W1        |
+| BR-S5 | A repository cause opens an issue                                  | Test                |
+| BR-S6 | A missing label is not recovered by creating it                    | BR-I4, BR-I5        |
+| BR-S7 | The skill edits neither `SDLC.md` nor `AGENTS.md`                  | BR-I4               |
+| BR-S8 | A failure returning after the skill's `/retry` continues the count, with no loop | BR-I2 |
+
+### Not modeled
+
+Whether a fix is "clear and safe", the content of opened issues and PRs,
+and the user documentation.
+
 ## Steps
 
 - [x] Accept
@@ -170,3 +252,5 @@ sessions. It writes as the logged-in `gh` account.
   not started: [No dead ends](20261223-no-dead-ends.md) is not `done`.
 - 2026-12-23: User documentation already describes this recovery path. The
   skill now reads `fedor why` and `fedor status`.
+- 2026-12-24: Added the Model section for the Quint model. Goal and scope
+  are unchanged. The plan stays approved.

@@ -124,6 +124,96 @@ of projects are not copied there, as today.
 
 If the account may not push there, the run stops and the status says why.
 
+## Model
+
+Quint module: `spec/quint/machine.qnt`. Prefix: `ML`. Bounds: one machine,
+three instances, machine limit 2, instance limit 2, four tasks, one
+account.
+
+### State
+
+| Variable           | Meaning                                                                                  | Owner         |
+| ------------------ | ---------------------------------------------------------------------------------------- | ------------- |
+| `limit`            | Machine limit; can be lowered at any time                                                 | Machine file  |
+| `places`           | Entries: instance, launch, kind, and `reserved` or a session with its pid and start time | Machine file  |
+| `waiting`          | Instances waiting for a place, with the time each last got one                           | Machine file  |
+| `fileState`        | `ok`, `damaged`, or `rebuilding`                                                         | Machine file  |
+| `service[i]`       | Up or down                                                                                | Environment   |
+| `session[s]`       | Live or ended; a chat session is not in `places`                                         | Session       |
+| `budget[a][api]`   | Last known remaining and reset time, per account and for GraphQL and REST                | Machine file  |
+| `ghRemaining[a][api]` | The real remaining, which people and agents also spend                                | GitHub        |
+| `ports`            | Port to task                                                                              | Machine file  |
+
+### Actions
+
+- `requestPlace(i, kind, launch)`: under AS3. Takes a free place, or joins
+  `waiting`. Started tasks of `i` go before its new tickets.
+- `startSession(i, launch)`: turns a reserved place into a session entry.
+- `endSession(s)`: the session ends.
+- `freePlace(s)`: only for a session confirmed ended. The place goes to the
+  waiting instance that got one longest ago.
+- `serviceCrash(i)`, `serviceRestart(i)`: a restart reconciles its places
+  against saved runs before freeing any.
+- `damageFile`, `rebuild`: rebuild from instance state and live sessions.
+- `lowerLimit(n)`: stops no session.
+- `ghRequest(i, api)`: records the remaining and reset time GitHub reports.
+- `rateLimited(i, api)`: records exhaustion for the account until reset.
+- `allocPort(t)`, `releasePort(t)`: under AS3, and the port is also checked
+  for a listener.
+
+### Environment
+
+FM1, FM4, FM5, FM7, AS3. Other programs can hold ports. People and agents
+spend the account's budget.
+
+### Invariants
+
+- **ML-I1 `machineLimit`.** No new place is given while the number of
+  places is at or above `limit`.
+- **ML-I2 `instanceLimit`.** An instance never holds more places than its
+  own limit.
+- **ML-I3 `placeFollowsSession`.** A place is freed only when its session
+  is confirmed ended. A service crash or restart frees nothing by itself.
+- **ML-I4 `oldestWaiterFirst`.** A freed place goes to the waiting instance
+  that got one longest ago.
+- **ML-I5 `damagedFileBlocksStarts`.** While the file is damaged or being
+  rebuilt, no session starts and none is stopped.
+- **ML-I6 `reserveStopsClaims`.** Below the reserve, no ticket is claimed;
+  started tasks continue.
+- **ML-I7 `exhaustionIsShared`.** After any instance records exhaustion for
+  an account and API, no instance of that account sends a request on that
+  API before the reset time.
+- **ML-I8 `portsUnique`.** No port is held by two tasks.
+- **ML-I9 `chatNotCounted`.** Chat sessions take no place.
+- **ML-I10 `everyKindCounts`.** Work, planning, review, queue repair,
+  self-heal, and self-improvement sessions each take a place.
+
+### Liveness
+
+- **ML-L1 `noStarvation`** (F1, F3, F4). An instance that waits for a place
+  eventually gets one.
+- **ML-L2 `fileRebuilt`** (F1). A damaged file is eventually rebuilt.
+
+### Witnesses
+
+- **ML-W1 `allInstancesServed`.** Each of three instances runs a session.
+
+### Scenarios
+
+| ID    | Acceptance item                                                     | Checked by            |
+| ----- | ------------------------------------------------------------------- | --------------------- |
+| ML-S1 | Three instances with many tickets never exceed the limit; each gets places | ML-I1, ML-L1, ML-W1 |
+| ML-S2 | After a forced stop a live session still counts; ended ones free places | Test; ML-I3       |
+| ML-S3 | Below the reserve nothing is claimed; started tasks finish          | Test; ML-I6           |
+| ML-S4 | One instance meets exhaustion; the others send nothing until reset  | ML-I7                 |
+| ML-S5 | Two dev servers started together get different ports               | ML-I8                 |
+| ML-S6 | With no override, five per machine and per instance                 | Test with default constants |
+
+### Not modeled
+
+Switching the branch of a dispatcher checkout, the self-improvement clone,
+the status output, and the Prometheus files.
+
 ## Steps
 
 - [ ] Add the shared files with their lock and rebuilding.
@@ -171,3 +261,5 @@ If the account may not push there, the run stops and the status says why.
 - 2026-12-24: The operator settled that the dev server belongs to the
   application. Ports, `ports.json`, and their step and acceptance are
   removed. The plan stays approved.
+- 2026-12-24: Added the Model section for the Quint model. Goal and scope
+  are unchanged. The plan stays approved.
