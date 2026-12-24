@@ -10,12 +10,12 @@ updated: 2026-12-24
 
 ## Context
 
-The code already keeps several harness sessions for one task
-(`packages/dispatch/lib/chats.js`): the first session of the slot is the
-primary one, and fixes for CI, prepush, and conflicts start a fresh
-session. The sessions are listed in `.dispatch/chats.json`, and the prompt
-tells the agent to read another session with `cli.js chat <id>`. The
-documents describe one session per task, and `docs/architecture.md` says
+The previous implementation already kept several harness sessions for one
+task: the first session of the slot is the primary one, and fixes for CI,
+prepush, and conflicts start a fresh session. The sessions are listed in
+`.dispatch/chats.json`, and the prompt told the agent to read another
+session with a `chat <id>` command. The documents describe one session
+per task, and `docs/architecture.md` says
 fixes resume the session. The operator settled this on 2026-12-24.
 
 ## Decision
@@ -50,7 +50,7 @@ fixes resume the session. The operator settled this on 2026-12-24.
 ## Consequences
 
 - `docs/architecture.md` must say that fixes start side sessions.
-- `cli.js chat` leaves with the old CLI. Its replacement is an internal
+- The previous `chat` command leaves with the old CLI. Its replacement is an internal
   slot entry, as [Tick is an internal detail](20261224-tick-is-internal.md)
   does for the tick.
 - [CLI harness adapters](../plans/20261223-cli-harness-adapters.md) keeps

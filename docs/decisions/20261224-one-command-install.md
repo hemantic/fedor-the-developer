@@ -19,8 +19,8 @@ agent can follow to the end.
 
 ## Decision
 
-1. **One command.** Installation is one command. It needs no Node, npm,
-   `npx`, Homebrew, or checkout of this repository. The command downloads
+1. **One command.** Installation is one command. It needs no separate runtime, package manager,
+   package runner, system package manager, or checkout of this repository. The command downloads
    the platform release, verifies it, and installs Fedor. A machine still
    uses the programs the operating system already has for HTTPS download
    and unpacking.

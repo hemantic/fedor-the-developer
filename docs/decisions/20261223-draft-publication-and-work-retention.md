@@ -3,8 +3,7 @@ title: Unfinished work is published as a draft pull request
 summary: Work may be published before it is ready to ship, but it must be a draft pull request; publishing does not authorize landing or replace saving unmerged work.
 status: accepted
 kind: product
-updated: 2026-12-23
-supersedes: 20261223-work-retention-and-new-attempts.md
+updated: 2026-12-24
 ---
 
 # Unfinished work is published as a draft pull request

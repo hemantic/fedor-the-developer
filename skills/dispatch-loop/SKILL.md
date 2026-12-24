@@ -1,16 +1,15 @@
 ---
 name: dispatch-loop
 description: >-
-  Runs the local GitHub issue dispatcher from this repo. Use when starting or
-  operating the dispatch daemon, claiming issues labeled go, calling
-  ensure-triple, or checking dispatch status.
+  Runs the local GitHub issue dispatcher. Use when starting or operating the
+  dispatch daemon, claiming issues labeled go, or checking dispatch status.
 ---
 
 # Dispatch Loop
 
 Local control plane for the target checkout. The loop is a launchd agent on
-macOS and a systemd user service on Linux, not a Cursor `/loop`. Run the
-commands below from this repo. The service sets `FEDOR_REPO_ROOT` to the
+macOS and a systemd user service on Linux, not a Cursor `/loop`. The
+service sets `FEDOR_REPO_ROOT` to the
 checkout being dispatched and, when a profile is selected, `FEDOR_CONFIG_DIR`.
 State lives under `~/.fedor/worktrees/<app>/.dispatch` unless the profile sets
 `"worktreesBase": "cursor"`, which uses `~/.cursor/worktrees/<app>/.dispatch`.
@@ -18,8 +17,7 @@ State lives under `~/.fedor/worktrees/<app>/.dispatch` unless the profile sets
 The dispatcher watches GitHub, opens slots, and starts harness sessions. It
 does not edit the project tree itself.
 
-Architecture: [docs/architecture.md](../../docs/architecture.md),
-[packages/dispatch/README.md](../../packages/dispatch/README.md).
+Architecture: [docs/architecture.md](../../docs/architecture.md).
 
 ## Prerequisites
 
@@ -32,7 +30,7 @@ Architecture: [docs/architecture.md](../../docs/architecture.md),
   CLI slug for the post-publish review. The CLI has no Astra group flag;
   this pins the current Astra model (`gpt-6-astra` is the previous one)
 - Optional: `DISPATCH_CODEX_BIN` — path to `codex` when it is not next to the
-  node that runs the daemon
+  runtime that runs the daemon
 - Optional: `DISPATCH_MAX_IN_FLIGHT` (alias `DISPATCH_MAX_SLOTS`, default `5`)
 - Optional: `DISPATCH_MAX_RESUMES` (default `4`) — per-budget cap (CI,
   prepush, conflict); CI also gets one stronger-model last chance after cap
@@ -48,47 +46,33 @@ Architecture: [docs/architecture.md](../../docs/architecture.md),
 - Optional: `DISPATCH_IMPROVE_INTERVAL_MS` (default `86400000`) — min gap between improve runs
 - Optional: `DISPATCH_BACKFILL_PARK_CLASS_INTERVAL_MS` (default `604800000`) — min gap between `maintain backfill-park-class` runs
 
-```bash
-npm install
-```
-
 ## Start and stop
 
-Run these from this repo. `REPO` is the target checkout. `PROFILE` is
-optional and selects `templates/examples/<name>`.
+Operate the installed service with `fedor`. User commands:
+[docs/user/commands.md](../../docs/user/commands.md). Install and setup:
+[docs/user/install.md](../../docs/user/install.md),
+[docs/user/setup.md](../../docs/user/setup.md).
+
+On macOS the unit is launchd. Labels are `com.<app>.dispatch` plus
+`com.<app>.dispatch-improve`, derived from the checkout directory name
+unless the profile sets `serviceName`. A shared `com.fedor.dispatch` label
+is not installed. On Linux it is a systemd user service plus a daily
+improve timer. Stop the target repo's own dispatcher before sharing its
+worktree registry. Reinstalling does not boot out a unit that is already
+loaded under the old shared name.
 
 ```bash
-make dispatch-install REPO=/path/to/app
-make dispatch-status REPO=/path/to/app
-make dispatch-foreground REPO=/path/to/app
-make dispatch-uninstall REPO=/path/to/app
+fedor status
+fedor status --instance <name>
+fedor why <issue>
+fedor pause
+fedor resume
+fedor stop
+fedor start
 ```
 
-The service runs `packages/dispatch/cli.js` from this repo. It does not call
-`scripts/dispatch` inside the target. On macOS the unit is launchd. Labels
-are `com.<app>.dispatch` plus `com.<app>.dispatch-improve`, derived from the
-checkout directory name unless the profile sets `serviceName`. A shared
-`com.fedor.dispatch` label is not installed. On Linux it is a systemd user
-service plus a daily improve timer. Stop the target repo's own dispatcher
-before sharing its worktree registry. Reinstalling does not boot out a unit
-that is already loaded under the old shared name.
-
-```bash
-node packages/dispatch/cli.js status
-node packages/dispatch/cli.js health [--json]
-node packages/dispatch/cli.js why <issue>
-node packages/dispatch/cli.js summary
-node packages/dispatch/cli.js improve status
-node packages/dispatch/cli.js improve goals --priorities manual_interventions,ci_iterations_to_green,tokens_per_task
-node packages/dispatch/cli.js improve run [--force] [--dry-run]
-node packages/dispatch/cli.js gc [--force]
-node packages/dispatch/cli.js daemon logs
-node packages/dispatch/cli.js daemon uninstall
-```
-
-`status` prints daemon health, main-guard, merge-queue depth, slots, and the
-needs-you list. `health` prints a read-only pipeline verdict (does not launch
-heal or rewrite metrics). `why` prints the event log for one issue.
+`fedor status` prints daemon health, merge-queue depth, slots, and the
+needs-you list. `fedor why` explains why one issue is waiting.
 
 ## Capacity and rate limits
 
@@ -115,31 +99,16 @@ checkout on `main`, create one issue only:
 gh issue create --title "<short title>" --body "<full request>"
 ```
 
-Do **not** add `go`. Do **not** run `ensure-triple`. Reply with the issue URL
+Do **not** add `go`. Reply with the issue URL
 and that implementation has not started. Status questions and dispatch actions
 on an existing issue do not get a new issue.
 
-### Explicit start: triple + harness agent
+### Explicit start
 
 Run only after the operator explicitly asks to start that issue (`start`,
-`implement it`, `начинай`, `сделай сейчас`, or the same intent), or when they
-use the [`create-worktree`](../../commands/create-worktree.md) command:
-
-```bash
-node packages/dispatch/cli.js ensure-triple \
-  --issue <n> \
-  --slug "<kebab-slug>" \
-  [--carry <path>]... \
-  [--plan]
-```
-
-`--plan` only when they asked for a plan before implementation. `--carry` when
-handing off approved PRD docs from `prd-author`.
-
-Creating a brand-new issue and starting in one step (no prior ticket) is the
-same command with `--title` / `--body` instead of `--issue`; that path adds
-`go` and provisions immediately — use it only when they clearly want start now,
-not as the default for every pasted request.
+`implement it`, `начинай`, `сделай сейчас`, or the same intent). There is no
+command that creates an issue and starts a slot at once. A person opens an
+issue and starts it by the start label or `/go`.
 
 ### Worktree chats
 
@@ -164,8 +133,7 @@ same request. See `issue-worker` for `.dispatch/slot.json` takeover.
 ## Land
 
 ```bash
-node packages/dispatch/cli.js land <issue>
-node packages/dispatch/cli.js queue
+fedor land <issue>
 ```
 
 `merge` is an alias for `land`. Intake ship also enqueues land. The merge

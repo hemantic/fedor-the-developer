@@ -38,7 +38,7 @@ and a GitHub comment, and that a hook will be added later.
 - This adds the GitHub comment to the calling rule in
   [Recover blocked work](20261223-recover-blocked-work.md). Labels stay
   required.
-- `packages/dispatch/lib/notify.js` and `DISPATCH_NOTIFY_HOOK` do not
+- The previous notify path and `DISPATCH_NOTIFY_HOOK` do not
   follow this yet.
 - User pages that say labels are how a person is called also need the
   GitHub comment.

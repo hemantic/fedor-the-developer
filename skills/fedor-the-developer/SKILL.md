@@ -2,7 +2,7 @@
 name: fedor-the-developer
 description: >-
   Umbrella skill for the fedor dispatch + intake system. Prefer the root
-  SKILL.md of this package; this copy exists for npx skills discovery under
+  SKILL.md of this repository; this copy exists for skill discovery under
   skills/.
 ---
 

@@ -1,7 +1,7 @@
 ---
 title: Fleet commands
 summary: The operator can see every instance on the machine and turn claiming, services, and login start on or off for one instance or for the whole machine.
-status: proposed
+status: accepted
 kind: product
 updated: 2026-12-24
 ---
@@ -18,50 +18,48 @@ from starting at login. A paused service still observes; a stopped
 service does not run.
 
 The operator asked on 2026-12-24 which commands would help manage the
-fleet of agents and turn them on and off, and to add those commands to
-the documents and the plans under the same CLI rules.
+fleet. User documentation already lists the names. On the same day the
+operator approved the fleet-commands plan and those names.
 
 ## Decision
 
-1. **See the fleet.** `fedor status` shows every instance on this
-   machine: whether its services are running, whether claiming is on,
-   whether the services start at login, and which agent sessions are
-   running.
-2. **Claiming.** `fedor pause` and `fedor resume` keep their meaning:
-   claiming stops or starts, and the service still observes. They accept
-   `--instance` and `--all`.
-3. **Services now.** `fedor stop` stops the instance services.
-   `fedor start` starts them. A live agent session keeps running and is
-   reconciled when the service starts again. Claiming stays as it was:
-   a paused instance stays paused after `fedor start`.
-4. **Start at login.** `fedor disable` stops the services and keeps them
-   from starting at login. `fedor enable` lets them start at login.
-5. **One instance or the machine.** These commands take `--instance`.
-   `--all` applies the same action to every instance on this machine.
-   `--all` and `--instance` together are an error.
-6. **Same CLI rules.** The commands follow
-   [CLI flags and help](20261224-cli-flags-and-help.md) and
-   [CLI for agents and people](20261224-cli-for-agents-and-people.md).
-   `--all` asks for confirmation, or takes `--yes` when it cannot ask.
-7. **No GitHub pause comments.** `/pause`, `/resume`, and `/cancel` stay
-   absent. Fleet control stays on the machine.
+1. **See the fleet.** `fedor status` shows every instance on the machine:
+   running or stopped, claiming or paused, enabled or disabled at login,
+   running sessions, occupied places, GitHub budget, and version.
+   `fedor status --instance <name>` shows one instance in detail.
+2. **Claiming.** `fedor pause` and `fedor resume` stop or restore
+   claiming. The service still observes. `--all` applies the same change
+   to every instance on the machine.
+3. **Services.** `fedor stop` stops the instance services and leaves live
+   agent sessions running. `fedor start` starts the services. Claiming
+   stays as it was. `fedor resume` on a stopped instance changes nothing
+   and names `fedor start`.
+4. **Login start.** `fedor disable` stops the services and keeps them
+   from starting at login. `fedor enable` lets them start at login and
+   does not by itself turn claiming on.
+5. **Scope.** `pause`, `resume`, `start`, `stop`, `enable`, and `disable`
+   accept `--instance <name>` and `--all`. The two flags together are an
+   error. `--all` at a terminal asks for confirmation. Without a terminal
+   it needs `--yes`.
+6. **What stays elsewhere.** Turning a collector on or off stays
+   `fedor tune`. The machine session limit stays a setting shown by
+   `fedor status`. Removing an instance stays `fedor remove`.
 
-Collector on and off stays a `fedor tune` setting. Removing an instance
-stays `fedor remove`.
+This adds those names to the released command inventory in
+[Released command names](20261223-released-command-names.md).
 
 ## Alternatives
 
-- Use only `pause` and `resume`. The operator then cannot stop a service
-  or keep it from starting at login.
-- Add `/pause` and `/resume` on GitHub. That conflicts with
-  [Released command names](20261223-released-command-names.md).
-- Stop live agent sessions when the service stops. That conflicts with
-  keeping sessions across a service restart.
+- Keep only per-instance pause and resume. The operator asked for fleet
+  control of services and login start as well.
+- Stop live agent sessions with `fedor stop`. The operator left those
+  sessions running.
+- Add separate commands for collectors and the machine session limit.
+  The operator left those on `fedor tune` and `fedor status`.
 
 ## Consequences
 
-- `docs/user/commands.md` lists the fleet commands.
-- A stopped instance does not update its silent-instance record. After a
-  day its open tasks follow the silent-instance rule.
-- The names above wait for the operator. This decision stays `proposed`
-  until then.
+- [docs/user/commands.md](../user/commands.md) lists these names.
+- [Fleet commands](../plans/20261224-fleet-commands.md) carries the
+  work.
+- A later change of a released name needs a new decision.

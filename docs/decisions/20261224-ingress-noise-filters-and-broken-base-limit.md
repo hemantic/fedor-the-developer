@@ -10,10 +10,10 @@ updated: 2026-12-24
 
 ## Context
 
-`packages/intake/lib/sentry.js` drops `chrome-extension` frames and
+The previous collector dropped `chrome-extension` frames and
 `ResizeObserver loop` errors by patterns written in the code.
-`packages/intake/lib/issues.js` opens the quality issue even when the
-instance's `maxOpen` is reached. Neither was in plans or docs. The
+The previous quality collector opened its issue even when the
+instance's `maxOpen` was reached. Neither was in plans or docs. The
 operator settled both on 2026-12-24.
 
 ## Decision

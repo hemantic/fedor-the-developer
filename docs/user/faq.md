@@ -207,8 +207,6 @@ Fedor ставит только рабочие метки процесса. Св
 
 Приоритетных меток нет. Свои метки команды Fedor не снимает.
 
-Пока планы не выполнены, текущий checkout ещё ставит старый набор: `go`, `plan-required`, `approved`, `1. claimed`, `2. plan`, `3. review`, `4. ready`, `land`, `needs-input`, `blocked`, `mq-dropped`, `dispatch-improve`, а сборщики — `source:sentry`, `source:grafana`, `source:aikido`, `source:quality`, `ship:auto`, `ship:review`. Это сегодняшний код, не целевой список.
-
 Подробнее: [daily-work.md](daily-work.md), [configure.md](configure.md).
 
 ## Обязательно ли ставить Fedor на свой компьютер или покупать Mac mini? Можно ли на VPS?

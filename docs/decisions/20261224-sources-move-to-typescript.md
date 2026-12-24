@@ -1,55 +1,52 @@
 ---
-title: Sources move to TypeScript
-summary: This repository rewrites its JavaScript sources to TypeScript; typecheck runs on the TypeScript sources with strict mode; JavaScript with JSDoc is not the long-term form of this code.
+title: Sources are typed
+summary: The sources of this repository are typed; typecheck runs on those sources with strict checking; types that live only in comments are not the long-term form of this code.
 status: accepted
 kind: technical
 updated: 2026-12-24
 ---
 
-# Sources move to TypeScript
+# Sources are typed
 
 ## Context
 
 The operator asked that the code be typed.
 
-On 2026-12-24 the sources were JavaScript modules. Types lived in JSDoc.
-`tsconfig.base.json` set `"strict": true`. Each package overrode that with
-`"strict": false` and `"noImplicitAny": false`. There was one hand-written
-`.d.ts` for `@cursor/sdk`. There were no `.ts` sources. The runtime loaded
-`.js` directly: `node packages/dispatch/cli.js`. There was no emit step.
+On 2026-12-24 the previous sources kept types in comments. Strict checking
+was not enforced. The runtime loaded those sources directly. There was no
+build step.
 
-The same day the operator chose to rewrite the sources to TypeScript, rather
-than keep JavaScript with JSDoc and strict `checkJs`.
+The same day the operator chose typed sources with strict checking, rather
+than keeping types only in comments.
 
 ## Decision
 
-1. The sources of this repository move from `.js` with JSDoc to TypeScript.
-2. `npm run typecheck` checks those TypeScript sources with `strict` on.
-   Package tsconfigs do not turn `strict` or `noImplicitAny` off.
+1. The sources of this repository are typed in the language itself.
+2. Typecheck checks those sources with strict checking on. Packages do
+   not turn strictness or implicit-any checks off.
 3. Typecheck is a gate in the pre-commit hook and in CI.
-4. JavaScript with JSDoc is a transitional state during the rewrite. New
-   code after the rewrite is TypeScript.
-5. How Node runs the TypeScript, whether by emit or by Node's own TypeScript
-   support, is chosen in the quality-gates plan before that rewrite starts.
-   The choice must keep a checkout runnable and must not add a runtime
+4. Types that live only in comments are a transitional state. New code
+   after the rewrite is typed in the sources.
+5. How the runtime loads the typed sources, whether by a build or by the
+   runtime's own support, is chosen before that rewrite starts. The
+   choice must keep a checkout runnable and must not add a runtime
    dependency the installed dispatcher cannot carry.
 
 ## Alternatives
 
-- Stay on JavaScript with JSDoc and strict `checkJs`. Less mechanical
-  change, weaker types in comments. The operator declined this.
-- Leave `strict: false`. Then "typed" means only that `tsc` is invoked.
-- Move only new files to TypeScript and leave the old `.js` indefinitely.
-  The operator asked to rewrite to TypeScript.
+- Keep types only in comments and turn strict checking on. Less
+  mechanical change, weaker types. The operator declined this.
+- Leave strict checking off. Then "typed" means only that a checker is
+  invoked.
+- Type only new files and leave the old sources untyped indefinitely.
+  The operator asked for typed sources.
 
 ## Consequences
 
-- 97 source files and their tests are in scope for the rewrite, unless a
+- Sources and their tests are in scope for the typing work, unless a
   later plan step names a smaller first slice that still leaves typecheck
   green.
-- Imports, package `exports`, CLI entry points, ESLint file globs, Biome
-  format globs, and `node --test` paths change with the file extension.
-- `@cursor/sdk` still needs real types or a typed local stub. The current
-  `any` stub does not meet this decision.
-- [JSDoc and strict checkJs](20261224-jsdoc-and-strict-checkjs.md) was
-  rejected.
+- Imports, public entry points, lint globs, format globs, and test paths
+  change with the source form.
+- External harness libraries still need real types or a typed local stub.
+  An untyped stub does not meet this decision.

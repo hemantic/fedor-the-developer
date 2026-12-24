@@ -33,7 +33,7 @@ settled these points on 2026-12-23.
    issue with `needs-input`.
 7. **Going back.** When a new version does not work, the machine returns to the earlier one
    by itself.
-8. **Skills.** `npx skills` is for the first installation. After that, skills are updated
+8. **Skills.** A skill installer is for the first installation. After that, skills are updated
    together with the dispatcher. The first-install path was replaced by
    [Minimal self-contained runtime](20261223-minimal-self-contained-runtime.md).
 
@@ -43,7 +43,7 @@ decision stays.
 
 ## Alternatives
 
-- Packages on npm. It is one more account that can publish code to all machines.
+- A language package registry. That is one more account that can publish code to all machines.
 - Updating at once everywhere. A bad release would reach every machine before anybody
   notices.
 - Waiting for running sessions. A session can take two hours, and no new work starts

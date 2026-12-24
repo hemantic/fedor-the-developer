@@ -1,7 +1,7 @@
 ---
 title: Fleet commands
 summary: An operator or an agent can see every instance on the machine and turn claiming, services, and login start on or off for one instance or for all of them.
-status: draft
+status: approved
 updated: 2026-12-24
 part_of: 20261222-dispatcher-target-architecture.md
 requires:
@@ -41,8 +41,8 @@ No command was run.
   pull request is merged, or at once when there is nothing to merge.
 - A paused service still updates its silent-instance record.
 - `/pause`, `/resume`, and `/cancel` are not commands.
-- The current checkout still uses `daemon install|uninstall|run|status`
-  on the old `cli.js` entry points.
+- The previous checkout still used `daemon install|uninstall|run|status`
+  on the old command-line entries.
 
 ## Scope
 
@@ -57,9 +57,8 @@ on and off, which stays `fedor tune`; removing an instance, which stays
 
 ## Design
 
-The proposed [Fleet commands](../decisions/20261224-fleet-commands.md)
-decision is the contract once the operator accepts it. Until then this
-plan stays `draft`.
+The [Fleet commands](../decisions/20261224-fleet-commands.md) decision
+is the contract.
 
 ### What each command does
 
@@ -163,16 +162,13 @@ not add a separate command for either.
 - [ ] A person at a terminal can pause every instance from the prompts
       alone.
 
-## Open questions
-
-- Confirm the names `fedor start`, `fedor stop`, `fedor enable`, and
-  `fedor disable`, and `--all` on pause, resume, and those commands.
-- Confirm that `fedor stop` leaves live agent sessions running.
-- Confirm that collector on and off stays `fedor tune`, and that the
-  machine session limit stays a setting shown by `fedor status`.
-
 ## Progress
 
 - 2026-12-24: Draft written from the operator's request for fleet
   commands that turn agents on and off. Work has not started. The plan
   stays `draft` until the operator approves it and accepts the decision.
+- 2026-12-24: The operator approved the plan and the command names
+  `fedor start`, `fedor stop`, `fedor enable`, and `fedor disable`, with
+  `--all` on those commands and on pause and resume. `fedor stop` leaves
+  live agent sessions running. Collector on and off stays `fedor tune`.
+  Work has not started.

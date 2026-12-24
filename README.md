@@ -7,8 +7,7 @@ harness is what reads and edits code.
 
 User documentation for operators and small teams:
 [docs/user/README.md](docs/user/README.md). Those pages describe the product
-specified by accepted decisions and approved plans. Install and run commands
-below still match the current checkout.
+specified by accepted decisions and approved plans.
 
 ## How application work is split
 
@@ -63,54 +62,20 @@ Details: [docs/architecture.md](docs/architecture.md),
 
 ## Install
 
-```bash
-# Skills CLI
-npx skills add <owner>/fedor-the-developer -a cursor -a claude-code
-
-# Microsoft APM (this repo has apm.yml)
-apm install
-```
-
-Development checkout:
-
-```bash
-npm install
-npm test
-npm run typecheck
-npm run lint
-```
+Install and connect a repository with the product commands on
+[docs/user/install.md](docs/user/install.md) and
+[docs/user/setup.md](docs/user/setup.md). This checkout currently holds the
+documents, defaults, skills, and Quint specs. It does not ship a runnable
+dispatcher.
 
 ## Run a dispatcher
 
-The dispatcher process starts from this repository. `REPO` is the target
-checkout. `PROFILE` optionally selects `templates/examples/<name>`. Without a
-profile, the service uses `<repo>/.fedor/` when present, otherwise skill
-defaults.
+The installed service watches one target repository. Settings come from
+skill defaults, an optional profile under `templates/examples/<name>`, or
+`<repo>/.fedor/`. `FEDOR_CONFIG_DIR` from the launch environment wins over
+`<repo>/.fedor/`. The target repository is not modified by install.
 
-```bash
-npm install
-# macOS: launchd. Linux: systemd --user.
-make dispatch-install REPO=/path/to/app
-make dispatch-status REPO=/path/to/app
-make dispatch-foreground REPO=/path/to/app
-make dispatch-uninstall REPO=/path/to/app
-```
-
-A named example profile:
-
-```bash
-make dispatch-install REPO=/path/to/app PROFILE=example
-```
-
-`FEDOR_CONFIG_DIR` from the launch environment wins over `<repo>/.fedor/`.
-The target repository is not modified by install.
-
-```bash
-node packages/dispatch/cli.js land <issue>
-node packages/intake/cli.js daemon install
-```
-
-Each checkout gets its own service labels: `com.<app>.dispatch`,
+Each instance gets its own service labels: `com.<app>.dispatch`,
 `com.<app>.intake`, and `com.<app>.dispatch-improve`, where `<app>` is the
 checkout directory name.
 
@@ -131,14 +96,6 @@ Key knobs: SDLC labels, timeouts, CI gate, project commands, harness adapter
 For BB, copy `templates/.fedor/adapters.bb.json` into the process config and
 set `adapters.agent.bb.provider` (for example `codex` or `claude-code`).
 
-## Packages
-
-| Package           | Role                                                 |
-| ----------------- | ---------------------------------------------------- |
-| `@fedor/core`     | Config merge, paths, lock                            |
-| `@fedor/dispatch` | Service, slots, harness adapters, publish, land      |
-| `@fedor/intake`   | Ingress collectors, ship gate, optional deploy train |
-
 ## Skills
 
 Root `SKILL.md` plus `skills/dispatch-loop`, `issue-worker`, `intake-loop`.
@@ -154,4 +111,3 @@ working inside a target slot follow that repository's `AGENTS.md`, or
 
 - Does not modify consumer repositories automatically.
 - Does not edit application code except through a harness session in a slot.
-- No npm publish required. Git + APM / `npx skills` is enough.

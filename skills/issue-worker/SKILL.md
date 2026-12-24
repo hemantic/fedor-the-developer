@@ -26,7 +26,7 @@ conflict, `Operator comments`, or `The operator returned`), you are that agent.
 - Finish the task, write `.dispatch/outcome.json` with status `done`,
   `needs_input`, `no_change`, or `blocked`, and stop. The dispatcher publishes.
 
-`cli.js handoff` from that process is refused. Owner stays with the harness.
+`fedor handoff` from that process is refused. Owner stays with the harness.
 
 ## First action: handoff (chat takeover only)
 
@@ -35,7 +35,7 @@ Before any code edits, if you are a person in chat and `owner` in
 `agentId` is set), run:
 
 ```bash
-FEDOR_REPO_ROOT="$(git rev-parse --path-format=absolute --git-common-dir | xargs dirname)" node packages/dispatch/cli.js handoff
+fedor handoff
 ```
 
 That cancels the harness run, sets `owner=chat`, and writes `.dispatch/briefing.md`.
@@ -46,7 +46,7 @@ phase and labels with the pull request. Then read briefing and
 To give the slot back to the harness agent:
 
 ```bash
-FEDOR_REPO_ROOT="$(git rev-parse --path-format=absolute --git-common-dir | xargs dirname)" node packages/dispatch/cli.js release
+fedor release
 ```
 
 ## Before you start
@@ -69,7 +69,7 @@ If a merge conflict is ambiguous, post one needs-input comment and stop.
 4. Do **not** poll CI. Do **not** merge the PR yourself. Write
    `.dispatch/outcome.json` when the work is ready for the dispatcher to
    publish, or when you need input / are blocked. Land with
-   `cli.js land` / the `land` label / `/land` after Quality is green — not
+   `fedor land` / the `land` label / `/land` after Quality is green — not
    `gh pr merge`.
 
 ## outcome.json contract
@@ -104,18 +104,12 @@ That review posts its findings table as an issue comment. Then either:
 ## Dev server
 
 The dispatcher does not start the project dev command at claim time. When the
-task touches UI, start it in this worktree and browser-check before the
-finishing publish / `ci-gate` push. Follow the target repository
-`AGENTS.md` for the browser check.
-
-```bash
-node packages/dispatch/cli.js dev <issue>
-```
-
-That command runs only when the dispatcher profile sets `devCommand`.
+task touches UI, start the repository's own dev command in this worktree and
+browser-check before the finishing publish / `ci-gate` push. Follow the
+target repository `AGENTS.md` for the browser check.
 
 ## After land
 
-Prefer leaving cleanup to the dispatcher. Enqueue with `cli.js land` (or the
-`land` label). After the merge queue fast-forwards `main`, the next tick adds
-`4. ready` and removes the worktree.
+Prefer leaving cleanup to the dispatcher. Enqueue with `fedor land` (or the
+`land` label). After the merge queue lands the work, the next tick removes
+the worktree.

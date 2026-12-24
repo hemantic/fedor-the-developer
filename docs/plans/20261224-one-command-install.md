@@ -35,10 +35,9 @@ Nothing was installed.
 
 - User install is still the archive path in `docs/user/install.md`: download,
   verify, unpack, `fedor setup`.
-- The current checkout installs a service with
-  `make dispatch-install REPO=/path/to/app` and `scripts/dispatch-launch.sh`.
-  That script refuses to run unless `REPO` or `FEDOR_REPO_ROOT` is set. It
-  does not inspect the working directory, `gh`, or a harness.
+- The previous checkout installed a service with install scripts that
+  required `REPO` or `FEDOR_REPO_ROOT`. Those scripts did not inspect the
+  working directory, `gh`, or a harness.
 - There is no release, no platform archive, and no install script.
 - [Distribution and updates](20261223-distribution-and-updates.md) still
   describes a person downloading, verifying, and unpacking the archive.
@@ -76,14 +75,15 @@ curl -fsSL https://github.com/hemantic/fedor-the-developer/releases/latest/downl
 `install.sh` is a release asset. It detects macOS or Linux and arm64 or
 x64, downloads the matching archive, verifies the attestation from this
 repository's workflow on `main`, unpacks it, and runs the bundled
-installer. It does not call Node, npm, `npx`, or a checkout of this
-repository. Failure to verify leaves no activated version and no service.
+installer. It does not call a runtime, a package manager, a package runner,
+or a checkout of this repository. Failure to verify leaves no activated
+version and no service.
 
 The working directory of the person or the agent is the directory of the
 call. The installer reads that directory. It does not ask for `REPO`.
 
 Until releases exist, this path is unavailable. Development of the
-dispatcher still uses a checkout and Node 22 or later.
+dispatcher still uses a checkout and a local runtime.
 
 ### What counts as a repository
 
@@ -189,8 +189,8 @@ For an agent it contains a complete instruction block:
 
 - Read this page. Prefer the raw Markdown address of the same file when
   the HTML page is noisy.
-- Do not install Node, npm, or `npx`. Do not clone this repository. Do not
-  use `npx skills` or `make`.
+- Do not install a runtime, a package manager, or a package runner. Do not clone this repository. Do not
+  use a skill installer or an install script.
 - If the person named an application, `cd` to that checkout. If the person
   only asked to install Fedor, run the command from the current directory.
   If it is unclear whether an application should be connected, ask.
@@ -240,8 +240,8 @@ the stop messages exist on the released install path.
 
 ## Acceptance
 
-- [ ] On a clean macOS account and a clean Linux account, with no Node,
-      npm, or `npx`, the one command installs Fedor.
+- [ ] On a clean macOS account and a clean Linux account, with no separate runtime,
+      package manager, or package runner, the one command installs Fedor.
 - [ ] The same command run outside a GitHub checkout installs Fedor
       globally and creates no instance.
 - [ ] The same command run inside an application checkout installs Fedor

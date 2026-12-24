@@ -45,5 +45,4 @@ support for now on 2026-12-23.
   assigned to themselves is taken once it is marked ready.
 - To stop a task, a person closes the issue, which saves the work, or takes the task over
   in a chat.
-- `claimGoIssues` in `packages/dispatch/lib/tick.js` and `shipDependabot` in
-  `packages/intake/lib/dependabot.js` do not follow this yet.
+- The previous claiming and Dependabot landing paths do not follow this yet.

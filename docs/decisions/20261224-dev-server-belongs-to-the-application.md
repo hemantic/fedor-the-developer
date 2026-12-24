@@ -10,9 +10,9 @@ updated: 2026-12-24
 
 ## Context
 
-The code starts a dev server for a slot (`packages/dispatch/lib/dev.js`):
-it picks ports 8001 and 5173, writes an App URL into the slot and into an
-issue comment, and `cli.js stop-dev` stops it. Approved plans kept
+The previous implementation started a dev server for a slot:
+it picked ports, wrote an App URL into the slot and into an
+issue comment, and a stop command ended it. Approved plans kept
 `devCommand` and `stopDevCommand` in `.fedor/project.json` and planned a
 machine-wide `ports.json` for dev servers. The operator settled on
 2026-12-24 that a dev server is the application's business, like its
@@ -21,8 +21,7 @@ worktree setup scripts.
 ## Decision
 
 1. **The dispatcher does not run a dev server.** It has no start or stop
-   command for one, no `devCommand` or `stopDevCommand`, and no
-   `stop-dev`.
+   command for one, and no `devCommand` or `stopDevCommand`.
 2. **No ports.** The dispatcher does not choose, hold, or pass ports. A
    repository that runs several worktrees side by side solves ports in its
    own tooling.
@@ -49,6 +48,6 @@ worktree setup scripts.
 - The consequence in
   [One command and strict settings](20261223-one-command-and-strict-settings.md)
   that the dispatcher passes dev server ports no longer applies.
-- `dev.js`, `stop-dev`, the App URL in `handoff.js` and prompts,
+- The previous dev-server command, App URL, prompts,
   `docs/configuration.md`, and the dev server section of
   `skills/issue-worker` do not follow this yet.

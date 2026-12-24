@@ -40,6 +40,6 @@ the release after landing. The operator settled them on 2026-12-23.
   it.
 - `/land` with CI off gets an answer that explains why nothing happens. Automatic
   landing with CI off is a settings error.
-- `requestRelease` in `packages/dispatch/lib/land.js` does not follow this yet. A
+- `requestRelease` does not follow this yet. A
   repository whose release starts only on request must add a trigger to its workflow
   before the request is removed.

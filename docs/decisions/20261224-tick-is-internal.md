@@ -10,8 +10,8 @@ updated: 2026-12-24
 
 ## Context
 
-The current checkout exposes `node packages/dispatch/cli.js tick` and
-`node packages/intake/cli.js tick`. The released product has one command,
+The previous checkout exposed tick commands for dispatch and Ingress.
+The released product has one command,
 `fedor`, and a closed inventory of operator commands. The operator
 settled on 2026-12-24 that a tick stays an internal implementation
 detail.
@@ -34,6 +34,6 @@ detail.
 
 ## Consequences
 
-- The two `cli.js` `tick` commands leave with the rest of the old CLI.
+- The two previous tick commands leave with the rest of the old CLI.
 - Plans and skills that mention a heartbeat describe service behavior,
   not a command a person runs.

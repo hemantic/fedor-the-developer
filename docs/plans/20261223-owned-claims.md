@@ -28,15 +28,15 @@ which one that is.
 ## Current state
 
 From the comparison on 2026-12-22 and the code read on 2026-12-23. Items marked (run)
-were confirmed by calling the functions. Paths are in `packages/dispatch/lib/`.
+were confirmed by calling the functions.
 
 - A claim is the label `1. claimed`. It does not say who holds it.
-- `planReconcile` in `reconcile.js` adopts every open issue with that label that is
+- `planReconcile` adopts every open issue with that label that is
   missing from the local registry (run). Two dispatchers would adopt each other's tasks.
-- `provision.js` sets the label after the worktree is created and set up. Until then
+- provision sets the label after the worktree is created and set up. Until then
   another dispatcher sees a free ticket.
 - Adoption ignores the limit on active tasks.
-- `claimGoIssues` in `tick.js` takes every ticket with `go`, whatever it is about.
+- `claimGoIssues` takes every ticket with `go`, whatever it is about.
 - The merge queue is a local file, and each dispatcher has its own.
 
 ## Scope

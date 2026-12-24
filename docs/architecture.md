@@ -121,7 +121,8 @@ when the MCP server is not configured.
 ### Ingress
 
 Ingress is the set of rules that turn outside signals into work the
-dispatcher can claim. This repository implements Ingress in `@fedor/intake`.
+dispatcher can claim. Intake is the companion service that collects those
+signals.
 
 Default Ingress is GitHub issues labeled for dispatch. Additional collectors
 are enabled per dispatcher:
@@ -185,8 +186,8 @@ runs one dispatch service and one intake service. Service labels are derived
 from the checkout directory so two repositories on one machine do not share a
 unit.
 
-The service starts from this dispatcher repository. It does not invoke a
-`scripts/dispatch` copy inside the target.
+The service starts from the installed dispatcher. It does not invoke a
+copy of the dispatcher inside the target repository.
 
 ### Slot
 
@@ -253,5 +254,3 @@ for a human.
 - [plans/](plans/README.md) — planned and running changes to the dispatcher
 - [../README.md](../README.md) — install and run
 - [../AGENTS.md](../AGENTS.md) — instructions for agents changing this dispatcher
-- [../packages/dispatch/README.md](../packages/dispatch/README.md)
-- [../packages/intake/README.md](../packages/intake/README.md)

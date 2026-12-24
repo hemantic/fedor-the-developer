@@ -22,14 +22,14 @@ reason for a person or shared prerequisite. One stuck task never stops the rest.
 ## Current state
 
 From the comparison on 2026-12-22 and the code read on 2026-12-23. Items marked (run)
-were confirmed by calling the functions. Paths are in `packages/dispatch/lib/`.
+were confirmed by calling the functions.
 
 CI:
 
-- When no CI run appears, `applyCiWatchdog` in `tick.js` pushes the same commit again
+- When no CI run appears, `applyCiWatchdog` pushes the same commit again
   every ten minutes, without end. After a successful push it tells nobody.
 - A run that stays unfinished has no limit.
-- A task waiting for CI counts as active (`slotOccupiesCapacity` in `registry.js`). With
+- A task waiting for CI counts as active (`slotOccupiesCapacity`). With
   the default limit of five, five such tasks stop all claiming.
 - The id of the CI run never reaches the slot. Infrastructure failures are therefore not
   rerun (run), and the agent does not get the log that its prompt tells it to read.
@@ -37,11 +37,11 @@ CI:
 
 Agent runs:
 
-- `resumeOrAsk` in `decide.js` starts the next run at once. Only the count is limited.
+- `resumeOrAsk` starts the next run at once. Only the count is limited.
 - `no_change` with no pull request restarts the agent until the count is used up (run).
 - A failed planning run goes on to wait for approval of a plan that does not exist (run).
   A planning run that exceeds its time is restarted without a limit.
-- When the harness does not start, `backoff.js` pauses for ten minutes at a time,
+- When the harness does not start, backoff pauses for ten minutes at a time,
   without end and without telling anyone.
 - `decideChatImplement` gives a task held by a chat to the agent after a CI failure or a
   conflict, if the worktree is clean.
@@ -52,7 +52,7 @@ The service:
   and everything else waits.
 - The lock file stores only a process number. After a reboot another process can have
   the same number, and the lock looks held.
-- `saveQueue` in `land.js` writes the file in place, and `loadQueue` reads a damaged file
+- `saveQueue` writes the file in place, and `loadQueue` reads a damaged file
   as an empty queue.
 
 ## Scope

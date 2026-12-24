@@ -17,8 +17,8 @@ Set these in the service environment, outside the project tree:
 | `FEDOR_BB_COMMAND`     | BB binary                                              |
 | `FEDOR_GH_COMMAND`     | GitHub CLI binary                                      |
 
-`make dispatch-install REPO=... PROFILE=...` writes `FEDOR_REPO_ROOT` and,
-when `PROFILE` is set, `FEDOR_CONFIG_DIR` into the launchd or systemd unit.
+Install writes `FEDOR_REPO_ROOT` and, when a profile is set,
+`FEDOR_CONFIG_DIR` into the launchd or systemd unit.
 
 ## Config fragments
 
@@ -52,8 +52,7 @@ In `state-machine.json`:
   `com.<app>.dispatch` from the checkout directory
 
 Project commands belong to the target repository. The dispatcher only stores
-the command string. When `composerVendorGate` is true, the vendor check
-receives `FEDOR_PHP` and `FEDOR_SCRIPT_ROOT`.
+the command string.
 
 ## Harness adapter
 

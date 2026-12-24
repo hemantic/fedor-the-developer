@@ -36,9 +36,8 @@ model taken from the code would check the old behavior.
 
 ## Alternatives
 
-- TLA+ or PlusCal. Equivalent power; Quint has a syntax closer to the
-  TypeScript of this repository and emits traces in a JSON format (ITF)
-  that later tests can replay.
+- TLA+ or PlusCal. Equivalent power; Quint has a syntax closer to typed
+  sources and emits traces that later tests can replay.
 - P. Closer to event-driven code, smaller ecosystem.
 - Property-based tests of the code only. They check the code against
   itself and cannot explore crashes and races across instances.

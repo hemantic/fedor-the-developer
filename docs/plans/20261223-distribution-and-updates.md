@@ -36,12 +36,12 @@ From the code read on 2026-12-23. Nothing was run, except the request to GitHub.
 
 - The repository is public and has no releases and no tags (checked on GitHub).
 - Services run from a checkout. An update is a `git pull` and a restart by hand.
-- Agents are started as detached processes (`agent.js`, `provision.js`, and `review-run.js`
-  in `packages/dispatch/lib/`), so they can outlive the service.
-- The unit for systemd in `service-unit.js` does not set `KillMode`. By default, systemd
+- Agents are started as detached processes for the agent, provision, and
+  review runs, so they can outlive the service.
+- The unit for systemd does not set `KillMode`. By default, systemd
   ends all processes of a unit when it stops, including detached ones. It also has
   `Restart=on-failure`, so a service that ends normally is not started again.
-- `@cursor/sdk` brings files for one platform, such as `@cursor/sdk-darwin-arm64`.
+- One harness SDK brings files for one platform only.
 
 ## Scope
 
@@ -49,8 +49,8 @@ Included: releases of this repository, installation without the source code, aut
 manual updates, going back, converting settings and state, and updating skills.
 
 Left out: updating harnesses, `git`, or `gh`; bundling those programs; a
-rewrite onto another language; and other places to install from, such as npm
-or Homebrew. The Node runtime inside a version is part of that version and
+rewrite onto another language; and other places to install from, such as a language package registry
+or a system package manager. The bundled runtime inside a version is part of that version and
 changes only when the dispatcher version changes.
 
 ## Design
@@ -66,11 +66,11 @@ The number grows by itself in its last part. The button can raise the others. Th
 from the titles of landed pull requests.
 
 Each release has one archive per platform, for macOS and Linux on both
-processors. The archive is self-contained: it includes the Node runtime that
+processors. The archive is self-contained: it includes the bundled runtime that
 version needs, the dispatcher code, production dependencies, the starter, and
 the skills. After the archive is installed, the dispatcher itself needs
 `git` and a writable `~/.fedor`. Repository work still needs `gh` and a
-harness. The machine does not need a separate Node, npm, or npx. GitHub's
+harness. The machine does not need a separate runtime, a package manager, or a package runner. GitHub's
 attestation proves that the workflow of this repository built the archive
 from `main`. A machine checks it before it unpacks.
 
@@ -82,21 +82,21 @@ from `main`. A machine checks it before it unpacks.
   app/
     current              number of the version in use
     1.4.0/  1.4.1/       installed versions, never changed after installation
-                         each version contains its own Node runtime
+                         each version contains its own bundled runtime
   machine/settings.json  "update": { "auto": true, "delayHours": 24, "pin": null }
 ```
 
 Units start `bin/fedor` with the instance's name, so they stay the same
 between versions. The starter chooses the version and starts that version's
-bundled Node by absolute path. It does not look up `node` on `PATH`.
+bundled runtime by absolute path. It does not look up a runtime on `PATH`.
 
 On a clean account a person or an agent runs the one command from
 [One-command install](20261224-one-command-install.md). That command
 downloads the platform archive, verifies it, and installs the starter, the
 self-contained version, and the skills. The bootstrap never calls a
 pre-existing dispatcher or requires a checkout of this repository, a
-separate Node, or `npx`. `npx skills` may remain an extra path on a machine
-that already has Node. Failure to verify leaves no activated version or
+separate runtime, or a package runner. A skill installer may remain an extra path on a machine
+that already has a runtime. Failure to verify leaves no activated version or
 service.
 
 If the command runs inside a GitHub application checkout, the installer
@@ -331,7 +331,7 @@ task state that the transaction must preserve.
 
 ### Not modeled
 
-Archives, attestation, the bundled Node, the starter, operating system
+Archives, attestation, the bundled runtime, the starter, operating system
 units, settings renames, skill files, and the release workflow.
 
 ## Steps
@@ -341,9 +341,9 @@ units, settings renames, skill files, and the release workflow.
 - [ ] Try the attestation, self-contained archives for each platform, and
       marking a release as withdrawn.
 - [ ] Add the release workflow, with a self-contained archive for each
-      platform: bundled Node runtime, dispatcher code, production
+      platform: bundled runtime, dispatcher code, production
       dependencies, starter, and skills.
-- [ ] Add the starter, make it run the bundled Node of the active version,
+- [ ] Add the starter, make it run the bundled runtime of the active version,
       and let units use it.
 - [ ] Add the one-command verified bootstrap, install skills from the
       release, and install from a release instead of a commit. Directory
@@ -365,11 +365,11 @@ units, settings renames, skill files, and the release workflow.
 
 ## Acceptance
 
-- [ ] A clean machine without the source code, Node, npm, or npx gets
+- [ ] A clean machine without the source code, a separate runtime, package manager, or package runner gets
       Fedor from the one install command. From an application checkout the
       same command then runs `fedor init`.
-- [ ] The installed service keeps running after the machine's own Node is
-      removed or replaced, and `fedor` does not use `node` from `PATH`.
+- [ ] The installed service keeps running after the machine's own runtime is
+      removed or replaced, and `fedor` does not use a runtime from `PATH`.
 - [ ] A new release reaches a machine after the delay without a person, and all services run
       on it.
 - [ ] On macOS and Linux, dispatch and its collector verify and restart in the
@@ -411,9 +411,9 @@ units, settings renames, skill files, and the release workflow.
 - 2026-12-23: The operator accepted the restart and rollback contract.
 - 2026-12-23: Added the clean-account bootstrap and connected upgrade
   verification to the Ingress service, claim recovery, and phase policies.
-- 2026-12-23: The operator kept Node and required a self-contained install.
+- 2026-12-23: The operator required a self-contained install.
   Archives carry their own runtime, and the first install no longer needs
-  `npx` or a separate Node. The plan stays approved.
+  a package runner or a separate runtime. The plan stays approved.
 - 2026-12-23: User documentation now says Fedor can run on a personal
   computer, an always-on Mac, or a Linux VPS. The plan still names macOS
   and Linux archives and does not specify VPS size, Docker, or a hosted

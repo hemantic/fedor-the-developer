@@ -39,28 +39,26 @@ and an effect.
 Checked in the code on 2026-12-22 and 2026-12-23.
 
 - There are two layers, and they exclude each other. When `FEDOR_CONFIG_DIR` is
-  set, `<repo>/.fedor/` is not read (`packages/core/src/config.js`).
+  set, `<repo>/.fedor/` is not read.
 - The instance has no name of its own. The service label, state, and worktrees
-  come from the checkout's directory name (`packages/core/src/paths.js`).
-- The unit keeps only `FEDOR_REPO_ROOT`, `PATH`, and `FEDOR_CONFIG_DIR`
-  (`packages/dispatch/lib/service-unit.js`). Keys and other variables are lost.
-- The target's `.env` is loaded into the dispatcher (`packages/core/src/env.js`),
+  come from the checkout's directory name.
+- The unit keeps only `FEDOR_REPO_ROOT`, `PATH`, and `FEDOR_CONFIG_DIR`.
+  Keys and other variables are lost.
+- The target's `.env` is loaded into the dispatcher,
   so the project can change its settings, and application secrets reach agents.
 - `labels` and `ciGate` can be configured but have no effect. The code uses
   fixed label names, the branch `main`, the workflow `Quality`, and the job
   `check`. A setup skill built on this would write settings that do nothing.
 - CI cannot be turned off. Without a green `Quality` run, work does not move on.
 - The daemon creates, renames, and deletes labels when it starts
-  (`ensureDispatchLabels` in `packages/dispatch/lib/gh.js`).
+  (`ensureDispatchLabels`).
 - Settings are cached for the life of the process, so a change needs a restart.
 - Services run from the checkout of this repository, so switching its branch changes
   the code that the next agents run on.
-- Installation checks nothing except that `REPO` is set
-  (`scripts/dispatch-launch.sh`).
+- Installation checks nothing except that `REPO` is set.
 - The default harness is `cursor-sdk`, which needs an API key and is not a CLI.
   The CLI adapters are `cursor-cli` and `bb`.
-- The self-heal prompt allows edits to the dispatcher's own code
-  (`packages/dispatch/lib/heal.js`).
+- The self-heal prompt allows edits to the dispatcher's own code.
 - Some tests write to the real `~/.fedor/worktrees` and leave directories there.
 
 ## Scope
@@ -108,10 +106,10 @@ Services run from `~/.fedor/app/<version>/`, not from a checkout. Setup
 installs a version there from a commit of this repository, with its
 dependencies, and all services on the machine use the same one. Until
 [Distribution and updates](20261223-distribution-and-updates.md) adds
-releases, that installed tree may still call the Node that setup used, and
-setup may still require Node 22 on a development machine. The released
-install is self-contained: the version directory carries its own Node
-runtime, and a new user does not install Node. Running setup again installs
+releases, that installed tree may still call the runtime that setup used, and
+setup may still require a local runtime on a development machine. The released
+install is self-contained: the version directory carries its own runtime,
+and a new user does not install a runtime. Running setup again installs
 a newer version and restarts the services when no session is running.
 
 ### Where each existing setting goes
@@ -124,13 +122,13 @@ shows what is inside. This table follows
 | -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
 | `.fedor/process.json`            | `labels`, `ciGate` workflow and job names, all of `ship-gate.json`                                                                                                                                                                                          | CI on or off, base branch, start command, `baseBranchRules`; later landing, review required |
 | `.fedor/project.json`            | `provisionCommand`, `formatCommand`, `prepushCommand`, `agentsFiles`, `extraIncludes`. `devCommand` and `stopDevCommand` are removed: the [dev server belongs to the application](../decisions/20261224-dev-server-belongs-to-the-application.md) |                                                                 |
-| `.fedor/ingress.json`            | Sentry `host`, `org`, `project`, `minEvents`; Grafana `url`, `app`, `composeProject`, alert names; Aikido `repoName`, `severities`                                                                                                                          | `start` per source: `manual` (default) or `auto`, owned by stage 6 |
+| `.fedor/ingress.json`            | Sentry `host`, `org`, `project`, `minEvents`; Grafana `url`, `app`, project name, alert names; Aikido `repoName`, `severities`                                                                                                                              | `start` per source: `manual` (default) or `auto`, owned by stage 6 |
 | Instance `settings/service.json` | `maxSlots`, `maxResumes`, `ciHoldMs`, `runTimeoutMin`, `tickIntervalMs` for both services, landing delays, CI watchdog, self-heal and improve schedules, `DISPATCH_NOTIFY_HOOK`                                                                             | Limits that are fixed in code today, such as the format timeout |
 | Instance `settings/harness.json` | `agent.kind`, `command`, extra arguments, all of `bb`, `model`, `reviewModel`, the stronger model, `gh` and Codex paths                                                                                                                                     | Reviewer's harness, permissions                                 |
 | Instance `settings/ingress.json` | `enabled` for each collector, `maxOpen`                                                                                                                                                                                                                     |                                                                 |
 | Instance `secrets.env`           | `CURSOR_API_KEY`                                                                                                                                                                                                                                            |                                                                 |
 | Removed                          | `capacityPhases`, `apiKeyEnv`, `labels.renames`, `useBaseWhenMissing`; `serviceName` and `worktreesBase`, which follow from the instance; `statusContext`, `deploy.defaultBranch`, and `quality.workflowName`, which repeat the base branch and CI settings |                                                                 |
-| Removed by a later stage         | `deploy` (stage 1); `composerVendorGate`, `INTAKE_MCP_CONFIG`, the Sentry and Grafana tokens, quality `baselineFiles` and `jobNamePattern` (stage 6). They keep their present place until then                                                              |                                                                 |
+| Removed by a later stage         | `deploy` (stage 1); the consumer vendor gate, `INTAKE_MCP_CONFIG`, the Sentry and Grafana tokens, quality `baselineFiles` and `jobNamePattern` (stage 6). They keep their present place until then                                                          |                                                                 |
 
 Three placements are less obvious:
 
@@ -263,7 +261,7 @@ but does not run it.
 | `gh` installed, logged in, and allowed to write to this repository | Required    | Stop and tell the person or agent to install `gh` and log in first |
 | A supported harness that completes a short trial run through a CLI | Required    | If one is ready, use it. If several are ready, ask which, or take `--harness`. If none is ready, stop and tell the person or agent to install and log in first |
 | `git` and a writable `~/.fedor`                                    | Required    | Explain how to fix it                                           |
-| Node 22 or later, until a self-contained release is installed      | Required    | Needed only for the pre-release install from a commit           |
+| A local runtime, until a self-contained release is installed      | Required    | Needed only for the pre-release install from a commit           |
 | launchd or systemd                                                 | Desirable   | Offer to run in the foreground                                  |
 | `SDLC.md`                                                          | Desirable   | Draft it from existing documents, or use the default            |
 | `.fedor/` present and valid                                        | Desirable   | Compile it from `SDLC.md`, or use the defaults                  |
@@ -304,7 +302,7 @@ require. Stage 9 uses the result; this stage reads, combines, stores, and
 reports it.
 
 Today the dispatcher reads no branch protection, ruleset, or merge
-setting, and `land.js` and `mq-failure.js` set `ALLOW_MAIN_PUSH`, the hook
+setting, and land and mq-failure set `ALLOW_MAIN_PUSH`, the hook
 convention of one consumer repository.
 
 **The rules.** The list is closed: a new rule needs a change to this plan.
@@ -404,7 +402,7 @@ The documented way to create an instance is `fedor init` from an
 application checkout, then `skills/dispatcher-setup`. The one install
 command runs `fedor init` after it installs Fedor from such a checkout.
 Until a self-contained release exists, the skill may still be obtained
-with `npx skills`. After that release, the one-command installer installs
+with a skill installer. After that release, the one-command installer installs
 the skills. Scripts do everything that can be decided by rules. The agent
 does what needs judgement.
 
@@ -722,16 +720,17 @@ instance directory and its files, and how the comparison of meaning works.
 - 2026-12-23: The operator approved the plan. Work has not started.
 - 2026-12-23: The operator agreed that services run from an installed version, which
   adds one step to this plan. It stays approved.
-- 2026-12-23: Settings for deployment, Composer, MCP access, and code quality moved to the
-  list of removed ones, after the decisions for stage 6. The plan stays approved.
+- 2026-12-23: Settings for deployment, the consumer package manager, MCP
+  access, and code quality moved to the list of removed ones, after the
+  decisions for stage 6. The plan stays approved.
 - 2026-12-23: The operator dropped environment variables altogether. The plan stays
   approved.
 - 2026-12-23: Defined the minimal setup choice and when a new SDLC version
   takes effect. Stage 4 owns the initial backlog pass.
 - 2026-12-23: Assigned the initial `fedor` entry point to setup and added
   reusable handoff and validation checks for later stages.
-- 2026-12-23: The operator required a self-contained Node install for the
-  released product. Pre-release setup may still use a local Node 22. The
+- 2026-12-23: The operator required a self-contained runtime install for the
+  released product. Pre-release setup may still use a local runtime. The
   plan stays approved.
 - 2026-12-23: User documentation now answers the first-run question for a
   person who does not know SDLC: setup drafts or uses the default process,

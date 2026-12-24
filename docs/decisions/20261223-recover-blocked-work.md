@@ -3,17 +3,16 @@ title: Recover blocked work with a skill
 summary: After automatic retries are spent, Fedor runs a recovery skill that is on by default, comments /retry when the cause is solved, and calls a person only when it cannot proceed without a decision, access, or a change the dispatcher must not make.
 status: accepted
 kind: product
-updated: 2026-12-23
-supersedes: 20261223-waiting-and-retries.md
+updated: 2026-12-24
 ---
 
 # Recover blocked work with a skill
 
 ## Context
 
-[Waiting and retries](20261223-waiting-and-retries.md) called the operator as
-soon as automatic retries were used up. The ticket got `blocked`, and a person
-had to find the cause and comment `/retry`.
+The earlier rule called the operator as soon as automatic retries were used
+up. The ticket got `blocked`, and a person had to find the cause and comment
+`/retry`.
 
 On 2026-12-23 the operator asked for a skill that lets Fedor work this out
 himself, confirmed the plan, accepted this decision, and answered the open
@@ -69,7 +68,6 @@ product question still waits for a person.
 
 ## Consequences
 
-- [Waiting and retries](20261223-waiting-and-retries.md) is superseded.
 - [No dead ends](../plans/20261223-no-dead-ends.md) still owns the retry rule.
   Recovery starts after that rule has already marked `blocked`.
 - User documentation says Fedor tries recovery first, and what still waits

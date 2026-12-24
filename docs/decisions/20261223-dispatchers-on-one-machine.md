@@ -42,9 +42,9 @@ operator's checkout of this repository. The operator settled the target on 2026-
 - Changes made in a checkout of this repository reach the services only through an
   update.
 - All services on a machine use one version, because they share files.
-- `runImprove` and the paths in `packages/dispatch/lib/`, and
-  `scripts/dispatch-launch.sh`, do not follow this yet. The improvement agent works
-  directly in the checkout that all services run from.
+- The previous improvement path and install scripts do not follow this yet.
+  The improvement agent works directly in the checkout that all services
+  run from.
 - The approved
   [setup plan](../plans/20261222-settings-layers-and-setup.md) installs services, so it
   installs them from a version from the start.

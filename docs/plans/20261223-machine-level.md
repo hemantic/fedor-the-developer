@@ -22,21 +22,21 @@ the GitHub account, and sees all of them in one place.
 
 ## Current state
 
-From the code read on 2026-12-23. Nothing was run. Paths are in `packages/dispatch/lib/`.
+From the code read on 2026-12-23. Nothing was run.
 
-- `maxSlots` in `paths.js` is read by each service for itself. Three services can start 15
+- `maxSlots` is read by each service for itself. Three services can start 15
   agents.
 - A used-up GitHub budget is stored in the registry of one service (`noteRateLimit` in
-  `registry.js`). The others find out by their own failed requests. Nobody slows down
+  registry). The others find out by their own failed requests. Nobody slows down
   before the budget ends.
-- `choosePort` in `dev.js` checks that nobody listens on a port. Two tasks that start at
+- `choosePort` checks that nobody listens on a port. Two tasks that start at
   the same moment can choose the same one. The dev server
   [belongs to the application](../decisions/20261224-dev-server-belongs-to-the-application.md),
   so this stage does not fix that; [Clean boundaries](20261223-clean-boundaries.md)
   removes it.
 - Each project has a daily improvement service. For a problem in the dispatcher it starts
   an agent directly in the dispatcher's checkout and tells it to create a branch there
-  (`improve.js`). All services run from that checkout.
+  (improve). All services run from that checkout.
 - Status shows one project.
 
 ## Scope

@@ -4,7 +4,6 @@ summary: If a repository setting such as branch protection can be read from GitH
 status: accepted
 kind: architecture
 updated: 2026-12-24
-supersedes: 20261224-main-branch-push-comes-from-repository-config.md
 ---
 
 # SDLC.md overrides GitHub repository settings
@@ -40,10 +39,8 @@ when the setting can be read, and `SDLC.md` wins.
 
 ## Consequences
 
-- [Permission to update the base branch comes from repository config](20261224-main-branch-push-comes-from-repository-config.md)
-  is superseded.
-- `packages/dispatch/lib/land.js` and `packages/dispatch/lib/mq-failure.js`
-  still set `ALLOW_MAIN_PUSH` themselves and do not follow this yet.
+- The previous landing and queue-failure paths still set
+  `ALLOW_MAIN_PUSH` themselves and do not follow this yet.
 - [GitHub's native merge queue is out of scope](20261223-native-merge-queue-out-of-scope.md)
   still forbids landing when that requirement cannot be verified. This
   decision does not let `SDLC.md` turn the native queue on.

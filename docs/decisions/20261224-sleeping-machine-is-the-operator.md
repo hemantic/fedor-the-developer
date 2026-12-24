@@ -37,8 +37,7 @@ the operator's responsibility, not a property of the dispatcher.
 
 ## Consequences
 
-- `packages/dispatch/launchd/com.fedor.dispatch.plist` and
-  `packages/intake/launchd/com.fedor.intake.plist` do not follow this yet.
+- The previous dispatch and Ingress service units do not follow this yet.
 - Install and setup pages may still tell the operator that a machine which
   must keep the queue moving has to stay awake. They must not promise that
   Fedor itself prevents sleep.

@@ -21,23 +21,10 @@ for the system map.
 
 ## Install
 
-```bash
-# Skills CLI (Cursor + Claude Code)
-npx skills add <owner>/fedor-the-developer -a cursor -a claude-code
-
-# Or Microsoft APM
-apm install
-```
-
-From this repo (development):
-
-```bash
-npm install
-node packages/dispatch/cli.js status
-node packages/intake/cli.js status
-```
-
-Point at a target checkout with `FEDOR_REPO_ROOT=/path/to/repo` when needed.
+Install and connect a repository with the product commands on
+[docs/user/install.md](docs/user/install.md) and
+[docs/user/setup.md](docs/user/setup.md). This checkout currently holds the
+documents, defaults, skills, and Quint specs.
 
 ## Companion skills
 
@@ -48,7 +35,7 @@ Point at a target checkout with `FEDOR_REPO_ROOT=/path/to/repo` when needed.
 | `intake-loop`   | Ingress signals → issues, ship gate, deploy train |
 
 `ci-gate` and `review-changes` belong to the target repo (`.agents/skills/`,
-`.cursor/skills/`). They are not shipped from this package.
+`.cursor/skills/`). They are not shipped from this repository.
 
 ## Configuration
 

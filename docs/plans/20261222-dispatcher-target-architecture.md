@@ -22,7 +22,7 @@ its work starts.
 
 ## Current state
 
-The documents and the code in `packages/` were compared on 2026-12-22. Items
+The documents and the previous implementation were compared on 2026-12-22. Items
 marked (run) were confirmed by calling the functions. The rest come from
 reading the code. Metrics, status, and BB runner modules were not reviewed.
 
@@ -87,7 +87,7 @@ Each concern has one level that owns it.
 | 11    | [Blocked recovery skill](20261223-blocked-recovery-skill.md)               | 2                    | None             |
 
 Stages 0, 1, and 2 can run in parallel, though they touch the same files, such as
-`tick.js`.
+tick.
 
 ### 0. Settings layers and service setup
 
@@ -172,8 +172,8 @@ methods, with the dispatcher's own merge queue as the default. The
 ### 10. Distribution and updates
 
 The dispatcher reaches machines without its source code, and keeps itself up to date there
-without a person. A release is self-contained: it carries its own Node runtime,
-and a new user does not install Node or use `npx`. First install is one
+without a person. A release is self-contained: it carries its own bundled runtime,
+and a new user does not install a runtime or use a package runner. First install is one
 command. From an application checkout that command installs Fedor and
 then runs `fedor init`. The
 [stage plan](20261223-distribution-and-updates.md) covers restarting services
@@ -234,7 +234,7 @@ still owns the retry rule and the `blocked` mark.
       advance the task.
 - [ ] New work uses the active SDLC version, and already-running work changes
       rules only on entering its next phase.
-- [ ] A machine without the source code, and without a separate Node, is set
+- [ ] A machine without the source code, and without a separate runtime, is set
       up once with the one install command and then follows the releases by
       itself. From an application checkout the same command starts setup for
       that repository.
@@ -288,8 +288,8 @@ still owns the retry rule and the `blocked` mark.
 - 2026-12-23: Defined the handoffs and acceptance across stages. Aligned the
   dependency table with machine capacity for collectors and version switching
   across both services.
-- 2026-12-23: Recorded the decision to keep Node and ship a self-contained
-  runtime. Stage 10 owns the released install.
+- 2026-12-23: Recorded the decision to ship a self-contained runtime.
+  Stage 10 owns the released install.
 - 2026-12-23: The operator approved
   [Blocked recovery skill](20261223-blocked-recovery-skill.md) as stage 11.
   It requires stage 2. Stage 7 now waits for it as well. The umbrella stays
@@ -343,4 +343,12 @@ still owns the retry rule and the `blocked` mark.
   Stages 0, 1, 2, 3, 4, 5, 9, 10, and 11 got a Model section. The shared
   part and the cross-stage properties are in
   [Formal model](20261224-formal-model.md), which stays `draft`. The
+  umbrella stays approved.
+- 2026-12-24: The operator approved every current plan. That includes
+  [fedor init](20261224-fedor-init.md),
+  [CLI flags and help](20261224-cli-flags-and-help.md), and
+  [Fleet commands](20261224-fleet-commands.md). The fleet command names
+  are accepted in
+  [Fleet commands](../decisions/20261224-fleet-commands.md).
+  [Formal model](20261224-formal-model.md) stays `in_progress`. The
   umbrella stays approved.

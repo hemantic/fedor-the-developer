@@ -1,53 +1,53 @@
 ---
-title: Biome formats every current Prettier target
-summary: Biome formats every file the current Prettier scripts format: package sources, JSON, Markdown, YAML, defaults, skills, and the root Markdown, JSON, and YAML files.
+title: Formatter covers every current format target
+summary: The formatter covers every file the current format scripts cover: sources, JSON, Markdown, YAML, defaults, skills, and the root Markdown, JSON, and YAML files.
 status: accepted
 kind: technical
 updated: 2026-12-24
 ---
 
-# Biome formats every current Prettier target
+# Formatter covers every current format target
 
 ## Context
 
-[Biome formats and ESLint lints](20261224-biome-formats-eslint-lints.md)
-left open which of the current Prettier targets Biome would take.
+[Formatter and linter stay separate](20261224-biome-formats-eslint-lints.md)
+left open which of the current format targets the formatter would take.
 
-On 2026-12-24 `npm run format` and `npm run format:check` covered:
+On 2026-12-24 format and format check covered:
 
-- `packages/**/*.{js,ts,json,md}`
-- `defaults/**/*`
-- `skills/**/*.md`
-- root `*.md`, `*.json`, `*.yml`
+- package sources, JSON, and Markdown
+- `defaults/`
+- `skills/`
+- root Markdown, JSON, and YAML
 
-The same day the operator said Biome formats all of those.
-
-Biome 2.6 formats JavaScript, TypeScript, JSON, YAML, and Markdown.
+The same day the operator said the formatter covers all of those.
 
 ## Decision
 
-1. Biome is the formatter for every target the current Prettier scripts
-   cover, including Markdown, YAML, `defaults/`, and `skills/`.
-2. After the TypeScript rewrite, the same rule applies to the `.ts`
-   sources that replace the `.js` files.
-3. Prettier is removed only after Biome's format check covers that whole
-   set.
-4. A file type in that set that Biome cannot format is a defect in the
-   switch, not a reason to keep Prettier for a leftover glob.
+1. The formatter covers every target the current format scripts cover,
+   including Markdown, YAML, `defaults/`, and `skills/`.
+2. After the sources become typed, the same rule applies to the typed
+   sources that replace the previous files.
+3. The previous formatter is removed only after the new format check
+   covers that whole set.
+4. A file type in that set that the formatter cannot format is a defect
+   in the switch, not a reason to keep the previous formatter for a
+   leftover glob.
 
 ## Alternatives
 
-- Format only package sources and JSON with Biome, and keep Prettier for
-  Markdown and YAML. The operator asked Biome to format everything.
+- Format only package sources and JSON, and keep the previous formatter
+  for Markdown and YAML. The operator asked the formatter to cover
+  everything.
 - Drop Markdown and YAML from the format gate. That would shrink the
   current check.
 
 ## Consequences
 
-- `biome.json` includes the current Prettier globs, with `.ts` after the
-  rewrite.
+- The formatter config includes the current format globs, with typed
+  sources after the rewrite.
 - Markdown files with YAML front matter, such as plans and decisions,
-  need Biome front-matter parsing enabled.
-- The first Biome format of the tree will rewrite files that Prettier
-  and Biome lay out differently. That rewrite lands with the formatter
-  switch.
+  need front-matter parsing enabled.
+- The first format of the tree will rewrite files that the previous
+  formatter and the new formatter lay out differently. That rewrite
+  lands with the formatter switch.

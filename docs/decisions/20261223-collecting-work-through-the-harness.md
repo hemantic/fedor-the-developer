@@ -47,7 +47,7 @@ operator settled these points on 2026-12-23.
 - A collector works only with a harness that can reach the system without a person. An
   expired login has to be reported, not taken for "no problems".
 - A session can read text that strangers wrote. It gets no access to the project's code.
-- `packages/intake/lib/mcp.js`, `cursor-auth.js`, and the REST access in `sentry.js` and
-  `grafana.js` do not follow this yet. `AGENTS.md` says that the dispatcher process may
+- The previous collectors still reached some sources directly, with one
+  harness login and REST fallbacks. They do not follow this yet. `AGENTS.md` says that the dispatcher process may
   call MCP, and `docs/architecture.md` describes collectors that call servers by name.
   Both have to change with the code.

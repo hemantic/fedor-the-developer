@@ -25,12 +25,11 @@ Checked on 2026-12-23.
 
 - The adapters are `cursor-sdk`, `cursor-cli`, and `bb`. Claude Code and Codex can
   be reached only through BB.
-- `packages/dispatch/lib/adapters/agent.js` defines an interface, but all three
-  adapters are the same object. The real choice is made by checks of the adapter
-  kind throughout `packages/dispatch/lib/agent.js`.
-- Each harness has its own runner: `run-agent.js`, `run-agent-cli.js`, and
-  `run-agent-bb.js`.
-- The reviewer does not use an adapter. `review-run.js` starts `codex exec` with
+- The previous implementation defined an interface, but all three
+  adapters were the same object. The real choice was made by checks of the adapter
+  kind throughout the dispatcher.
+- Each harness had its own runner.
+- The reviewer did not use an adapter. The review runner started the Codex CLI with
   `--dangerously-bypass-approvals-and-sandbox`.
 
 The options below come from the help text of Claude Code 2.1.332 and Codex

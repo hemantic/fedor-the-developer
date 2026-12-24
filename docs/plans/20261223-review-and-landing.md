@@ -37,7 +37,7 @@ something that was not checked, and works alongside people who merge by hand.
 From the comparison on 2026-12-22 and the code read on 2026-12-23. Items marked (run)
 were confirmed by calling the functions.
 
-Queue, in `packages/dispatch/lib/land.js`:
+Queue:
 
 - It merges the requested branches into `merge-queue`, waits for CI on the result, and
   pushes that exact commit to `main`. If `main` moved meanwhile, the push is refused
@@ -54,7 +54,7 @@ Queue, in `packages/dispatch/lib/land.js`:
   about to mark it as merged.
 - A release is requested after landing, with no way to turn it off.
 
-Review, in `review-run.js` and `buildReviewPrompt` in `agent.js`:
+Review:
 
 - The prompt asks the reviewer to fix findings and commit them. Those commits are
   never published (run).
@@ -126,7 +126,7 @@ It does not read them again before each landing:
 - `linearHistory` and `mergeMethods`: choose the merge method.
 - `pushEnvironment`: set exactly these variables when pushing the base
   branch or `merge-queue`, and nothing else. This replaces the hardcoded
-  `ALLOW_MAIN_PUSH` in `land.js` and `mq-failure.js`.
+  `ALLOW_MAIN_PUSH` in landing and queue-failure handling.
 
 When GitHub refuses a write because of a rule the saved result did not
 have, or one that `SDLC.md` allowed, the task gets `needs-input` and a

@@ -3,8 +3,7 @@ title: Starting work and stored issue text
 summary: New and reopened issues start by the same rule of the repository, the text stored at the start is what was approved, edits by people without write access never reach the agent, and command labels count only from people with write access.
 status: accepted
 kind: product
-updated: 2026-12-23
-supersedes: 20261223-approved-text-and-command-labels.md
+updated: 2026-12-24
 ---
 
 # Starting work and stored issue text
@@ -40,5 +39,5 @@ confirmation, and that reopened issues follow the same rules as new ones. This e
 - The dispatcher must know who set a label and who edited an issue.
 - Labels left from an earlier attempt must not start work. Today `1. claimed` stays on
   an unmerged closed issue, and the dispatcher adopts it after reopening.
-- `claimGoIssues` and the observations in `packages/dispatch/lib/tick.js` look only at
+- `claimGoIssues` and the observations look only at
   the label's presence and the current text. They do not follow this yet.

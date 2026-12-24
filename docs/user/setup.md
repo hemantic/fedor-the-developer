@@ -102,8 +102,6 @@ fedor init
 
 Минимальный путь не создаёт ни одной метки.
 
-Пока планы не выполнены, сегодняшний checkout может добавить ещё `4. ready`, `mq-dropped`, `dispatch-improve`, а при включённых сборщиках — `source:sentry`, `source:grafana`, `source:aikido`, `source:quality`, `ship:auto` и `ship:review`. В целевой настройке этих меток нет.
-
 ## Что появится в репозитории
 
 | Файл | Зачем он команде |

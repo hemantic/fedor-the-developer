@@ -30,19 +30,17 @@ access it does not have, or a change the dispatcher must not make.
 ## Current state
 
 Checked on 2026-12-23 by reading the code and by running
-`node packages/dispatch/cli.js --help`.
+the previous CLI help.
 
 - A spent retry budget parks the slot as `blocked`. The issue comment tells
-  the operator to comment `/retry` (`packages/dispatch/lib/tick.js`,
-  `park-reason.js`, `status.js`).
-- `/retry` from a person resets the budget and continues the task
-  (`packages/dispatch/lib/decide.js`, `comments.js`). The CLI help has no
-  `retry` subcommand.
-- `cli.js why <issue>` explains one task. `status` and `health` show parks.
-- Self-heal runs on a cadence from `packages/dispatch/lib/heal.js`. Its
+  the operator to comment `/retry`.
+- `/retry` from a person resets the budget and continues the task.
+  The CLI help has no `retry` subcommand.
+- The previous `why` command explained one task. `status` and `health` showed parks.
+- Self-heal ran on a cadence. Its
   prompt says operator waits, including blocked resume budgets, are often
   healthy and should use `no_change`. The digest hint for a blocked slot is
-  `operator /retry may be required` (`heal-digest.js`).
+  `operator /retry may be required`.
 - Self-heal today may still touch the dispatcher checkout. The accepted
   instance rule limits later self-heal to the instance directory.
 - Daily improve proposes dispatcher or process changes. In the target it is

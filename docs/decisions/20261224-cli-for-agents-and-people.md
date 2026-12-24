@@ -60,5 +60,5 @@ still needs the person when a browser or a device code is required.
   and the prompt rules.
 - User pages for install and setup tell an agent to pass flags and to
   read the JSON result.
-- The current `cli.js` commands, which mix JSON and text without this
+- The previous command-line entries, which mix JSON and text without this
   contract, do not follow it yet.

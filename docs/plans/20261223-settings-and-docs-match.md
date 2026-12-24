@@ -40,14 +40,14 @@ confirmed by calling the functions.
 - `maxSlot` instead of `maxSlots` loads without an error, and the value is dropped (run).
 - These settings have no effect: `ciGate`, `capacityPhases`, `labels`, `apiKeyEnv`, all of
   `prompts.json` and `ship-gate.json`, and most limits and switches in `intake.json`.
-- `land`, `merge`, and `queue` in `packages/dispatch/cli.js` take the repository from the
+- `land`, `merge`, and `queue` take the repository from the
   current directory and ignore `FEDOR_REPO_ROOT` (run).
 - The code reads about fifty environment variables.
 - The status command without `PROFILE` can show another configuration than the one the
   service runs with.
 - `docs/architecture.md` does not name the phase `awaiting_series`.
-- The help of `packages/intake/cli.js`, and the lists of paths in `ship-gate.js` and in
-  the example, still name `scripts/intake` and `scripts/dispatch`.
+- The previous command help, and the example path lists, still named the
+  old intake and dispatch scripts.
 - The same part is called Intake in the code and Ingress in the documents.
 - The modules for metrics, status, and BB were not part of the comparison.
 
@@ -69,7 +69,7 @@ The Prometheus text file and the operator's collector are in
 
 Extend the initial `fedor` entry point from
 [stage 0](20261222-settings-layers-and-setup.md#readiness-checks)
-to cover what both `cli.js` files do now. For a repository-scoped command,
+to cover what both previous command-line entries do now. For a repository-scoped command,
 the order for finding the instance is:
 
 1. `--instance`.
@@ -88,8 +88,8 @@ the same change on.
 
 The inventory below is the released CLI and the GitHub comments the dispatcher
 accepts. Earlier stages may introduce a command before this consolidation; this
-stage owns the final names and the removal of `make`, `PROFILE`, and both
-`cli.js` files. The names follow
+stage owns the final names and the removal of the install scripts,
+the profile switch, and both previous command-line entries. The names follow
 [Released command names](../decisions/20261223-released-command-names.md)
 and [docs/user/commands.md](../user/commands.md).
 
@@ -195,7 +195,7 @@ commands in the plans' historical sections.
 
 ### Ingress
 
-The package, the service, the skill, and the state directory change their names. Labels and
+The collector, the service, the skill, and the state directory change their names. Labels and
 markers on existing issues are still recognized, so nothing is collected twice.
 Migrate the installed collector under the same instance and updater
 registration. Preserve whether it was enabled or paused, and do not leave
@@ -214,7 +214,7 @@ expected results:
   repository with `fedor init` from
   [docs/user/setup.md](../user/setup.md). Follow normal setup with CI and
   separately opt in to minimal setup. After the self-contained release, that
-  account has no separate Node, npm, or npx. An agent given only the install
+  account has no separate runtime, package manager, or package runner. An agent given only the install
   page address, or only the setup page address, can finish the same path.
   Ordinary setup creates only the nine default labels, or maps the
   repository's own names. A repository that already has CI gets that CI
@@ -241,8 +241,8 @@ expected results:
 - [ ] Complete `fedor` instance resolution and move the remaining commands to
       the inventory above, including `retry`, `why`, `handoff`, `release`,
       `pause`, `resume`, and `remove`.
-- [ ] Move prompts, skills, and documents to `fedor`. Remove `make`, `PROFILE`, and
-      `scripts/dispatch-launch.sh`.
+- [ ] Move prompts, skills, and documents to `fedor`. Remove the install
+      scripts and the profile switch.
 - [ ] Make the schema strict, with errors that help, and keep the last valid settings.
 - [ ] Remove the environment variables. Put what is still needed into files or options.
 - [ ] Connect or remove every setting that still has no effect.
@@ -293,7 +293,7 @@ expected results:
 - 2026-12-23: Assigned final CLI consolidation and documented workflows to
   this stage; added cross-stage acceptance for the latest decisions.
 - 2026-12-23: First-run verification now follows the self-contained install:
-  a clean account does not need a separate Node or `npx`.
+  a clean account does not need a separate runtime or a package runner.
 - 2026-12-23: User documentation listed machine commands and left several
   instance commands unnamed. This plan now pins the released `fedor` and
   GitHub command inventory, including `/go`, `retry`, `why`, `handoff`,
@@ -315,7 +315,10 @@ expected results:
 - 2026-12-24: Fleet commands for seeing instances and turning claiming,
   services, and login start on or off are listed in the inventory. The
   names wait for the operator in
-  [Fleet commands](../decisions/20261224-fleet-commands.md).
+  [Fleet commands](20261224-fleet-commands.md).
+- 2026-12-24: The operator approved
+  [Fleet commands](20261224-fleet-commands.md) and accepted those
+  command names.
 - 2026-12-24: Compared the metrics modules with the user pages. The
   Prometheus file was undocumented. The user page and
   [Prometheus metrics](20261224-prometheus-metrics.md) now describe it.

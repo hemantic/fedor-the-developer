@@ -29,14 +29,14 @@ started yet. People can hand it a pull request that has no issue.
 
 From the code read on 2026-12-23. Nothing was run.
 
-- `claimGoIssues` in `packages/dispatch/lib/tick.js` takes tickets with `go`, oldest
+- `claimGoIssues` takes tickets with `go`, oldest
   first. It reads neither assignees nor dependencies.
-- The query in `graphql.js` reads only the 50 oldest tickets with `go` (`GO_PAGE`). Once
+- The query reads only the 50 oldest tickets with `go` (`GO_PAGE`). Once
   some tickets are skipped, 50 of them could hide all the others.
 - A dependency is noticed only from the agent's words after the work has started
-  (`detectSeriesDependency` in `park-reason.js`).
+  (`detectSeriesDependency`).
 - A slot always belongs to an issue. There is no way to hand over a pull request.
-- `shipDependabot` in `packages/intake/lib/dependabot.js` merges with `gh pr merge`, past
+- `shipDependabot` merges with `gh pr merge`, past
   the queue and without a command from a person.
 
 ## Scope

@@ -1,7 +1,7 @@
 ---
 title: fedor init
 summary: After Fedor is installed, fedor init connects a repository: it checks gh, harness, and the checkout, warns about running dispatchers, adopts existing SDLC and CI, and lets the person refuse a new configuration.
-status: draft
+status: approved
 updated: 2026-12-24
 part_of: 20261222-dispatcher-target-architecture.md
 requires:
@@ -48,8 +48,8 @@ Nothing was run.
   and only reports that mismatch.
 - [One-command install](20261224-one-command-install.md) starts repository
   setup from the install command when that command runs in a checkout.
-- The current checkout has no `fedor` command. Services are installed with
-  `make dispatch-install REPO=/path/to/app`.
+- The previous checkout had no `fedor` command. Services were installed
+  with install scripts that required a repository path.
 
 ## Scope
 
@@ -273,14 +273,6 @@ The page also contains an instruction block for an agent:
 - [ ] A person at a terminal can finish `fedor init` from the prompts
       alone.
 
-## Open questions
-
-- Confirm that the one install command, when run from an application
-  checkout, installs Fedor and then runs `fedor init`.
-- Confirm that refusing every offered configuration stops `fedor init`
-  without creating an instance, unless the person chooses the minimal
-  path.
-
 ## Progress
 
 - 2026-12-24: Draft written from the operator's `fedor init` requirements.
@@ -291,3 +283,7 @@ The page also contains an instruction block for an agent:
 - 2026-12-24: Each question `fedor init` asks also has a flag. The names
   are in [CLI flags and help](20261224-cli-flags-and-help.md). The plan
   stays `draft`.
+- 2026-12-24: The operator approved the plan. The install command from an
+  application checkout runs `fedor init`, and a refusal of every offered
+  configuration stops without creating an instance unless the person
+  chooses the minimal path. Work has not started.

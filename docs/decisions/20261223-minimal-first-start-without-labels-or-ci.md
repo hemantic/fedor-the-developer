@@ -3,8 +3,7 @@ title: Minimal first start without labels or CI
 summary: An explicit minimal setup starts with one pass over open, eligible, unlinked issues; CI and automatic landing remain off.
 status: accepted
 kind: product
-updated: 2026-12-23
-supersedes: 20261223-ci-off-by-default-and-required-labels.md
+updated: 2026-12-24
 ---
 
 # Minimal first start without labels or CI

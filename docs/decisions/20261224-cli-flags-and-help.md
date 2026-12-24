@@ -13,8 +13,8 @@ updated: 2026-12-24
 `fedor init`, install, and `fedor tune` ask the person questions: which
 harness to use, whether to create a configuration, whether to take CI.
 An agent, and a person who already knows the answers, needs to give those
-answers on the command line. The current CLI help belongs to the old
-`cli.js` entry points and does not describe the released commands.
+answers on the command line. The previous CLI help belongs to the old
+command-line entries and does not describe the released commands.
 
 The operator asked on 2026-12-24 that every action available through a
 command can be given with a flag, and that help prints the commands and
@@ -56,5 +56,5 @@ run; it does not replace the settings files.
   the flags next to the commands.
 - A test fails when a command can prompt for a choice that has no flag,
   and when help omits a released command or flag.
-- The old `cli.js` usage text is replaced by this help when the released
+- The old command-line usage text is replaced by this help when the released
   CLI lands.

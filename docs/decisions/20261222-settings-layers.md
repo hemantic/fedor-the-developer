@@ -12,8 +12,8 @@ updated: 2026-12-23
 
 The process of working on an application was split between code, JSON fragments,
 and documents. The loader knows two layers, and they exclude each other:
-`FEDOR_CONFIG_DIR` replaces `<repo>/.fedor/` instead of adding to it
-(`packages/core/src/config.js`). The settings of one installed service sit in
+`FEDOR_CONFIG_DIR` replaces `<repo>/.fedor/` instead of adding to it.
+The settings of one installed service sit in
 `templates/examples/` of this repository.
 
 The operator described the layers on 2026-12-22 and settled the relation between

@@ -27,7 +27,7 @@ the text or the name.
 
 ## Consequences
 
-- `isOperatorComment` in `packages/dispatch/lib/comments.js` does not follow this yet.
+- `isOperatorComment` does not follow this yet.
 - If access cannot be checked, the command is not carried out, and is checked again
   later.
 - Labels act as commands too, and GitHub lets people with triage access set them. The

@@ -26,13 +26,12 @@ is published as a draft pull request, never as ready.
 ## Current state
 
 From the comparison on 2026-12-22 and the code read on 2026-12-23. Items marked (run)
-were confirmed by calling the functions. Paths are in `packages/dispatch/lib/` unless
-stated otherwise.
+were confirmed by calling the functions.
 
 Who can direct an agent:
 
-- `isOperatorComment` in `comments.js` accepts any author who is not a bot (run).
-- `tick.js` checks only whether the labels `go`, `land`, and `approved` are present,
+- `isOperatorComment` accepts any author who is not a bot (run).
+- tick checks only whether the labels `go`, `land`, and `approved` are present,
   not who set them.
 - Prompts use the current title and text of the issue, so an edit made after `go`
   reaches the agent.
@@ -40,12 +39,12 @@ Who can direct an agent:
 
 Losing work:
 
-- `finishSlot` in `cleanup.js` removes the worktree with `--force` and deletes the local
+- `finishSlot` removes the worktree with `--force` and deletes the local
   and remote branch, with no check for unmerged work and without stopping the agent.
 - `cleanupOrphans` does the same for worktrees of closed issues that have no slot.
-- `repairHollowSlotWorktree` in `worktree.js` deletes a damaged worktree with its files.
+- `repairHollowSlotWorktree` deletes a damaged worktree with its files.
 - `worktreeHasUncommittedChanges` answers "no" when `git status` fails.
-- The deploy train in `packages/intake/lib/deploy.js` runs `git reset --hard` in the
+- The deploy train runs `git reset --hard` in the
   operator's checkout.
 
 Reopened issues:
@@ -53,7 +52,7 @@ Reopened issues:
 - `resolvePullRequestState` treats any merged pull request linked to the issue as the
   result of the current work, so the slot goes to cleanup even with a new pull request
   open (run).
-- `remoteIssueBranch` in `carry.js` picks any remote branch that starts with the issue
+- `remoteIssueBranch` picks any remote branch that starts with the issue
   number, so a kept branch would be used again.
 - When an unmerged issue is closed, `1. claimed` stays on it. After reopening, the
   dispatcher adopts it without a new `go`.

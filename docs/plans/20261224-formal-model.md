@@ -264,7 +264,7 @@ section can name other bounds.
 - [ ] Add `dispatcher.qnt` and the X properties.
 - [ ] For each invariant, keep one broken variant, for example claims
       without AS1, and check that it gives a counterexample.
-- [x] Add `npm run spec:test` and `npm run spec:run`, and run both in CI.
+- [x] Add the formal spec checks, and run both in CI.
 - [ ] Install Java where the checks run, then add `quint verify` for the
       invariants and the liveness properties within the default bounds.
 - [x] Add `spec/` to the table of places in `AGENTS.md`.

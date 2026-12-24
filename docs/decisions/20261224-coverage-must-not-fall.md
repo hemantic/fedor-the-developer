@@ -1,6 +1,6 @@
 ---
 title: Coverage must not fall
-summary: Unit tests run with Node's built-in coverage; CI fails when line, branch, or function coverage falls below the committed baseline; new exported functions need tests in the same change; the pre-commit hook does not run coverage.
+summary: Unit tests run with the runtime's built-in coverage; CI fails when line, branch, or function coverage falls below the committed baseline; new exported functions need tests in the same change; the pre-commit hook does not run coverage.
 status: accepted
 kind: technical
 updated: 2026-12-24
@@ -13,21 +13,20 @@ updated: 2026-12-24
 The operator asked that every function be covered by unit tests, and that a
 system track coverage and stop it from falling.
 
-On 2026-12-24 the repository had 97 source `.js` files and 55 test files.
-53 source files had a sibling `*.test.js`. 44 did not. Tests use `node --test`.
-There is no coverage script and no baseline. Node 22 can report coverage
-without another package: `node --test --experimental-test-coverage`.
+On 2026-12-24 the previous repository had sources and tests, but many
+sources had no sibling test. There was no coverage script and no baseline.
+The runtime could report coverage without another package.
 
-A demand that every existing function, including private helpers in
-`land.js` and `tick.js`, reach 100% in one change would dominate other work.
+A demand that every existing function, including private helpers in the
+largest modules, reach 100% in one change would dominate other work.
 On 2026-12-24 the operator chose a ratchet, and chose to run coverage in CI
 only.
 
 ## Decision
 
-1. Coverage is measured with Node's built-in test coverage. No Istanbul,
-   c8, or nyc package is added for this.
-2. CI fails when line, branch, or function coverage of `packages/` falls
+1. Coverage is measured with the runtime's built-in test coverage. No
+   extra coverage package is added for this.
+2. CI fails when line, branch, or function coverage of the sources falls
    below the committed baseline.
 3. The baseline is raised when coverage rises. It is not lowered to make a
    red build green.
@@ -42,7 +41,8 @@ only.
 
 - Require 100% function coverage immediately. Honest, but it blocks other
   dispatcher work until dozens of I/O modules are rewritten for testability.
-- Add c8 or nyc. Extra packages for a report Node 22 already prints.
+- Add a separate coverage package. Extra dependencies for a report the
+  runtime already prints.
 - Track coverage only as a comment, with no CI fail. Then it can fall
   unnoticed.
 - Run coverage in the pre-commit hook as well. The operator left coverage
@@ -50,8 +50,9 @@ only.
 
 ## Consequences
 
-- `package.json` gains a coverage script. CI gains a coverage job or step.
+- The repository gains a coverage command. CI gains a coverage job or
+  step.
 - A committed baseline file records the numbers CI compares against.
 - Source files without tests stay listed until later plan steps cover them.
-- After the sources move to TypeScript, the same ratchet applies to the
-  TypeScript files.
+- After the sources become typed, the same ratchet applies to the typed
+  files.

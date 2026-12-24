@@ -10,9 +10,9 @@ updated: 2026-12-24
 
 ## Context
 
-`cli.js ensure-triple` creates an issue, a branch, and a worktree and
-starts an agent at once, without the start label. `--detached` returns
-before preparation ends, and `--carry` copies the operator's uncommitted
+The previous `ensure-triple` command created an issue, a branch, and a worktree and
+started an agent at once, without the start label. `--detached` returned
+before preparation ended, and `--carry` copied the operator's uncommitted
 files into the new worktree. No released command covers it. The operator
 settled on 2026-12-24 to drop it.
 
@@ -34,7 +34,7 @@ settled on 2026-12-24 to drop it.
 
 ## Consequences
 
-- `ensure-triple`, `carry.js` copying, and their section in
+- `ensure-triple`, carry copying, and their section in
   `skills/dispatch-loop` leave with the old CLI.
 - [Safety and work retention](../plans/20261223-safety-and-work-retention.md)
   no longer names `--carry` as a way to prepare a branch.

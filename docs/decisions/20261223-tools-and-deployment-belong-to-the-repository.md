@@ -10,8 +10,9 @@ updated: 2026-12-23
 
 ## Context
 
-The dispatcher grew around one PHP application. It checks for Composer, Pint, and Rector,
-counts PHPStan exceptions, and can deploy to production and roll back. The operator
+The dispatcher grew around one consumer application. It checks for that
+application's package manager and formatters, counts that application's
+quality baseline, and can deploy to production and roll back. The operator
 settled these points on 2026-12-23.
 
 The operator agreed to leave releases and deployment to CI on one condition: CI must
@@ -54,7 +55,6 @@ frequent and overlapped.
 - Between scheduled releases, landed work waits. An urgent fix is released by hand.
 - A failure caused by something outside the code, such as a new security advisory, has to
   be recognized by which checks fail, not by words in the log.
-- Code that does not follow this yet: `packages/intake/lib/deploy.js`, `quality.js`, and
-  `ship-gate.js`; `composer-vendor.js`, `mq-failure.js`, and parts of `land.js`,
-  `agent.js`, `tick.js`, `publish.js`, `dev.js`, and `cleanup-orphans.js` in
-  `packages/dispatch/lib/`.
+- The previous implementation still knew one consumer stack in deploy,
+  quality, ship-gate, publish, landing, prompts, and the slot dev server.
+  Later code must not restore that knowledge.

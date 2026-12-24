@@ -39,11 +39,13 @@ updated: 2026-12-22
 | ------------ | -------------------------------------------------------------------- |
 | `proposed`   | Waiting for the operator. Not binding                                |
 | `accepted`   | The operator made this choice. Binding                               |
-| `rejected`   | The operator declined it. Kept so it is not proposed again unchanged |
-| `superseded` | Replaced by the decision in `superseded_by`. No longer binding       |
+| `rejected`   | The operator declined it. The file is removed from this directory    |
+| `superseded` | Replaced by a later decision. The file is removed from this directory |
 
 Only the operator accepts or rejects a decision. An agent records the status
-on their word.
+on their word. The directory keeps accepted decisions that still bind later
+work and agree with the specs, plans, and documentation. A proposed,
+rejected, or superseded file is removed once that status is settled.
 
 ## Sections
 

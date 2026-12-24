@@ -30,15 +30,16 @@ repository. Examples use generic names such as `example-app`.
 
 | Change                                      | Where                             |
 | ------------------------------------------- | --------------------------------- |
-| Dispatcher loop, slots, publish, land       | `packages/dispatch/`              |
-| Ingress collectors, ship gate, deploy train | `packages/intake/`                |
-| Config schema and merge                     | `packages/core/`, `defaults/`     |
+| Config defaults                             | `defaults/`                       |
 | Operator skills                             | `SKILL.md`, `skills/`             |
 | Target-slot fallback rules                  | `defaults/prompts/base-agents.md` |
 | System docs                                 | `README.md`, `AGENTS.md`, `docs/` |
 | Plans                                       | `docs/plans/`                     |
 | Decisions                                   | `docs/decisions/`                 |
 | Formal model (Quint)                        | `spec/quint/`                     |
+
+This checkout currently has no dispatcher implementation. Later code is
+written from the documents, plans, decisions, and Quint specs.
 
 Project SDLC for a consumer app lives in that app's repository: its
 `AGENTS.md`, labels, CI, and process skills. Do not copy those files into
@@ -129,7 +130,6 @@ the same request.
   application source as a substitute for a harness session.
 - Match existing module style. Prefer the current config fragments over new
   environment-only switches.
-- After code changes run `npm test`, `npm run typecheck`, and `npm run lint`.
 
 ## Docs and agent instructions
 

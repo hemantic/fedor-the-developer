@@ -31,42 +31,35 @@ uses, on macOS and Linux.
 
 ## Current state
 
-From the code read on 2026-12-23. Nothing was run.
+From the previous implementation read on 2026-12-23. Nothing was run.
+That implementation is no longer in this checkout. The behaviors below
+are the boundaries later code must not restore.
 
-Tools of one stack, in `packages/dispatch/lib/`:
+Tools of one consumer stack:
 
-- `publish.js` and `composer-vendor.js` check and repair Composer packages when
-  `composerVendorGate` is on.
-- `land.js` looks for Pint and Rector in the queue's worktree, and runs the preparation
-  when they are missing. In a project without them this repeats every time.
-- `mq-failure.js` recognizes failures by the words Pint, Rector, and `composer audit`, and
-  runs `make format` itself.
-- Prompts in `agent.js` and messages in `tick.js` name `make format`,
-  `make setup-worktree`, and Composer. The review prompt names tracks and a file of one
-  project.
-- `dev.js` starts a dev server, picks ports 8001 and 5173, writes an App URL into the
-  slot and an issue comment, and treats commands that start with `make` differently.
-  `cli.js stop-dev` stops it. `cleanup-orphans.js` stops only `php -S` and Vite.
+- Publishing and landing checked and repaired that stack's packages, looked
+  for that stack's formatters in the queue worktree, and recognized CI
+  failures by that stack's tool names.
+- Prompts and messages named that stack's setup and format commands.
+- The dispatcher started a dev server, picked ports, wrote an App URL, and
+  stopped only that stack's local servers.
 
-Collectors, in `packages/intake/lib/`:
+Collectors:
 
-- `mcp.js` connects to MCP servers itself, with Cursor's files and login.
-- `sentry.js` moves its cursor past issues that it skipped for the event threshold or the
-  limit of open tickets. They never come back. It drops `chrome-extension` frames and
-  `ResizeObserver loop` errors by patterns written in the code.
-- `quality.js` runs although it is disabled, counts PHPStan exceptions, and ignores its
-  settings. Its issue is opened even when `maxOpen` is reached.
-- `issues.js` looks only for open issues, so a problem whose issue was closed gets a new
-  one on a later check.
-- Tickets from Sentry, Aikido, and `quality.js`, and application alerts from Grafana, get
-  `go`.
-- `ship-gate.js` has the directories of one Laravel application in its code.
-- The service installs only through launchd.
+- Intake connected to MCP servers itself, with one harness's files and login.
+- A source cursor moved past skipped issues, so they never came back.
+  Built-in noise patterns dropped some errors.
+- A quality collector ran although it was disabled, counted one stack's
+  baseline, and ignored its settings.
+- Closed issues were not searched, so a returning problem got a new issue.
+- Collected tickets and application alerts received `go` without a start rule.
+- The ship gate had the directories of one consumer application in its code.
+- The collectors' service installed only through one service manager.
 
 Other:
 
-- `improve.js` can start an agent in the project's main checkout.
-- `GitHubPort` in `adapters/github.js` is not used.
+- Process improvement could start an agent in the project's main checkout.
+- An unused GitHub adapter sat beside the live one.
 
 ## Scope
 
@@ -85,7 +78,7 @@ publishing. All are empty by default, and an empty one is skipped.
 
 - The preparation also runs again after the dispatcher merges the base branch into a
   worktree, because dependencies may have changed. It has to be safe to repeat. This
-  replaces the Composer check.
+  replaces any built-in package check.
 - The dev server
   [belongs to the application](../decisions/20261224-dev-server-belongs-to-the-application.md).
   The dispatcher does not start or stop it, choose ports, or write an App URL. If the
@@ -177,7 +170,7 @@ Every issue carries the identifier of its problem, and closed issues are searche
 
 ### Broken base branch
 
-This source replaces `quality.js`. It needs only GitHub, so it starts no session.
+This source replaces the previous quality collector. It needs only GitHub, so it starts no session.
 When the configured CI gives evidence of a broken base branch, one issue names
 the failed checks and the run. Unknown results and unavailable GitHub are not
 proof that the base is broken. Tasks that wait for the base branch link to
@@ -191,7 +184,7 @@ With CI off, this source is off.
 ### The service
 
 The collectors' service uses the same code as the dispatcher's to install
-under launchd and systemd. It is installed only when a source is enabled.
+under the machine's service manager. It is installed only when a source is enabled.
 It registers its instance identity, paused state, pending work, and
 worker lifecycle with the same service management as dispatch. Its
 harness sessions use the shared machine limit from stage 5.
@@ -213,26 +206,27 @@ an agent session. While that issue is open, it opens no other.
 - [ ] Try a session that reads Sentry, Grafana, and Aikido without a person, in each
       harness that is available. Record what an expired login looks like, and what one
       check costs.
-- [ ] Remove Composer, Pint, Rector, and `make` from publishing, the queue, prompts, and
-      messages. Run the preparation again after a merge of the base branch.
+- [ ] Remove consumer-stack package checks, formatters, and setup commands from
+      publishing, the queue, prompts, and messages. Run the preparation again after a
+      merge of the base branch.
 - [ ] Remove stack-specific matching and consume the shared CI diagnosis.
-- [ ] Remove the dev server: `dev.js`, `stop-dev`, ports, the App URL, and
-      `devCommand` and `stopDevCommand`. Stop only processes that the dispatcher started.
+- [ ] Remove the dispatcher-owned dev server, ports, the App URL, and the
+      related project commands. Stop only processes that the dispatcher started.
 - [ ] Take the lists of the ship gate from the settings, and move the gate to the
       dispatcher's service.
 - [ ] Write the existing commands and lists of connected repositories into their
       `.fedor/`, before the built-in ones are removed.
 - [ ] Add a test that fails when code, prompts, or defaults of the dispatcher name a tool.
-- [ ] Read sources through harness sessions, and remove `mcp.js`, `cursor-auth.js`, and
-      the REST access.
+- [ ] Read sources through harness sessions, and remove direct MCP clients and
+      REST access from the dispatcher.
 - [ ] Add `start` for each source, and the rules for closed issues.
 - [ ] Add `noise` for each source. Write today's Sentry patterns into the
       `.fedor/ingress.json` of connected repositories, then remove them from the code.
-- [ ] Replace `quality.js` with the source for the base branch.
+- [ ] Replace the quality collector with the source for the base branch.
 - [ ] Install the collectors' service on Linux and register its pending
       writes and pause state for shared service management.
 - [ ] Turn improvements of a project's process into issues.
-- [ ] Remove `GitHubPort`.
+- [ ] Remove the unused GitHub adapter.
 - [ ] Check in setup that the harness reaches each chosen source, and ask about automatic
       start.
 - [ ] Update `AGENTS.md`, `README.md`, `docs/architecture.md`, `docs/configuration.md`,
@@ -240,10 +234,10 @@ an agent session. While that issue is open, it opens no other.
 
 ## Acceptance
 
-- [ ] A repository without PHP and without a `Makefile` takes a ticket to a landed pull
-      request through settings alone.
-- [ ] A connected PHP repository works as before, with its tools named only in its own
-      files.
+- [ ] A repository in any language takes a ticket to a landed pull request
+      through settings alone.
+- [ ] A connected repository of any stack works with its tools named only in
+      its own files.
 - [ ] A shared check failing on multiple candidates is not classified from
       a check name or a stack-specific log phrase.
 - [ ] `landing.mode: auto` without lists of paths lands nothing and is reported.
@@ -286,3 +280,5 @@ an agent session. While that issue is open, it opens no other.
 - 2026-12-24: The operator settled that the dev server belongs to the
   application, that noise patterns are repository Ingress settings, and that
   the broken base branch issue ignores `maxOpen`. The plan stays approved.
+- 2026-12-24: Current-state notes now describe the previous boundaries
+  without naming that consumer stack or the deleted source layout.

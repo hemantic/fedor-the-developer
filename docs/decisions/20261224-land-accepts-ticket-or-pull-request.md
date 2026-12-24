@@ -46,4 +46,4 @@ request, through the CLI, the label, or the comment.
 - `/take` remains the way to hand a pull request without an issue to the
   dispatcher for repair. Landing that pull request still follows this
   decision.
-- `packages/dispatch/cli.js` `land --branch` does not follow this yet.
+- The previous `land --branch` path does not follow this yet.

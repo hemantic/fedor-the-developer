@@ -1,7 +1,7 @@
 ---
 title: CLI flags and help
 summary: Every fedor command takes flags, prints a JSON result for an agent, keeps a convenient interactive mode for a person, and documents both.
-status: draft
+status: approved
 updated: 2026-12-24
 part_of: 20261222-dispatcher-target-architecture.md
 requires:
@@ -30,18 +30,18 @@ their parameters. The same contract applies to every command.
 Checked on 2026-12-24 by reading the CLI files and the plans. The help
 text was read from the source. No command was run.
 
-- `packages/dispatch/cli.js` prints usage for `node packages/dispatch/cli.js`.
-  It lists the old commands, including `tick`, `merge`, and `daemon`.
-  `--help` and `-h` show that text. There is no per-command help.
+- The previous dispatch command printed usage for itself.
+  It listed the old commands, including `tick`, `merge`, and `daemon`.
+  `--help` and `-h` showed that text. There was no per-command help.
 - Some of those commands already accept `--json`, including `status` and
   `health`. The JSON shapes are not one shared result, and errors are
   thrown as text.
-- `packages/intake/cli.js` prints its own usage and still names
-  `node scripts/intake/cli.js`.
+- The previous intake command printed its own usage and still named
+  an old script path.
 - The released inventory in
   [Settings and docs match](20261223-settings-and-docs-match.md) and
   `docs/user/commands.md` now name the flags. The current checkout still
-  has only the old `cli.js` help.
+  has only the old command-line help.
 - [fedor init](20261224-fedor-init.md) asks which harness to use, whether
   to create a configuration, and whether to take CI. Those answers can
   also be flags. The command itself is not in the checkout yet.
@@ -58,7 +58,7 @@ non-interactive completion, and tests that keep the help, the JSON, and
 the inventory together. These rules apply to every released command.
 
 Left out: GitHub comments such as `/go`; storing settings in flags or in
-environment variables; the old `cli.js` commands that stage 7 removes.
+environment variables; the old command-line entries that stage 7 removes.
 
 ## Design
 
@@ -99,9 +99,10 @@ and a person can ignore when sitting at a terminal.
 | `fedor help --json` | The same inventory as JSON |
 | `fedor <command> --help --json` | That command's parameters as JSON |
 
-Help uses the released names. It does not list `make`, `cli.js`, or a
-removed command. An unknown command or flag exits with an error, names
-the closest known one, and says how to open help.
+Help uses the released names. It does not list install scripts, previous
+command-line entries, or a removed command. An unknown command or flag
+exits with an error, names the closest known one, and says how to open
+help.
 
 ### JSON result
 
@@ -290,3 +291,4 @@ agent to pass flags, to pass `--json`, and to read `ok`, `error`,
   rule for every command. The plan now includes the JSON result, exit
   codes, machine-readable help, `--dry-run`, `--yes`, and the interactive
   prompt rules. The plan stays `draft`.
+- 2026-12-24: The operator approved the plan. Work has not started.

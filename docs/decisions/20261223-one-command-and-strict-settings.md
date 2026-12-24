@@ -10,8 +10,8 @@ updated: 2026-12-23
 
 ## Context
 
-The dispatcher is started through `make` with `REPO` and `PROFILE`, and through two
-`cli.js` files. About fifty environment variables repeat or override settings from files. A
+The previous dispatcher was started through install scripts and two
+command-line entries. About fifty environment variables repeat or override settings from files. A
 misspelled setting is dropped without a word. The operator settled these points on
 2026-12-23.
 
@@ -27,7 +27,7 @@ misspelled setting is dropped without a word. The operator settled these points 
    environment. Settings and keys are in files, a choice for one run is an option of the
    command, and tests pass their values directly.
 4. **One name.** Bringing in new work is called Ingress everywhere, not Intake.
-5. **Skills.** `npx skills` is the documented way to get the skills. APM is dropped.
+5. **Skills.** A skill installer is the documented way to get the skills. APM is dropped.
    The first-install path was replaced by
    [Minimal self-contained runtime](20261223-minimal-self-contained-runtime.md).
 6. **Metrics.** The file for Prometheus stays and is documented. Collecting it and
@@ -48,5 +48,5 @@ misspelled setting is dropped without a word. The operator settled these points 
 - The unit of a service names its instance as an option.
 - An update of the dispatcher that renames a setting has to change the files as well,
   because an old name would stop the service.
-- `make`, `scripts/dispatch-launch.sh`, `PROFILE`, both `cli.js` files, and every
-  `process.env` that reads a setting do not follow this yet.
+- The previous install scripts, profile switch, command-line entries, and
+  every environment read of a setting do not follow this yet.

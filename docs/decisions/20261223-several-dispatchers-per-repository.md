@@ -42,8 +42,8 @@ instance per repository until claims have an owner. The operator settled the tar
 
 - Instances need a way to announce themselves on GitHub and show that they are alive.
 - When the only instance of a repository is off, nobody can report it on GitHub.
-- `planReconcile` and `applyReconcile` in `packages/dispatch/lib/reconcile.js` adopt any
-  claimed issue, and `provision.js` records the claim after the worktree is set up. They
+- `planReconcile` and `applyReconcile` adopt any
+  claimed issue, and provision records the claim after the worktree is set up. They
   do not follow this yet.
 - Setup may add a second instance once the
   [plan](../plans/20261223-owned-claims.md) is done.
