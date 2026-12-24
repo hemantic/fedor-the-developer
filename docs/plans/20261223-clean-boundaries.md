@@ -133,15 +133,15 @@ outages is left to a separate plan.
 Repository scope lives in `.fedor/ingress.json`. Defaults that the repository
 may leave unset:
 
-| Field                 | Default                         |
-| --------------------- | ------------------------------- |
-| Sentry `host`         | `https://sentry.io`             |
-| Sentry `minEvents`    | `1`                             |
-| Aikido `severities`   | `critical`, `high`              |
+| Field                   | Default                       |
+| ----------------------- | ----------------------------- |
+| Sentry `host`           | `https://sentry.io`           |
+| Sentry `minEvents`      | `1`                           |
+| Aikido `severities`     | `critical`, `high`            |
 | `noise` for each source | Empty list of patterns        |
 | `start` for each source | `manual`                      |
-| Check interval        | One hour after the last check   |
-| Instance `maxOpen`    | `20`                            |
+| Check interval          | One hour after the last check |
+| Instance `maxOpen`      | `20`                          |
 
 `noise` lists patterns that mark a source's problems as noise, such as
 `ResizeObserver loop`. The script drops matching problems before it opens

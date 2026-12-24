@@ -93,12 +93,12 @@ already installed, connecting another repository is `fedor init` alone.
 
 `fedor init` runs these checks without skipping them:
 
-| Check | When it fails |
-| --- | --- |
-| The directory is a GitHub application checkout | Stop and say to run the command from that checkout |
-| `gh` is present and logged in | Stop and tell the person or agent to install `gh` and run `gh auth login` |
-| `gh` can write to this repository | Stop and name the missing access |
-| A known harness is ready | If one is ready, use it. If several are ready, ask which. If none is ready, stop and tell the person or agent to install and log in first |
+| Check                                          | When it fails                                                                                                                             |
+| ---------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| The directory is a GitHub application checkout | Stop and say to run the command from that checkout                                                                                        |
+| `gh` is present and logged in                  | Stop and tell the person or agent to install `gh` and run `gh auth login`                                                                 |
+| `gh` can write to this repository              | Stop and name the missing access                                                                                                          |
+| A known harness is ready                       | If one is ready, use it. If several are ready, ask which. If none is ready, stop and tell the person or agent to install and log in first |
 
 Known harnesses and readiness are the same as in
 [One-command install](20261224-one-command-install.md): Cursor CLI, Claude

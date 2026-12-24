@@ -129,14 +129,14 @@ place. An unfinished application setup continues from where it stopped.
 
 The installer runs these checks without an agent.
 
-| Check | Global install | Application install |
-| --- | --- | --- |
-| macOS or Linux, supported processor | Required | Required |
-| HTTPS download, unpacking, `git`, writable `~/.fedor` | Required | Required |
-| Release attestation | Required | Required |
-| `gh` present and logged in | Checked; if missing, say so and still finish the global install | Required. Stop and tell how to install `gh` and run `gh auth login` |
-| `gh` can write to this repository | Not applicable | Required. Stop and name the missing access |
-| Known harnesses | Detect and report | Required, with the selection rules below |
+| Check                                                 | Global install                                                  | Application install                                                 |
+| ----------------------------------------------------- | --------------------------------------------------------------- | ------------------------------------------------------------------- |
+| macOS or Linux, supported processor                   | Required                                                        | Required                                                            |
+| HTTPS download, unpacking, `git`, writable `~/.fedor` | Required                                                        | Required                                                            |
+| Release attestation                                   | Required                                                        | Required                                                            |
+| `gh` present and logged in                            | Checked; if missing, say so and still finish the global install | Required. Stop and tell how to install `gh` and run `gh auth login` |
+| `gh` can write to this repository                     | Not applicable                                                  | Required. Stop and name the missing access                          |
+| Known harnesses                                       | Detect and report                                               | Required, with the selection rules below                            |
 
 Known harnesses are Cursor CLI, Claude Code, Codex, and BB. Cursor SDK may
 be chosen later for an instance and does not count as a ready harness.

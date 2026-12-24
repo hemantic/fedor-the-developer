@@ -173,22 +173,22 @@ two attempts each, one writer, one triage user, one user without access.
 
 ### State
 
-| Variable               | Meaning                                                                                 | Owner            |
-| ---------------------- | --------------------------------------------------------------------------------------- | ---------------- |
-| `access[u]`            | Current access of each user; can change at any time                                     | GitHub           |
-| `accessCache[u]`       | The last answer and its time; valid for `accessTtl`, the instance setting               | Instance volatile |
-| `labelSetter[t][l]`    | Who set `go`, `land`, or `approved` last                                                | GitHub           |
-| `comments[t]`          | Comments and inline review comments: author, kind (command or free text), id            | GitHub           |
-| `issueText[t]`         | Current title and text, with the author of each edit                                    | GitHub           |
-| `storedText[t][a]`     | The approved text of attempt `a`                                                        | Instance durable |
-| `attempt[t]`           | Current attempt number; each has its own branch, worktree, and PR                       | Instance durable |
-| `worktree[t][a]`       | `absent`, `present(dirty, localShas)`, or `asideDamaged`                                | Machine          |
-| `remote`               | Branches and their reachable shas                                                       | GitHub           |
-| `pr[t][a]`             | Head, draft, state                                                                      | GitHub           |
-| `finished[t][a]`       | Sha marked finished by an explicit success, or none                                     | Instance durable |
-| `session[t]`           | Live or ended                                                                           | Session          |
-| `produced`             | History: every sha any session created                                                  | Model only       |
-| `prompts`              | History: every prompt with the text it carried                                          | Model only       |
+| Variable            | Meaning                                                                      | Owner             |
+| ------------------- | ---------------------------------------------------------------------------- | ----------------- |
+| `access[u]`         | Current access of each user; can change at any time                          | GitHub            |
+| `accessCache[u]`    | The last answer and its time; valid for `accessTtl`, the instance setting    | Instance volatile |
+| `labelSetter[t][l]` | Who set `go`, `land`, or `approved` last                                     | GitHub            |
+| `comments[t]`       | Comments and inline review comments: author, kind (command or free text), id | GitHub            |
+| `issueText[t]`      | Current title and text, with the author of each edit                         | GitHub            |
+| `storedText[t][a]`  | The approved text of attempt `a`                                             | Instance durable  |
+| `attempt[t]`        | Current attempt number; each has its own branch, worktree, and PR            | Instance durable  |
+| `worktree[t][a]`    | `absent`, `present(dirty, localShas)`, or `asideDamaged`                     | Machine           |
+| `remote`            | Branches and their reachable shas                                            | GitHub            |
+| `pr[t][a]`          | Head, draft, state                                                           | GitHub            |
+| `finished[t][a]`    | Sha marked finished by an explicit success, or none                          | Instance durable  |
+| `session[t]`        | Live or ended                                                                | Session           |
+| `produced`          | History: every sha any session created                                       | Model only        |
+| `prompts`           | History: every prompt with the text it carried                               | Model only        |
 
 ### Actions
 
@@ -257,20 +257,20 @@ FM1, FM2, FM4, FM5, FM6, AS6.
 
 ### Scenarios
 
-| ID     | Acceptance item                                                   | Checked by      |
-| ------ | ----------------------------------------------------------------- | --------------- |
-| SW-S1  | `/land`, `/approve`, or text from a user without write access do nothing | SW-I1    |
-| SW-S2  | A writer's remark on the PR, also inline, continues the same attempt | Test         |
-| SW-S3  | `go` set by a triage user starts nothing                          | SW-I1           |
-| SW-S4  | A writer who is not the installer or assignee starts a ticket     | Test            |
-| SW-S5  | A stranger's edit after `go` does not reach the agent and blocks nothing | SW-I2, SW-I3 |
-| SW-S6  | Reopening starts nothing until the start rule is met              | SW-I11          |
-| SW-S7  | Closing during work leaves no running agent and all changes on GitHub | SW-I13, SW-L1 |
-| SW-S8  | With GitHub unreachable, closing does not remove the worktree     | SW-I5           |
-| SW-S9  | A squash-merged task is cleaned up; a commit after the merge is kept | SW-W1, SW-I6 |
-| SW-S10 | A reopened issue with a merged PR gets a new branch and a second PR | SW-W2, SW-I10 |
-| SW-S11 | A run stopped halfway makes a draft; a repeat updates it; no diff opens nothing | Test; SW-I12 |
-| SW-S12 | A failed run cannot move a ready PR's head before it is draft     | SW-I8           |
+| ID     | Acceptance item                                                                 | Checked by    |
+| ------ | ------------------------------------------------------------------------------- | ------------- |
+| SW-S1  | `/land`, `/approve`, or text from a user without write access do nothing        | SW-I1         |
+| SW-S2  | A writer's remark on the PR, also inline, continues the same attempt            | Test          |
+| SW-S3  | `go` set by a triage user starts nothing                                        | SW-I1         |
+| SW-S4  | A writer who is not the installer or assignee starts a ticket                   | Test          |
+| SW-S5  | A stranger's edit after `go` does not reach the agent and blocks nothing        | SW-I2, SW-I3  |
+| SW-S6  | Reopening starts nothing until the start rule is met                            | SW-I11        |
+| SW-S7  | Closing during work leaves no running agent and all changes on GitHub           | SW-I13, SW-L1 |
+| SW-S8  | With GitHub unreachable, closing does not remove the worktree                   | SW-I5         |
+| SW-S9  | A squash-merged task is cleaned up; a commit after the merge is kept            | SW-W1, SW-I6  |
+| SW-S10 | A reopened issue with a merged PR gets a new branch and a second PR             | SW-W2, SW-I10 |
+| SW-S11 | A run stopped halfway makes a draft; a repeat updates it; no diff opens nothing | Test; SW-I12  |
+| SW-S12 | A failed run cannot move a ready PR's head before it is draft                   | SW-I8         |
 
 ### Not modeled
 

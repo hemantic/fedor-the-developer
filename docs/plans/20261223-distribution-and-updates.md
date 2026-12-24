@@ -110,16 +110,16 @@ forwarded to `fedor init`, as
 
 ### Commands
 
-| Command                         | Does                                                     |
-| ------------------------------- | -------------------------------------------------------- |
-| `fedor autoupdate`              | Shows whether it is on, the delay, and the last check    |
-| `fedor autoupdate on`, `off`    | Turns it on or off for the machine                       |
-| `fedor autoupdate on --delay 0` | Sets the delay in hours                                  |
-| `fedor update`                  | Installs the newest version now, without the delay       |
-| `fedor update --check`          | Shows what would be installed                            |
+| Command                         | Does                                                                                        |
+| ------------------------------- | ------------------------------------------------------------------------------------------- |
+| `fedor autoupdate`              | Shows whether it is on, the delay, and the last check                                       |
+| `fedor autoupdate on`, `off`    | Turns it on or off for the machine                                                          |
+| `fedor autoupdate on --delay 0` | Sets the delay in hours                                                                     |
+| `fedor update`                  | Installs the newest version now, without the delay                                          |
+| `fedor update --check`          | Shows what would be installed                                                               |
 | `fedor update --back`           | Returns to the earlier version if current state can be preserved, and skips the one it left |
-| `fedor update --to 1.4.0`       | Installs this version and stays on it                    |
-| `fedor update --unpin`          | Follows the releases again                               |
+| `fedor update --to 1.4.0`       | Installs this version and stays on it                                                       |
+| `fedor update --unpin`          | Follows the releases again                                                                  |
 
 `fedor status` shows the version, a newer one that waits for its delay, and why an update
 failed.
@@ -218,19 +218,19 @@ session, two tasks, verification limit 2 steps and 2 failed starts.
 
 ### State
 
-| Variable          | Meaning                                                                                      | Owner            |
-| ----------------- | -------------------------------------------------------------------------------------------- | ---------------- |
-| `installed`       | Installed versions; `current`, `previous`, `pin`, `skipped`                                  | Machine file     |
-| `releases`        | Published versions, publish time, withdrawn or not                                           | GitHub           |
-| `txn`             | `none`, or old, new, expected services, and step: `prepared`, `barrier`, `switched`, `verifying`, `committed`, `rollingBack` | Machine file |
-| `barrier`         | Dispatcher writes on the machine are paused                                                  | Machine file     |
-| `service[s]`      | `running`, `stopped`, `paused`, or `disabled`; version; mode `normal` or `verify`; failed starts | Machine file |
-| `inFlight`        | Writes sent and not settled, with their task and generation (OC `ops`)                       | Instance durable |
-| `session[x]`      | Live or ended; starting version; recovery handle; task, attempt, generation, phase, policy  | Session and instance durable |
-| `results`         | Durable outcomes not yet consumed                                                            | Instance durable |
-| `stateFormat[v]`  | Local state migrated for version `v`, beside the old one                                     | Instance durable |
-| `blockedScope`    | Tasks whose writes stay paused until they are reconciled                                     | Instance durable |
-| `mutations`       | History: each write with the version of the service that sent it                             | Model only       |
+| Variable         | Meaning                                                                                                                      | Owner                        |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------------------- | ---------------------------- |
+| `installed`      | Installed versions; `current`, `previous`, `pin`, `skipped`                                                                  | Machine file                 |
+| `releases`       | Published versions, publish time, withdrawn or not                                                                           | GitHub                       |
+| `txn`            | `none`, or old, new, expected services, and step: `prepared`, `barrier`, `switched`, `verifying`, `committed`, `rollingBack` | Machine file                 |
+| `barrier`        | Dispatcher writes on the machine are paused                                                                                  | Machine file                 |
+| `service[s]`     | `running`, `stopped`, `paused`, or `disabled`; version; mode `normal` or `verify`; failed starts                             | Machine file                 |
+| `inFlight`       | Writes sent and not settled, with their task and generation (OC `ops`)                                                       | Instance durable             |
+| `session[x]`     | Live or ended; starting version; recovery handle; task, attempt, generation, phase, policy                                   | Session and instance durable |
+| `results`        | Durable outcomes not yet consumed                                                                                            | Instance durable             |
+| `stateFormat[v]` | Local state migrated for version `v`, beside the old one                                                                     | Instance durable             |
+| `blockedScope`   | Tasks whose writes stay paused until they are reconciled                                                                     | Instance durable             |
+| `mutations`      | History: each write with the version of the service that sent it                                                             | Model only                   |
 
 ### Actions
 
@@ -314,20 +314,20 @@ task state that the transaction must preserve.
 
 ### Scenarios
 
-| ID     | Acceptance item                                                   | Checked by          |
-| ------ | ----------------------------------------------------------------- | ------------------- |
-| DU-S1  | A new release arrives after the delay and all services run it     | Test; DU-L2         |
-| DU-S2  | Dispatch and collector switch in one transaction; disabled and paused stay so; an uncertain collector write makes no duplicate issue | Test; DU-I8 |
-| DU-S3  | A session running during the update finishes and is published     | DU-W1               |
-| DU-S4  | A restart frees no live place and starts no second writer; after a reboot the run waits | DU-I3, DU-I9, ML-I3 |
-| DU-S5  | A release that cannot verify rolls back; a result and a person's merge during verification are both kept | Test; DU-I14 |
-| DU-S6  | A crash before or after activation leaves one mutating version    | Tests with a crash at each step; DU-I1 |
-| DU-S7  | A manual downgrade keeps progress or is refused                  | DU-I13              |
-| DU-S8  | A pending transfer and the phase policy survive; a late unfinished outcome is consumed once, as a draft | DU-I10, DU-I4, SW-I8 |
-| DU-S9  | A withdrawn release is not installed                              | DU-I7               |
-| DU-S10 | With GitHub unreachable, services keep running their version      | Test                |
-| DU-S11 | After `--back`, the left version is not installed again           | DU-I6               |
-| DU-S12 | Two machines with different versions do not damage claims         | DU-I12, OC-I2       |
+| ID     | Acceptance item                                                                                                                      | Checked by                             |
+| ------ | ------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------- |
+| DU-S1  | A new release arrives after the delay and all services run it                                                                        | Test; DU-L2                            |
+| DU-S2  | Dispatch and collector switch in one transaction; disabled and paused stay so; an uncertain collector write makes no duplicate issue | Test; DU-I8                            |
+| DU-S3  | A session running during the update finishes and is published                                                                        | DU-W1                                  |
+| DU-S4  | A restart frees no live place and starts no second writer; after a reboot the run waits                                              | DU-I3, DU-I9, ML-I3                    |
+| DU-S5  | A release that cannot verify rolls back; a result and a person's merge during verification are both kept                             | Test; DU-I14                           |
+| DU-S6  | A crash before or after activation leaves one mutating version                                                                       | Tests with a crash at each step; DU-I1 |
+| DU-S7  | A manual downgrade keeps progress or is refused                                                                                      | DU-I13                                 |
+| DU-S8  | A pending transfer and the phase policy survive; a late unfinished outcome is consumed once, as a draft                              | DU-I10, DU-I4, SW-I8                   |
+| DU-S9  | A withdrawn release is not installed                                                                                                 | DU-I7                                  |
+| DU-S10 | With GitHub unreachable, services keep running their version                                                                         | Test                                   |
+| DU-S11 | After `--back`, the left version is not installed again                                                                              | DU-I6                                  |
+| DU-S12 | Two machines with different versions do not damage claims                                                                            | DU-I12, OC-I2                          |
 
 ### Not modeled
 

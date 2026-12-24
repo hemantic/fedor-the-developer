@@ -62,17 +62,17 @@ is the contract.
 
 ### What each command does
 
-| Command | Does |
-| --- | --- |
-| `fedor status` | Shows every instance: running or stopped, claiming or paused, enabled or disabled at login, running sessions, occupied places, GitHub budget, and version |
-| `fedor status --instance <name>` | The same detail for one instance, including collectors |
-| `fedor pause` | Stops claiming. The service still observes |
-| `fedor resume` | Turns claiming on again |
-| `fedor stop` | Stops the instance services. Live agent sessions keep running |
-| `fedor start` | Starts the instance services. Claiming stays as it was |
-| `fedor disable` | Stops the services and keeps them from starting at login |
-| `fedor enable` | Lets the services start at login. Does not by itself turn claiming on |
-| `fedor remove` | Removes the instance after its tasks end or are transferred |
+| Command                          | Does                                                                                                                                                      |
+| -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `fedor status`                   | Shows every instance: running or stopped, claiming or paused, enabled or disabled at login, running sessions, occupied places, GitHub budget, and version |
+| `fedor status --instance <name>` | The same detail for one instance, including collectors                                                                                                    |
+| `fedor pause`                    | Stops claiming. The service still observes                                                                                                                |
+| `fedor resume`                   | Turns claiming on again                                                                                                                                   |
+| `fedor stop`                     | Stops the instance services. Live agent sessions keep running                                                                                             |
+| `fedor start`                    | Starts the instance services. Claiming stays as it was                                                                                                    |
+| `fedor disable`                  | Stops the services and keeps them from starting at login                                                                                                  |
+| `fedor enable`                   | Lets the services start at login. Does not by itself turn claiming on                                                                                     |
+| `fedor remove`                   | Removes the instance after its tasks end or are transferred                                                                                               |
 
 `pause`, `resume`, `start`, `stop`, `enable`, and `disable` accept
 `--instance <name>` and `--all`. `--all` and `--instance` together are an
@@ -93,10 +93,10 @@ lists the commands. `fedor pause --help` lists `--instance`, `--all`,
 
 An instance has three independent switches:
 
-| Switch | On | Off |
-| --- | --- | --- |
-| Service | `start` | `stop` |
-| Claiming | `resume` | `pause` |
+| Switch         | On       | Off       |
+| -------------- | -------- | --------- |
+| Service        | `start`  | `stop`    |
+| Claiming       | `resume` | `pause`   |
 | Start at login | `enable` | `disable` |
 
 Setup still installs the service paused: the service runs, claiming is

@@ -154,17 +154,17 @@ tickets, page size 2, instance limit 1, one writer, one other user.
 
 ### State
 
-| Variable              | Meaning                                                                            | Owner            |
-| --------------------- | ---------------------------------------------------------------------------------- | ---------------- |
-| `ticket[t]`           | Open, created at, start signal (by whom, when), assignees, blocked by, readable blockers | GitHub     |
-| `links[t]`            | Linked branches and PRs, or `unknown` when the check could not complete            | GitHub           |
-| `ghAccount`           | The account logged in to `gh`                                                      | Instance durable |
-| `authorization`       | Minimal setup authorization: absent, recorded, or consumed                         | GitHub repository identity, durable |
-| `inventory`           | Cutoff, members, and the disposition of each: `pending`, `admitted`, `skipped(reason)`, `unchecked` | Instance durable |
-| `skipped[t]`          | The reason shown in status                                                         | Instance volatile |
-| `takeReq[p]`          | `/take` on PR `p`: author, fork, state, base, already owned                        | GitHub           |
-| `prBranch[p]`         | The author's branch and its shas                                                   | GitHub           |
-| `dependabot[p]`       | A Dependabot PR and whether it is in the queue                                     | GitHub           |
+| Variable        | Meaning                                                                                             | Owner                               |
+| --------------- | --------------------------------------------------------------------------------------------------- | ----------------------------------- |
+| `ticket[t]`     | Open, created at, start signal (by whom, when), assignees, blocked by, readable blockers            | GitHub                              |
+| `links[t]`      | Linked branches and PRs, or `unknown` when the check could not complete                             | GitHub                              |
+| `ghAccount`     | The account logged in to `gh`                                                                       | Instance durable                    |
+| `authorization` | Minimal setup authorization: absent, recorded, or consumed                                          | GitHub repository identity, durable |
+| `inventory`     | Cutoff, members, and the disposition of each: `pending`, `admitted`, `skipped(reason)`, `unchecked` | Instance durable                    |
+| `skipped[t]`    | The reason shown in status                                                                          | Instance volatile                   |
+| `takeReq[p]`    | `/take` on PR `p`: author, fork, state, base, already owned                                         | GitHub                              |
+| `prBranch[p]`   | The author's branch and its shas                                                                    | GitHub                              |
+| `dependabot[p]` | A Dependabot PR and whether it is in the queue                                                      | GitHub                              |
 
 ### Actions
 
@@ -234,21 +234,21 @@ FM1, FM2, FM3, FM4, FM6. Claims follow the OC model.
 
 ### Scenarios
 
-| ID     | Acceptance item                                                  | Checked by       |
-| ------ | ---------------------------------------------------------------- | ---------------- |
-| CW-S1  | A ticket assigned to another person is skipped, then taken after unassignment | Test; CW-I1 |
-| CW-S2  | A ticket assigned to the `gh` account is taken                   | Test             |
-| CW-S3  | A writer can start a ticket assigned to the account, not one assigned only to another person | CW-I1 |
-| CW-S4  | A blocked ticket is taken after its blocker closes               | CW-L2            |
-| CW-S5  | Many skipped tickets in front; the next free one is taken        | Test with page size 2; CW-L1 |
-| CW-S6  | The minimal pass takes eligible unlinked issues, skips linked ones, creates no labels or CI | Test; CW-W1 |
-| CW-S7  | A crash during the pass duplicates nothing; later issues stay out; no authorization or an unknown link starts nothing | CW-I4, CW-I5, CW-I6 |
-| CW-S8  | A crash after the claim recovers the same attempt; a racing start makes one attempt | CW-I7 |
-| CW-S9  | After `/take`, failing CI turns green and the author's commits stay | Test; CW-I10  |
-| CW-S10 | `/take` without write access does nothing; on a fork it is refused | SW-I1, CW-I9   |
-| CW-S11 | A taken branch is not deleted after landing                      | CW-I10           |
-| CW-S12 | Dependabot lands only through the queue, by command when `auto` is off | CW-I11     |
-| CW-S13 | After the pass a new issue waits for `/go`                       | CW-I8            |
+| ID     | Acceptance item                                                                                                       | Checked by                   |
+| ------ | --------------------------------------------------------------------------------------------------------------------- | ---------------------------- |
+| CW-S1  | A ticket assigned to another person is skipped, then taken after unassignment                                         | Test; CW-I1                  |
+| CW-S2  | A ticket assigned to the `gh` account is taken                                                                        | Test                         |
+| CW-S3  | A writer can start a ticket assigned to the account, not one assigned only to another person                          | CW-I1                        |
+| CW-S4  | A blocked ticket is taken after its blocker closes                                                                    | CW-L2                        |
+| CW-S5  | Many skipped tickets in front; the next free one is taken                                                             | Test with page size 2; CW-L1 |
+| CW-S6  | The minimal pass takes eligible unlinked issues, skips linked ones, creates no labels or CI                           | Test; CW-W1                  |
+| CW-S7  | A crash during the pass duplicates nothing; later issues stay out; no authorization or an unknown link starts nothing | CW-I4, CW-I5, CW-I6          |
+| CW-S8  | A crash after the claim recovers the same attempt; a racing start makes one attempt                                   | CW-I7                        |
+| CW-S9  | After `/take`, failing CI turns green and the author's commits stay                                                   | Test; CW-I10                 |
+| CW-S10 | `/take` without write access does nothing; on a fork it is refused                                                    | SW-I1, CW-I9                 |
+| CW-S11 | A taken branch is not deleted after landing                                                                           | CW-I10                       |
+| CW-S12 | Dependabot lands only through the queue, by command when `auto` is off                                                | CW-I11                       |
+| CW-S13 | After the pass a new issue waits for `/go`                                                                            | CW-I8                        |
 
 ### Not modeled
 

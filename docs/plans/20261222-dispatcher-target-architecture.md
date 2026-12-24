@@ -41,14 +41,14 @@ per issue. The plan builds on these and does not rewrite the core.
 
 Each concern has one level that owns it.
 
-| Level              | Owns                                                                                        |
-| ------------------ | ------------------------------------------------------------------------------------------- |
-| GitHub             | Work state, who holds a claim, review state, merge result                                   |
-| SDLC profile       | Base branch, CI gate, merge method, review rules, labels, project commands                  |
-| Harness adapter    | Running agents, including the reviewer                                                      |
-| Dispatcher service | One repository: observe, decide, act. No knowledge of a language or framework               |
-| Machine            | List of dispatchers, shared agent limit, GitHub API budget, upkeep of the dispatcher        |
-| Outside            | Releases (the repository's CI), deployment                                                  |
+| Level              | Owns                                                                                 |
+| ------------------ | ------------------------------------------------------------------------------------ |
+| GitHub             | Work state, who holds a claim, review state, merge result                            |
+| SDLC profile       | Base branch, CI gate, merge method, review rules, labels, project commands           |
+| Harness adapter    | Running agents, including the reviewer                                               |
+| Dispatcher service | One repository: observe, decide, act. No knowledge of a language or framework        |
+| Machine            | List of dispatchers, shared agent limit, GitHub API budget, upkeep of the dispatcher |
+| Outside            | Releases (the repository's CI), deployment                                           |
 
 ## Constraints
 
@@ -71,20 +71,20 @@ Each concern has one level that owns it.
 
 ## Stages
 
-| Stage | Plan title                                                                 | Requires             | Decisions needed |
-| ----- | -------------------------------------------------------------------------- | -------------------- | ---------------- |
-| 0     | [Settings layers and service setup](20261222-settings-layers-and-setup.md) | None                 | None             |
-| 1     | [Safety and work retention](20261223-safety-and-work-retention.md)         | None                 | None             |
-| 2     | [No dead ends](20261223-no-dead-ends.md)                                   | None                 | None             |
-| 3     | [Owned claims](20261223-owned-claims.md)                                   | 0, 1, 2, 9           | None             |
-| 4     | [Choosing work](20261223-choosing-work.md)                                 | 0, 1, 2, 3, 9        | None             |
-| 5     | [Machine level](20261223-machine-level.md)                                 | 0, 2                 | None             |
-| 6     | [Clean boundaries](20261223-clean-boundaries.md)                           | 0, 2, 4, 5, 8, 9     | None             |
-| 7     | [Settings and docs match](20261223-settings-and-docs-match.md)             | 3, 4, 5, 6, 8, 9, 10, 11 | None         |
-| 8     | [CLI harness adapters](20261223-cli-harness-adapters.md)                   | 0                    | None             |
-| 9     | [Review and landing](20261223-review-and-landing.md)                       | 0, 1, 2              | None             |
-| 10    | [Distribution and updates](20261223-distribution-and-updates.md)           | 0, 3, 5, 6, 8, 9     | None             |
-| 11    | [Blocked recovery skill](20261223-blocked-recovery-skill.md)               | 2                    | None             |
+| Stage | Plan title                                                                 | Requires                 | Decisions needed |
+| ----- | -------------------------------------------------------------------------- | ------------------------ | ---------------- |
+| 0     | [Settings layers and service setup](20261222-settings-layers-and-setup.md) | None                     | None             |
+| 1     | [Safety and work retention](20261223-safety-and-work-retention.md)         | None                     | None             |
+| 2     | [No dead ends](20261223-no-dead-ends.md)                                   | None                     | None             |
+| 3     | [Owned claims](20261223-owned-claims.md)                                   | 0, 1, 2, 9               | None             |
+| 4     | [Choosing work](20261223-choosing-work.md)                                 | 0, 1, 2, 3, 9            | None             |
+| 5     | [Machine level](20261223-machine-level.md)                                 | 0, 2                     | None             |
+| 6     | [Clean boundaries](20261223-clean-boundaries.md)                           | 0, 2, 4, 5, 8, 9         | None             |
+| 7     | [Settings and docs match](20261223-settings-and-docs-match.md)             | 3, 4, 5, 6, 8, 9, 10, 11 | None             |
+| 8     | [CLI harness adapters](20261223-cli-harness-adapters.md)                   | 0                        | None             |
+| 9     | [Review and landing](20261223-review-and-landing.md)                       | 0, 1, 2                  | None             |
+| 10    | [Distribution and updates](20261223-distribution-and-updates.md)           | 0, 3, 5, 6, 8, 9         | None             |
+| 11    | [Blocked recovery skill](20261223-blocked-recovery-skill.md)               | 2                        | None             |
 
 Stages 0, 1, and 2 can run in parallel, though they touch the same files, such as
 tick.

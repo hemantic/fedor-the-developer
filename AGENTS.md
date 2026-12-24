@@ -28,18 +28,21 @@ repository. Examples use generic names such as `example-app`.
 
 ## Where to edit
 
-| Change                                      | Where                             |
-| ------------------------------------------- | --------------------------------- |
-| Config defaults                             | `defaults/`                       |
-| Operator skills                             | `SKILL.md`, `skills/`             |
-| Target-slot fallback rules                  | `defaults/prompts/base-agents.md` |
-| System docs                                 | `README.md`, `AGENTS.md`, `docs/` |
-| Plans                                       | `docs/plans/`                     |
-| Decisions                                   | `docs/decisions/`                 |
-| Formal model (Quint)                        | `spec/quint/`                     |
+| Change                     | Where                             |
+| -------------------------- | --------------------------------- |
+| Config defaults            | `defaults/`                       |
+| Operator skills            | `SKILL.md`, `skills/`             |
+| Target-slot fallback rules | `defaults/prompts/base-agents.md` |
+| System docs                | `README.md`, `AGENTS.md`, `docs/` |
+| Plans                      | `docs/plans/`                     |
+| Decisions                  | `docs/decisions/`                 |
+| Formal model (Quint)       | `spec/quint/`                     |
+| Dispatcher sources         | `cmd/`, `internal/`               |
+| End-to-end tests           | `e2e/`                            |
 
-This checkout currently has no dispatcher implementation. Later code is
-written from the documents, plans, decisions, and Quint specs.
+This checkout builds `dist/fedor`. The program currently prints help. Later
+dispatcher code is written from the documents, plans, decisions, and Quint
+specs.
 
 Project SDLC for a consumer app lives in that app's repository: its
 `AGENTS.md`, labels, CI, and process skills. Do not copy those files into
@@ -120,8 +123,28 @@ When you are inside a linked worktree with `.dispatch/slot.json`, follow
 `skills/issue-worker`. Stay in that worktree. Do not open a second issue for
 the same request.
 
+## Quality gates
+
+These rules apply to this repository only. A consumer slot still runs that
+repository's own commands.
+
+- Format Go, JSON, Markdown, and YAML with the formatter named in
+  [README.md](README.md#development). The linter does not own layout.
+- Lint with complexity at most 15, and handle every state in a switch.
+- Keep sources typed. Build `dist/fedor` before start and before end-to-end
+  tests. Do not run the sources as the program.
+- Unit tests live next to the code. A new exported function lands with tests
+  in the same change.
+- Statement coverage must not fall below `coverage.baseline`. CI checks that.
+  The pre-commit hook does not.
+- After `make hooks`, a commit must pass format check, lint, build, and unit
+  tests.
+- `make ci` is the local equivalent of the GitHub workflow.
+
 ## Implementation rules
 
+- Use the language and tools named in the Development section of
+  [README.md](README.md#development). Do not name them in plans or decisions.
 - Keep the dispatcher harness-agnostic. A new harness is an adapter, not a
   rewrite of the slot state machine.
 - Keep Ingress collectors behind dispatcher settings. Do not hardcode a

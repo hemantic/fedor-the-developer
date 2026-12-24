@@ -196,18 +196,18 @@ retry count 2 for every kind, first pause 1, longest pause 4.
 
 ### State
 
-| Variable              | Meaning                                                                                      | Owner            |
-| --------------------- | -------------------------------------------------------------------------------------------- | ---------------- |
-| `count[t][k]`         | Retries used for kind `k`                                                                     | Instance durable |
-| `nextAt[t][k]`        | Time of the next retry, or none                                                               | Instance durable |
-| `lastFailure[t][k]`   | Fingerprint of the last failure: failed check names, error class, or failing command         | Instance durable |
-| `saved[t][k]`         | Count before an agent's reset, kept until a different failure or green checks                 | Instance durable |
-| `wait[t]`             | `running`, `retry`, `person(reason)`, `baseBroken(checks)`, `landing`, or `chat`             | Instance durable |
-| `harnessPause`        | Machine pause for launches: until when, and the step of the growing pause                    | Machine file     |
-| `ciRuns`              | Runs: sha, base sha, workflow, event, run and attempt ids, conclusion, provider evidence     | GitHub           |
-| `diagnosis[t]`        | `missing`, `infra`, `baseBroken`, `candidate`, `unresolved`, `green`, or `unknown`           | Instance volatile |
-| `queueFile`           | `ok`, `damaged`, or `asideAndStopped`                                                         | Instance durable |
-| `lock`                | Holder pid and start time                                                                     | Machine file     |
+| Variable            | Meaning                                                                                  | Owner             |
+| ------------------- | ---------------------------------------------------------------------------------------- | ----------------- |
+| `count[t][k]`       | Retries used for kind `k`                                                                | Instance durable  |
+| `nextAt[t][k]`      | Time of the next retry, or none                                                          | Instance durable  |
+| `lastFailure[t][k]` | Fingerprint of the last failure: failed check names, error class, or failing command     | Instance durable  |
+| `saved[t][k]`       | Count before an agent's reset, kept until a different failure or green checks            | Instance durable  |
+| `wait[t]`           | `running`, `retry`, `person(reason)`, `baseBroken(checks)`, `landing`, or `chat`         | Instance durable  |
+| `harnessPause`      | Machine pause for launches: until when, and the step of the growing pause                | Machine file      |
+| `ciRuns`            | Runs: sha, base sha, workflow, event, run and attempt ids, conclusion, provider evidence | GitHub            |
+| `diagnosis[t]`      | `missing`, `infra`, `baseBroken`, `candidate`, `unresolved`, `green`, or `unknown`       | Instance volatile |
+| `queueFile`         | `ok`, `damaged`, or `asideAndStopped`                                                    | Instance durable  |
+| `lock`              | Holder pid and start time                                                                | Machine file      |
 
 Kinds `k`: `agentRun`, `planning`, `provision`, `prepush`, `conflict`,
 `checkFailed`, `ciInfra`, `ciMissing`, `ciUnresolved`.
@@ -306,23 +306,23 @@ without a reason, or rerun.
 
 ### Scenarios
 
-| ID     | Acceptance item                                                   | Checked by               |
-| ------ | ----------------------------------------------------------------- | ------------------------ |
-| ND-S1  | CI off on the server: growing pauses, `blocked`, others claimed   | Test; ND-I4, ND-W1       |
-| ND-S2  | No pause longer than a day                                         | ND-I2                    |
-| ND-S3  | Settings of one kind do not affect others                         | ND-I3                    |
-| ND-S4  | After `fedor retry` the task runs; the same failure continues the count | Test; ND-I7        |
-| ND-S5  | A person wait is not closed and has no time limit                 | ND-I15                   |
-| ND-S6  | `main` broken: five waiting tasks do not stop claiming; all continue after repair | Test; ND-I4, ND-L2 |
+| ID     | Acceptance item                                                                   | Checked by           |
+| ------ | --------------------------------------------------------------------------------- | -------------------- |
+| ND-S1  | CI off on the server: growing pauses, `blocked`, others claimed                   | Test; ND-I4, ND-W1   |
+| ND-S2  | No pause longer than a day                                                        | ND-I2                |
+| ND-S3  | Settings of one kind do not affect others                                         | ND-I3                |
+| ND-S4  | After `fedor retry` the task runs; the same failure continues the count           | Test; ND-I7          |
+| ND-S5  | A person wait is not closed and has no time limit                                 | ND-I15               |
+| ND-S6  | `main` broken: five waiting tasks do not stop claiming; all continue after repair | Test; ND-I4, ND-L2   |
 | ND-S7  | Candidate failure on a green base, base failure, and infra failure are told apart | Tests; ND-I9, ND-I10 |
-| ND-S8  | Cancellation, unreachable GitHub, or a stale run decide nothing   | ND-I8, ND-I10            |
-| ND-S9  | A new head does not reuse old green checks                        | ND-I11                   |
-| ND-S10 | `no_change`: one comment, no second run                           | ND-I12                   |
-| ND-S11 | A failed planning run never waits for approval                    | ND-I13                   |
-| ND-S12 | A chat keeps its task after a CI failure and a conflict           | ND-I14                   |
-| ND-S13 | Ten-minute checks of one task do not hold the others              | ND-L3                    |
-| ND-S14 | After a reboot the service starts without removing the lock by hand | Test; ND-I17           |
-| ND-S15 | A damaged queue file is not replaced by an empty one              | ND-I16                   |
+| ND-S8  | Cancellation, unreachable GitHub, or a stale run decide nothing                   | ND-I8, ND-I10        |
+| ND-S9  | A new head does not reuse old green checks                                        | ND-I11               |
+| ND-S10 | `no_change`: one comment, no second run                                           | ND-I12               |
+| ND-S11 | A failed planning run never waits for approval                                    | ND-I13               |
+| ND-S12 | A chat keeps its task after a CI failure and a conflict                           | ND-I14               |
+| ND-S13 | Ten-minute checks of one task do not hold the others                              | ND-L3                |
+| ND-S14 | After a reboot the service starts without removing the lock by hand               | Test; ND-I17         |
+| ND-S15 | A damaged queue file is not replaced by an empty one                              | ND-I16               |
 
 ### Not modeled
 

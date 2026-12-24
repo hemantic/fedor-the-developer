@@ -71,33 +71,33 @@ The contracts are
 These mechanics are the ones an agent can rely on without reading prose,
 and a person can ignore when sitting at a terminal.
 
-| Mechanic | Rule |
-| --- | --- |
-| Flags | Every choice is a long flag. The same choice uses the same name on every command: `--instance`, `--harness`, `--json`, `--yes`, `--dry-run` |
-| `--flag=value` and `--flag value` | Both forms are accepted |
-| `--` | Ends flag parsing |
-| Help | `fedor help`, `fedor --help`, `fedor <command> --help`, and `fedor help <command>` |
-| Machine-readable help | `fedor help --json` and `fedor <command> --help --json` list commands, flags, types, allowed values, and defaults |
-| JSON result | `--json` prints one JSON object on stdout and nothing else on stdout |
-| Human result | Without `--json`, stdout is a short readable report |
-| Diagnostics | Progress and warnings go to stderr, so stdout stays parseable |
-| No decoration when piped | No color, no pager, no spinner, and no "press Enter" when stdout is not a terminal, and never with `--json` |
-| Idempotent re-run | A second identical run reports the current state and does not create a second instance or repeat a finished write |
-| Check before write | All flags and required checks run before the first write |
-| `--dry-run` | Commands that write show what they would change and write nothing |
-| `--yes` | Confirms a destructive or irreversible write when the command cannot ask |
-| Secrets | Tokens and keys never appear in stdout, stderr, help, or JSON |
-| Next action | A stop names the flag to pass or the command to run next, in text and in JSON |
+| Mechanic                          | Rule                                                                                                                                        |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| Flags                             | Every choice is a long flag. The same choice uses the same name on every command: `--instance`, `--harness`, `--json`, `--yes`, `--dry-run` |
+| `--flag=value` and `--flag value` | Both forms are accepted                                                                                                                     |
+| `--`                              | Ends flag parsing                                                                                                                           |
+| Help                              | `fedor help`, `fedor --help`, `fedor <command> --help`, and `fedor help <command>`                                                          |
+| Machine-readable help             | `fedor help --json` and `fedor <command> --help --json` list commands, flags, types, allowed values, and defaults                           |
+| JSON result                       | `--json` prints one JSON object on stdout and nothing else on stdout                                                                        |
+| Human result                      | Without `--json`, stdout is a short readable report                                                                                         |
+| Diagnostics                       | Progress and warnings go to stderr, so stdout stays parseable                                                                               |
+| No decoration when piped          | No color, no pager, no spinner, and no "press Enter" when stdout is not a terminal, and never with `--json`                                 |
+| Idempotent re-run                 | A second identical run reports the current state and does not create a second instance or repeat a finished write                           |
+| Check before write                | All flags and required checks run before the first write                                                                                    |
+| `--dry-run`                       | Commands that write show what they would change and write nothing                                                                           |
+| `--yes`                           | Confirms a destructive or irreversible write when the command cannot ask                                                                    |
+| Secrets                           | Tokens and keys never appear in stdout, stderr, help, or JSON                                                                               |
+| Next action                       | A stop names the flag to pass or the command to run next, in text and in JSON                                                               |
 
 ### Help
 
-| Invocation | Prints |
-| --- | --- |
-| `fedor help`, `fedor --help`, `fedor -h` | Every released command and one line about what it does |
-| `fedor help <command>` | The same text as `fedor <command> --help` |
+| Invocation                                     | Prints                                                                                      |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| `fedor help`, `fedor --help`, `fedor -h`       | Every released command and one line about what it does                                      |
+| `fedor help <command>`                         | The same text as `fedor <command> --help`                                                   |
 | `fedor <command> --help`, `fedor <command> -h` | That command's parameters, what each does, the allowed values, the default, and one example |
-| `fedor help --json` | The same inventory as JSON |
-| `fedor <command> --help --json` | That command's parameters as JSON |
+| `fedor help --json`                            | The same inventory as JSON                                                                  |
+| `fedor <command> --help --json`                | That command's parameters as JSON                                                           |
 
 Help uses the released names. It does not list install scripts, previous
 command-line entries, or a removed command. An unknown command or flag
@@ -138,12 +138,12 @@ non-zero. The agent reads `ok`, `error`, and `next`.
 
 ### Exit codes
 
-| Code | Meaning |
-| --- | --- |
-| 0 | The requested action finished |
-| 1 | The command ran and could not finish: missing `gh`, failed check, refused write |
-| 2 | Usage: unknown command or flag, missing required flag, bad value |
-| 3 | A person must act: login, browser, device code, or a confirmation that `--yes` did not give |
+| Code | Meaning                                                                                     |
+| ---- | ------------------------------------------------------------------------------------------- |
+| 0    | The requested action finished                                                               |
+| 1    | The command ran and could not finish: missing `gh`, failed check, refused write             |
+| 2    | Usage: unknown command or flag, missing required flag, bad value                            |
+| 3    | A person must act: login, browser, device code, or a confirmation that `--yes` did not give |
 
 ### When a command asks
 
@@ -173,18 +173,18 @@ The person can ignore flags. The agent can ignore the dialogue.
 
 `fedor init` accepts:
 
-| Flag | Answers |
-| --- | --- |
-| `--harness <name>` | Which ready harness to use. Names: `cursor-cli`, `claude-code`, `codex`, `bb` |
-| `--config ready` | Take the configuration already in the repository. If that configuration is not ready, stop and say so |
-| `--config from-repository` | Create the configuration from the repository's existing process |
-| `--config base` | Create the base process |
-| `--config minimal` | Use the explicit minimal path, without labels and without CI |
-| `--config refuse` | Refuse the offered configuration and create no instance |
-| `--ci` | Take the repository's existing CI. If the repository has no CI, stop and say so |
-| `--no-ci` | Leave the CI block off, including when the repository already has CI |
-| `--dry-run` | Show the checks and the offer, and write nothing |
-| `--json` | Print the shared JSON result |
+| Flag                       | Answers                                                                                               |
+| -------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `--harness <name>`         | Which ready harness to use. Names: `cursor-cli`, `claude-code`, `codex`, `bb`                         |
+| `--config ready`           | Take the configuration already in the repository. If that configuration is not ready, stop and say so |
+| `--config from-repository` | Create the configuration from the repository's existing process                                       |
+| `--config base`            | Create the base process                                                                               |
+| `--config minimal`         | Use the explicit minimal path, without labels and without CI                                          |
+| `--config refuse`          | Refuse the offered configuration and create no instance                                               |
+| `--ci`                     | Take the repository's existing CI. If the repository has no CI, stop and say so                       |
+| `--no-ci`                  | Leave the CI block off, including when the repository already has CI                                  |
+| `--dry-run`                | Show the checks and the offer, and write nothing                                                      |
+| `--json`                   | Print the shared JSON result                                                                          |
 
 With one ready harness, `--harness` is optional. With several, a
 non-interactive run needs `--harness`. A named harness that is not ready

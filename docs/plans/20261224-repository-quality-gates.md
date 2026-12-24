@@ -1,14 +1,14 @@
 ---
 title: Repository quality gates
 summary: This repository keeps DRY, KISS, typed sources, tests, lint, format, hooks, and CI as enforceable gates, without imposing those tools on consumer repositories.
-status: approved
-updated: 2026-12-24
+status: in_progress
+updated: 2026-12-25
 requires: []
 decisions:
   - 20261224-quality-gates-belong-to-this-repository.md
-  - 20261224-coverage-must-not-fall.md
+  - 20261225-statement-coverage-must-not-fall.md
   - 20261224-sources-move-to-typescript.md
-  - 20261224-typescript-emits-to-dist.md
+  - 20261225-build-is-what-runs.md
   - 20261224-biome-formats-eslint-lints.md
   - 20261224-biome-formats-every-current-prettier-target.md
   - 20261224-cyclomatic-complexity-max-15.md
@@ -20,18 +20,19 @@ decisions:
 ## Goal
 
 A change to this dispatcher cannot land unless it is formatted, linted,
-typechecked, and tested. Coverage cannot fall. New code follows DRY, KISS,
+typechecked, and tested. Statement coverage cannot fall. New code follows DRY, KISS,
 cyclomatic complexity at most 15, typed sources, and tests for new exported
 functions. Commands print help. Consumer repositories keep their own
 tools.
 
 ## Current state
 
-Checked on 2026-12-24 in this checkout, on `main`.
+Checked on 2026-12-25 in this checkout.
 
 The previous implementation and its quality tooling were removed. This
-checkout currently holds documents, defaults, skills, and formal specs.
-There is no runnable dispatcher and no quality gate yet.
+checkout now builds a help-only command artifact, with format, lint, unit
+tests, end-to-end tests against that artifact, a statement coverage baseline,
+a tracked pre-commit hook, and CI. The dispatcher loop is not written yet.
 
 The principles that still bind later work:
 
@@ -40,7 +41,9 @@ The principles that still bind later work:
 - A checkout, CI, and an installed release run a build, not the sources.
 - One tool formats and another tool lints.
 - The formatter covers every current format target.
-- Coverage must not fall.
+- Statement coverage must not fall. Branch coverage is not a gate.
+- Unit tests may run in the toolchain's test program. End-to-end tests run
+  the artifact that a release ships.
 - Cyclomatic complexity stays at most 15.
 
 ## Scope
@@ -69,26 +72,27 @@ Left out:
 
 ## Design
 
-| Rule | How it is enforced |
-| --- | --- |
-| Formatter before commit | Format check in the hook and in CI, on every current format target |
-| Linter and formatter do not conflict | One tool formats; the other lints and does not own layout |
-| Types | Sources are typed; strict checking; the runtime runs the build |
-| Tests | Build, then run tests on the built files, in the hook and in CI |
-| Coverage does not fall | Built-in coverage of the built files vs committed baseline, in CI only |
-| Low cyclomatic complexity | Lint complexity maximum 15, with a shrinking exception list only while current functions are split |
-| Few dependencies | No extra hook manager or coverage package; lock file stays committed |
-| DRY | Review plus lint where the linter can see it |
-| KISS and modularity | Review; public module APIs stay fixed |
-| Pure functions | Review; the decide step stays the model of a pure core |
-| Command help | `--help` / `-h` on the program and on each subcommand |
-| CI on push | Format, lint, typecheck, build, tests, and coverage |
+| Rule                                 | How it is enforced                                                                                 |
+| ------------------------------------ | -------------------------------------------------------------------------------------------------- |
+| Formatter before commit              | Format check in the hook and in CI, on every current format target                                 |
+| Linter and formatter do not conflict | One tool formats; the other lints and does not own layout                                          |
+| Types                                | Sources are typed; strict checking; the runtime runs the build                                     |
+| Unit tests                           | Run in the hook and in CI                                                                          |
+| End-to-end tests                     | Build, then start the release artifact as a program, in CI                                         |
+| Coverage does not fall               | Built-in statement coverage vs committed baseline, in CI only                                      |
+| Low cyclomatic complexity            | Lint complexity maximum 15, with a shrinking exception list only while current functions are split |
+| Few dependencies                     | No extra hook manager or coverage package; lock file stays committed                               |
+| DRY                                  | Review plus lint where the linter can see it                                                       |
+| KISS and modularity                  | Review; public module APIs stay fixed                                                              |
+| Pure functions                       | Review; the decide step stays the model of a pure core                                             |
+| Command help                         | `--help` / `-h` on the program and on each subcommand                                              |
+| CI on push                           | Format, lint, typecheck, build, unit tests, end-to-end tests, and coverage                         |
 
 Pre-commit uses a tracked hook path, so a checkout does not need a hook
 manager package.
 
-The hook runs format check, lint, typecheck, build, and tests. Coverage
-stays in CI.
+The hook runs format check, lint, typecheck, build, and unit tests.
+End-to-end tests and coverage stay in CI.
 
 DRY, KISS, pure functions, and "modules with a fixed API" stay review rules
 in `AGENTS.md`. Complexity, format, lint, types, tests, and coverage are
@@ -96,23 +100,26 @@ machine gates.
 
 ## Steps
 
-- [ ] Add the formatter for every current format target, and keep the
+- [x] Add the formatter for every current format target, and keep the
       linter without format rules. One pull request.
-- [ ] Add a pre-commit hook that runs format check, lint, typecheck, and
+- [x] Add a pre-commit hook that runs format check, lint, typecheck, and
       tests. After the sources are typed it also builds. Document how to
       install it. One pull request.
-- [ ] Write typed sources and tests with strict checking on, build a
-      runnable artifact, and point commands, tests, and docs at the
-      build. One or more pull requests, each leaving typecheck, build,
+- [x] Write typed sources and tests with strict checking on, build a
+      runnable artifact, and point commands, end-to-end tests, and docs at
+      the build. One or more pull requests, each leaving typecheck, build,
       and tests green.
-- [ ] Add a complexity maximum of 15. If current functions fail, split
+- [x] Add a complexity maximum of 15. If current functions fail, split
       only those functions or record a short, shrinking exception list.
       One or more pull requests.
-- [ ] Add a coverage command, commit the first baseline, and fail CI when
+- [ ] Add end-to-end tests that start the built artifact, with fake
+      programs in place of `gh` and the harness, and run them in CI. One
+      pull request.
+- [x] Add a statement coverage command, commit the first baseline, and fail CI when
       coverage falls. One pull request.
 - [ ] Print help for each command and subcommand. Tests cover `--help`.
       One pull request.
-- [ ] Write the quality rules into `AGENTS.md` and the root `README.md`
+- [x] Write the quality rules into `AGENTS.md` and the root `README.md`
       development section. One pull request.
 - [ ] Add tests for source files that have none, starting with config and
       pure helpers, then I/O modules. Several pull requests. Raise the
@@ -123,16 +130,18 @@ the previous one.
 
 ## Acceptance
 
-- [ ] Format check, lint, typecheck, build, and tests pass on `main`.
+- [ ] Format check, lint, typecheck, build, unit tests, and end-to-end tests
+      pass on `main`.
 - [ ] CI on push and on pull request runs those checks, and fails when
       coverage falls.
-- [ ] A commit that skips the formatter, linter, typecheck, build, or tests
-      is stopped by the pre-commit hook after install.
+- [ ] A commit that skips the formatter, linter, typecheck, build, or unit
+      tests is stopped by the pre-commit hook after install.
 - [ ] One tool formats every current format target. Another tool lints.
 - [ ] Sources are typed. Typecheck uses strict checking. The runtime runs
       the build.
-- [ ] CI fails if line, branch, or function coverage falls below the
-      baseline. The pre-commit hook does not run coverage.
+- [ ] CI fails if statement coverage falls below the baseline. The
+      pre-commit hook does not run coverage.
+- [ ] CI runs end-to-end tests against the artifact that a release ships.
 - [ ] Lint fails a function whose cyclomatic complexity is over 15,
       except functions still on a documented shrinking list.
 - [ ] Command entry points print `--help` for the program and for each
@@ -157,3 +166,13 @@ the previous one.
   https://github.com/hemantic/fedor-the-developer/issues/7
 - 2026-12-24: The previous implementation was removed. This plan now
   states the quality principles without naming the deleted stack.
+- 2026-12-25: The operator agreed to gate statement coverage only, and to
+  check the release artifact with end-to-end tests while unit tests run in
+  the toolchain's test program. The two replaced decisions are removed. The
+  plan stays approved.
+- 2026-12-25: Work started in the main checkout at the operator's request.
+  The formatter, linter, typed help stub, build, unit tests, coverage
+  baseline, hook, and CI landed together. End-to-end tests currently start
+  the artifact and check help. Fake programs for `gh` and the harness wait
+  until a command calls them. Help for the later released commands stays
+  open.

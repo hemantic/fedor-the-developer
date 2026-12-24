@@ -61,7 +61,11 @@ In `adapters.json`:
 ```json
 {
   "github": { "kind": "gh-cli", "command": "gh" },
-  "agent": { "kind": "cursor-sdk", "command": "cursor", "apiKeyEnv": "CURSOR_API_KEY" }
+  "agent": {
+    "kind": "cursor-sdk",
+    "command": "cursor",
+    "apiKeyEnv": "CURSOR_API_KEY"
+  }
 }
 ```
 

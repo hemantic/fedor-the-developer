@@ -248,21 +248,21 @@ batch size up to three, two review rounds, attempts in the queue 2.
 
 ### State
 
-| Variable              | Meaning                                                                                  | Owner            |
-| --------------------- | ---------------------------------------------------------------------------------------- | ---------------- |
-| `settings`            | `ciEnabled`, `reviewEnabled`, `method` (`queue`, `pullRequest`), `mode` (`command`, `auto`) | Instance durable, from the phase policy |
-| `rules`               | `nativeQueueRequired`, `directPushAllowed`, approvals required; can change at any time  | GitHub           |
-| `pr[t]`               | Head sha, draft, state (`open`, `closed`, `merged`), approvals met, changes requested    | GitHub           |
-| `finished[t]`         | The sha marked finished by an explicit success and publication checks, or none         | Instance durable |
-| `ci[sha]`             | Evidence on that sha: base sha, result                                                    | GitHub           |
-| `review[t][sha]`      | `none`, `clear`, or `blocking`; rounds used                                              | Instance durable |
-| `landRequest[t]`      | In force or not, and the writer who gave it                                              | GitHub           |
-| `gateAllows[t]`       | The `auto` ship gate's answer, chosen by the environment                                 | Instance volatile |
-| `base`                | Head of the base branch                                                                  | GitHub           |
-| `queue`               | Entries: task, sha, policy; the batch: base, member heads, candidate, evidence, state    | Instance durable |
-| `mergeSent[t]`        | A merge or push was sent and its answer is not known                                     | Instance durable |
-| `done[t]`             | The task is complete                                                                     | Instance durable |
-| `landedBy`            | History: each sha on the base with who put it there                                      | Model only       |
+| Variable         | Meaning                                                                                     | Owner                                   |
+| ---------------- | ------------------------------------------------------------------------------------------- | --------------------------------------- |
+| `settings`       | `ciEnabled`, `reviewEnabled`, `method` (`queue`, `pullRequest`), `mode` (`command`, `auto`) | Instance durable, from the phase policy |
+| `rules`          | `nativeQueueRequired`, `directPushAllowed`, approvals required; can change at any time      | GitHub                                  |
+| `pr[t]`          | Head sha, draft, state (`open`, `closed`, `merged`), approvals met, changes requested       | GitHub                                  |
+| `finished[t]`    | The sha marked finished by an explicit success and publication checks, or none              | Instance durable                        |
+| `ci[sha]`        | Evidence on that sha: base sha, result                                                      | GitHub                                  |
+| `review[t][sha]` | `none`, `clear`, or `blocking`; rounds used                                                 | Instance durable                        |
+| `landRequest[t]` | In force or not, and the writer who gave it                                                 | GitHub                                  |
+| `gateAllows[t]`  | The `auto` ship gate's answer, chosen by the environment                                    | Instance volatile                       |
+| `base`           | Head of the base branch                                                                     | GitHub                                  |
+| `queue`          | Entries: task, sha, policy; the batch: base, member heads, candidate, evidence, state       | Instance durable                        |
+| `mergeSent[t]`   | A merge or push was sent and its answer is not known                                        | Instance durable                        |
+| `done[t]`        | The task is complete                                                                        | Instance durable                        |
+| `landedBy`       | History: each sha on the base with who put it there                                         | Model only                              |
 
 ### Actions
 
@@ -360,25 +360,25 @@ the holder of `landing` (OC-I10).
 
 ### Scenarios
 
-| ID     | Acceptance item                                                      | Checked by          |
-| ------ | -------------------------------------------------------------------- | ------------------- |
-| RL-S1  | Default settings: nothing lands without a command                    | RL-I4               |
-| RL-S2  | `fedor land`, `/land`, and the label are one request; `land` goes after merge | Test       |
-| RL-S3  | A draft never lands, even with `/land` or `auto`; a PR switched to draft in the queue does not land | RL-I2 |
-| RL-S4  | A draft runs CI and review and is promoted for the same head; approvals are checked | Test; RL-I14 |
-| RL-S5  | A person merges during a batch; it is rebuilt, claiming goes on, all finish | RL-W3, RL-I15  |
-| RL-S6  | A commit after the checks does not land without them                 | RL-I8               |
-| RL-S7  | The base changes during PR landing; a lost answer to a merge         | Test; RL-I9         |
-| RL-S8  | A queue failure ends with a landing or a notice                      | RL-L1               |
-| RL-S9  | Native queue required, also after setup: no merge or enqueue; a manual merge completes | RL-I5, RL-L2 |
-| RL-S10 | Green base and red subsets; a failing combination of passing members | RL-I12, RL-I11      |
-| RL-S11 | A new SDLC requirement at landing entry forces revalidation          | RL-I16              |
-| RL-S12 | No CI on `merge-queue` gives a notice and the queue goes on          | Test; RL-L1         |
-| RL-S13 | A review leaves no commits; a blocking finding prevents landing      | RL-I6, RL-I7        |
-| RL-S14 | Review off: no review, no wait for one                               | Test                |
-| RL-S15 | CI off: `/land` merges nothing; a person's merge completes the task  | RL-I3, RL-L2        |
-| RL-S16 | A PR without a required approval does not land                       | RL-I14              |
-| RL-S17 | The PR method works where direct pushes are forbidden                | RL-W2               |
+| ID     | Acceptance item                                                                                     | Checked by     |
+| ------ | --------------------------------------------------------------------------------------------------- | -------------- |
+| RL-S1  | Default settings: nothing lands without a command                                                   | RL-I4          |
+| RL-S2  | `fedor land`, `/land`, and the label are one request; `land` goes after merge                       | Test           |
+| RL-S3  | A draft never lands, even with `/land` or `auto`; a PR switched to draft in the queue does not land | RL-I2          |
+| RL-S4  | A draft runs CI and review and is promoted for the same head; approvals are checked                 | Test; RL-I14   |
+| RL-S5  | A person merges during a batch; it is rebuilt, claiming goes on, all finish                         | RL-W3, RL-I15  |
+| RL-S6  | A commit after the checks does not land without them                                                | RL-I8          |
+| RL-S7  | The base changes during PR landing; a lost answer to a merge                                        | Test; RL-I9    |
+| RL-S8  | A queue failure ends with a landing or a notice                                                     | RL-L1          |
+| RL-S9  | Native queue required, also after setup: no merge or enqueue; a manual merge completes              | RL-I5, RL-L2   |
+| RL-S10 | Green base and red subsets; a failing combination of passing members                                | RL-I12, RL-I11 |
+| RL-S11 | A new SDLC requirement at landing entry forces revalidation                                         | RL-I16         |
+| RL-S12 | No CI on `merge-queue` gives a notice and the queue goes on                                         | Test; RL-L1    |
+| RL-S13 | A review leaves no commits; a blocking finding prevents landing                                     | RL-I6, RL-I7   |
+| RL-S14 | Review off: no review, no wait for one                                                              | Test           |
+| RL-S15 | CI off: `/land` merges nothing; a person's merge completes the task                                 | RL-I3, RL-L2   |
+| RL-S16 | A PR without a required approval does not land                                                      | RL-I14         |
+| RL-S17 | The PR method works where direct pushes are forbidden                                               | RL-W2          |
 
 ### Not modeled
 

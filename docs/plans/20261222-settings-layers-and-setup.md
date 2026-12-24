@@ -118,17 +118,17 @@ Every setting has exactly one owner. The files are renamed, so that the file nam
 shows what is inside. This table follows
 [How SDLC.md and .fedor/ divide the process](../decisions/20261223-sdlc-and-config-split.md).
 
-| New place                        | Settings that exist today                                                                                                                                                                                                                                   | To be added                                                     |
-| -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
+| New place                        | Settings that exist today                                                                                                                                                                                                                                   | To be added                                                                                 |
+| -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
 | `.fedor/process.json`            | `labels`, `ciGate` workflow and job names, all of `ship-gate.json`                                                                                                                                                                                          | CI on or off, base branch, start command, `baseBranchRules`; later landing, review required |
-| `.fedor/project.json`            | `provisionCommand`, `formatCommand`, `prepushCommand`, `agentsFiles`, `extraIncludes`. `devCommand` and `stopDevCommand` are removed: the [dev server belongs to the application](../decisions/20261224-dev-server-belongs-to-the-application.md) |                                                                 |
-| `.fedor/ingress.json`            | Sentry `host`, `org`, `project`, `minEvents`; Grafana `url`, `app`, project name, alert names; Aikido `repoName`, `severities`                                                                                                                              | `start` per source: `manual` (default) or `auto`, owned by stage 6 |
-| Instance `settings/service.json` | `maxSlots`, `maxResumes`, `ciHoldMs`, `runTimeoutMin`, `tickIntervalMs` for both services, landing delays, CI watchdog, self-heal and improve schedules, `DISPATCH_NOTIFY_HOOK`                                                                             | Limits that are fixed in code today, such as the format timeout |
-| Instance `settings/harness.json` | `agent.kind`, `command`, extra arguments, all of `bb`, `model`, `reviewModel`, the stronger model, `gh` and Codex paths                                                                                                                                     | Reviewer's harness, permissions                                 |
-| Instance `settings/ingress.json` | `enabled` for each collector, `maxOpen`                                                                                                                                                                                                                     |                                                                 |
-| Instance `secrets.env`           | `CURSOR_API_KEY`                                                                                                                                                                                                                                            |                                                                 |
-| Removed                          | `capacityPhases`, `apiKeyEnv`, `labels.renames`, `useBaseWhenMissing`; `serviceName` and `worktreesBase`, which follow from the instance; `statusContext`, `deploy.defaultBranch`, and `quality.workflowName`, which repeat the base branch and CI settings |                                                                 |
-| Removed by a later stage         | `deploy` (stage 1); the consumer vendor gate, `INTAKE_MCP_CONFIG`, the Sentry and Grafana tokens, quality `baselineFiles` and `jobNamePattern` (stage 6). They keep their present place until then                                                          |                                                                 |
+| `.fedor/project.json`            | `provisionCommand`, `formatCommand`, `prepushCommand`, `agentsFiles`, `extraIncludes`. `devCommand` and `stopDevCommand` are removed: the [dev server belongs to the application](../decisions/20261224-dev-server-belongs-to-the-application.md)           |                                                                                             |
+| `.fedor/ingress.json`            | Sentry `host`, `org`, `project`, `minEvents`; Grafana `url`, `app`, project name, alert names; Aikido `repoName`, `severities`                                                                                                                              | `start` per source: `manual` (default) or `auto`, owned by stage 6                          |
+| Instance `settings/service.json` | `maxSlots`, `maxResumes`, `ciHoldMs`, `runTimeoutMin`, `tickIntervalMs` for both services, landing delays, CI watchdog, self-heal and improve schedules, `DISPATCH_NOTIFY_HOOK`                                                                             | Limits that are fixed in code today, such as the format timeout                             |
+| Instance `settings/harness.json` | `agent.kind`, `command`, extra arguments, all of `bb`, `model`, `reviewModel`, the stronger model, `gh` and Codex paths                                                                                                                                     | Reviewer's harness, permissions                                                             |
+| Instance `settings/ingress.json` | `enabled` for each collector, `maxOpen`                                                                                                                                                                                                                     |                                                                                             |
+| Instance `secrets.env`           | `CURSOR_API_KEY`                                                                                                                                                                                                                                            |                                                                                             |
+| Removed                          | `capacityPhases`, `apiKeyEnv`, `labels.renames`, `useBaseWhenMissing`; `serviceName` and `worktreesBase`, which follow from the instance; `statusContext`, `deploy.defaultBranch`, and `quality.workflowName`, which repeat the base branch and CI settings |                                                                                             |
+| Removed by a later stage         | `deploy` (stage 1); the consumer vendor gate, `INTAKE_MCP_CONFIG`, the Sentry and Grafana tokens, quality `baselineFiles` and `jobNamePattern` (stage 6). They keep their present place until then                                                          |                                                                                             |
 
 Three placements are less obvious:
 
@@ -147,17 +147,17 @@ change a setting for one run with an option, and tests pass their values directl
 Ordinary setup, when the repository has no labels of its own, creates only these
 nine names. Later work reuses the same names. Minimal setup creates none.
 
-| Role            | Default name     | Who sets it on a ticket                          |
-| --------------- | ---------------- | ------------------------------------------------ |
-| Start           | `go`             | A person with write access                       |
-| Plan required   | `plan-required`  | A person with write access                       |
-| Plan approved   | `approved`       | A person with write access. `/approve` does the same |
-| Land            | `land`           | A person with write access. `/land` does the same |
-| Claimed         | `1. claimed`     | Fedor                                            |
-| Plan            | `2. plan`        | Fedor                                            |
-| Review          | `3. review`      | Fedor                                            |
-| Needs input     | `needs-input`    | Fedor                                            |
-| Blocked         | `blocked`        | Fedor                                            |
+| Role          | Default name    | Who sets it on a ticket                              |
+| ------------- | --------------- | ---------------------------------------------------- |
+| Start         | `go`            | A person with write access                           |
+| Plan required | `plan-required` | A person with write access                           |
+| Plan approved | `approved`      | A person with write access. `/approve` does the same |
+| Land          | `land`          | A person with write access. `/land` does the same    |
+| Claimed       | `1. claimed`    | Fedor                                                |
+| Plan          | `2. plan`       | Fedor                                                |
+| Review        | `3. review`     | Fedor                                                |
+| Needs input   | `needs-input`   | Fedor                                                |
+| Blocked       | `blocked`       | Fedor                                                |
 
 When a ticket is claimed, the start label is removed. After merge, `land` is
 removed. Other labels of the team are left alone. Target setup does not create
@@ -169,19 +169,19 @@ roles. The repository then shows its own names.
 
 Default values that the repository or the operator may leave unset:
 
-| Setting                         | Default                         |
-| ------------------------------- | ------------------------------- |
-| Base branch                     | `main`                          |
-| CI block                        | Off                             |
-| Separate review                 | Off                             |
-| Landing method                  | `queue`                         |
-| Landing mode                    | `command`                       |
-| Project commands                | Empty; an empty command skips the step |
-| Instance `AGENTS.md`            | Empty; the instance is a generalist |
-| Unattended session permissions  | Narrowest mode that can edit files, run project commands, and use the network |
-| Collector `start`               | `manual`                        |
-| Process-improvement issues      | Off                             |
-| Recovery skill                  | On                              |
+| Setting                        | Default                                                                       |
+| ------------------------------ | ----------------------------------------------------------------------------- |
+| Base branch                    | `main`                                                                        |
+| CI block                       | Off                                                                           |
+| Separate review                | Off                                                                           |
+| Landing method                 | `queue`                                                                       |
+| Landing mode                   | `command`                                                                     |
+| Project commands               | Empty; an empty command skips the step                                        |
+| Instance `AGENTS.md`           | Empty; the instance is a generalist                                           |
+| Unattended session permissions | Narrowest mode that can edit files, run project commands, and use the network |
+| Collector `start`              | `manual`                                                                      |
+| Process-improvement issues     | Off                                                                           |
+| Recovery skill                 | On                                                                            |
 
 The default `SDLC.md` and the default `.fedor/` files are a pair and must pass
 the same consistency check. The default `SDLC.md` says, in ordinary language:
@@ -255,23 +255,23 @@ first time.
 JSON for the skill. It reports whether the SDLC comparison by an agent is current,
 but does not run it.
 
-| Check                                                              | Level       | When it is missing                                              |
-| ------------------------------------------------------------------ | ----------- | --------------------------------------------------------------- |
-| GitHub repository and a local checkout                             | Required    | Help to create or clone it                                      |
-| `gh` installed, logged in, and allowed to write to this repository | Required    | Stop and tell the person or agent to install `gh` and log in first |
+| Check                                                              | Level       | When it is missing                                                                                                                                             |
+| ------------------------------------------------------------------ | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| GitHub repository and a local checkout                             | Required    | Help to create or clone it                                                                                                                                     |
+| `gh` installed, logged in, and allowed to write to this repository | Required    | Stop and tell the person or agent to install `gh` and log in first                                                                                             |
 | A supported harness that completes a short trial run through a CLI | Required    | If one is ready, use it. If several are ready, ask which, or take `--harness`. If none is ready, stop and tell the person or agent to install and log in first |
-| `git` and a writable `~/.fedor`                                    | Required    | Explain how to fix it                                           |
-| A local runtime, until a self-contained release is installed      | Required    | Needed only for the pre-release install from a commit           |
-| launchd or systemd                                                 | Desirable   | Offer to run in the foreground                                  |
-| `SDLC.md`                                                          | Desirable   | Draft it from existing documents, or use the default            |
-| `.fedor/` present and valid                                        | Desirable   | Compile it from `SDLC.md`, or use the defaults                  |
-| A suitable set of ticket labels                                    | Desirable   | Map or create the nine roles, start by `/go`, or choose minimal setup with CI off |
-| CI that runs on pull requests                                      | Desirable   | If CI is present, `fedor init` takes it. If it is absent, leave the CI block off unless the person asks to add a workflow |
-| Tests and linters, and documented commands for them                | Desirable   | Find the commands, or offer a minimal setup                     |
-| Agent instructions                                                 | Desirable   | Create a minimal `AGENTS.md`                                    |
-| The application starts in a separate worktree                      | Desirable   | Help to write the preparation command                           |
-| The harness reaches the chosen Ingress sources                     | Desirable   | Help to connect them, or leave the collector off                |
-| Everything agrees                                                  | Consistency | Show each mismatch and offer a fix                              |
+| `git` and a writable `~/.fedor`                                    | Required    | Explain how to fix it                                                                                                                                          |
+| A local runtime, until a self-contained release is installed       | Required    | Needed only for the pre-release install from a commit                                                                                                          |
+| launchd or systemd                                                 | Desirable   | Offer to run in the foreground                                                                                                                                 |
+| `SDLC.md`                                                          | Desirable   | Draft it from existing documents, or use the default                                                                                                           |
+| `.fedor/` present and valid                                        | Desirable   | Compile it from `SDLC.md`, or use the defaults                                                                                                                 |
+| A suitable set of ticket labels                                    | Desirable   | Map or create the nine roles, start by `/go`, or choose minimal setup with CI off                                                                              |
+| CI that runs on pull requests                                      | Desirable   | If CI is present, `fedor init` takes it. If it is absent, leave the CI block off unless the person asks to add a workflow                                      |
+| Tests and linters, and documented commands for them                | Desirable   | Find the commands, or offer a minimal setup                                                                                                                    |
+| Agent instructions                                                 | Desirable   | Create a minimal `AGENTS.md`                                                                                                                                   |
+| The application starts in a separate worktree                      | Desirable   | Help to write the preparation command                                                                                                                          |
+| The harness reaches the chosen Ingress sources                     | Desirable   | Help to connect them, or leave the collector off                                                                                                               |
+| Everything agrees                                                  | Consistency | Show each mismatch and offer a fix                                                                                                                             |
 
 `cursor-sdk` can be chosen for an instance, but does not satisfy the harness
 requirement, because it does not run through a CLI.
@@ -307,17 +307,17 @@ convention of one consumer repository.
 
 **The rules.** The list is closed: a new rule needs a change to this plan.
 
-| Rule | GitHub source | What stage 9 does with it |
-| --- | --- | --- |
-| `protected` | branch endpoint | Context for the report |
-| `pushRestricted` | ruleset `update` and `non_fast_forward`, classic `restrictions` | The queue cannot fast-forward the base branch; setup offers the `pull-request` method |
-| `requiredChecks` | ruleset `required_status_checks`, classic `required_status_checks` | Landing waits for them. Checks missing from the CI settings are reported |
-| `requiredApprovals` | ruleset `pull_request`, classic `required_pull_request_reviews` | Landing waits for that many approvals. Setup warns when the `gh` account cannot approve its own pull request |
-| `codeOwnerReview` | the same | Landing waits for a code owner |
-| `nativeMergeQueue` | ruleset `merge_queue` | Both methods refuse to land |
-| `linearHistory` | ruleset `required_linear_history`, classic `required_linear_history` | No merge commits |
-| `mergeMethods` | repository endpoint | Methods the `pull-request` landing may use |
-| `pushEnvironment` | none | Variables the repository's hooks expect when the dispatcher pushes the base branch or `merge-queue`, such as `ALLOW_MAIN_PUSH`. Only `SDLC.md` can name them |
+| Rule                | GitHub source                                                        | What stage 9 does with it                                                                                                                                    |
+| ------------------- | -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `protected`         | branch endpoint                                                      | Context for the report                                                                                                                                       |
+| `pushRestricted`    | ruleset `update` and `non_fast_forward`, classic `restrictions`      | The queue cannot fast-forward the base branch; setup offers the `pull-request` method                                                                        |
+| `requiredChecks`    | ruleset `required_status_checks`, classic `required_status_checks`   | Landing waits for them. Checks missing from the CI settings are reported                                                                                     |
+| `requiredApprovals` | ruleset `pull_request`, classic `required_pull_request_reviews`      | Landing waits for that many approvals. Setup warns when the `gh` account cannot approve its own pull request                                                 |
+| `codeOwnerReview`   | the same                                                             | Landing waits for a code owner                                                                                                                               |
+| `nativeMergeQueue`  | ruleset `merge_queue`                                                | Both methods refuse to land                                                                                                                                  |
+| `linearHistory`     | ruleset `required_linear_history`, classic `required_linear_history` | No merge commits                                                                                                                                             |
+| `mergeMethods`      | repository endpoint                                                  | Methods the `pull-request` landing may use                                                                                                                   |
+| `pushEnvironment`   | none                                                                 | Variables the repository's hooks expect when the dispatcher pushes the base branch or `merge-queue`, such as `ALLOW_MAIN_PUSH`. Only `SDLC.md` can name them |
 
 **State of a rule read from GitHub.**
 
@@ -524,16 +524,16 @@ three edits of the process pair, two tasks, phases `plan`, `implement`,
 
 ### State
 
-| Variable           | Meaning                                                                                  | Owner            |
-| ------------------ | ---------------------------------------------------------------------------------------- | ---------------- |
-| `pair`             | Revisions of `SDLC.md` and `.fedor/` on the base branch, in the order they arrived       | GitHub           |
-| `validation[r]`    | For revision `r`: `pending`, `valid`, `invalid`, or `mismatch(sentence, setting)`         | Instance durable |
-| `active`           | The active policy version                                                                 | Instance durable |
-| `snapshots`        | Retained policy versions                                                                  | Instance durable |
-| `task[t]`          | Phase, the policy version saved at entry, and whether its session was launched           | Instance durable |
-| `labels`           | Configured labels that exist on GitHub, or `unknown` after a failed request              | GitHub           |
-| `halted`           | Claiming and phase changes are stopped because a label is missing                        | Instance volatile |
-| `authorization`    | Minimal setup authorization: absent, recorded, consumed                                  | GitHub repository identity, durable |
+| Variable        | Meaning                                                                            | Owner                               |
+| --------------- | ---------------------------------------------------------------------------------- | ----------------------------------- |
+| `pair`          | Revisions of `SDLC.md` and `.fedor/` on the base branch, in the order they arrived | GitHub                              |
+| `validation[r]` | For revision `r`: `pending`, `valid`, `invalid`, or `mismatch(sentence, setting)`  | Instance durable                    |
+| `active`        | The active policy version                                                          | Instance durable                    |
+| `snapshots`     | Retained policy versions                                                           | Instance durable                    |
+| `task[t]`       | Phase, the policy version saved at entry, and whether its session was launched     | Instance durable                    |
+| `labels`        | Configured labels that exist on GitHub, or `unknown` after a failed request        | GitHub                              |
+| `halted`        | Claiming and phase changes are stopped because a label is missing                  | Instance volatile                   |
+| `authorization` | Minimal setup authorization: absent, recorded, consumed                            | GitHub repository identity, durable |
 
 ### Actions
 
@@ -593,13 +593,13 @@ FM1, FM2, FM4, FM6. Agent comparisons can finish in any order.
 
 ### Scenarios
 
-| ID    | Acceptance item                                                     | Checked by          |
-| ----- | ------------------------------------------------------------------- | ------------------- |
-| SL-S1 | Only an explicit minimal choice records the authorization           | SL-I9               |
-| SL-S2 | Deleting a label stops the service; restoring it resumes and loses nothing | Test; SL-I8, SL-L1 |
-| SL-S3 | A contradicting `SDLC.md` keeps the last matched pair               | SL-I3               |
+| ID    | Acceptance item                                                                                                         | Checked by                |
+| ----- | ----------------------------------------------------------------------------------------------------------------------- | ------------------------- |
+| SL-S1 | Only an explicit minimal choice records the authorization                                                               | SL-I9                     |
+| SL-S2 | Deleting a label stops the service; restoring it resumes and loses nothing                                              | Test; SL-I8, SL-L1        |
+| SL-S3 | A contradicting `SDLC.md` keeps the last matched pair                                                                   | SL-I3                     |
 | SL-S4 | A change during a phase: new units get it, a retry keeps the saved one after restart, the next phase checks the new one | Test; SL-I1, SL-I2, SL-W1 |
-| SL-S5 | Two edits during validation: a late result for the first does not win | SL-I4             |
+| SL-S5 | Two edits during validation: a late result for the first does not win                                                   | SL-I4                     |
 
 ### Not modeled
 
@@ -794,7 +794,7 @@ instance directory and its files, and how the comparison of meaning works.
   checked, combined with `SDLC.md`, which wins, and reported. Stage 9 uses
   them. The `gh` requests were tried with an admin account on an
   unprotected branch; reading without admin follows GitHub's documentation
-  and   is not yet tried. The plan stays approved.
+  and is not yet tried. The plan stays approved.
 - 2026-12-24: The dev server belongs to the application, so `devCommand`
   and `stopDevCommand` leave `.fedor/project.json`. The plan stays approved.
 - 2026-12-24: Added the Model section for the Quint model, covering SDLC

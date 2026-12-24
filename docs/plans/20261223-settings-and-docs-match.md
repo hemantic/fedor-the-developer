@@ -95,77 +95,77 @@ and [docs/user/commands.md](../user/commands.md).
 
 Machine commands, which do not infer a target from the working directory:
 
-| Command | Does |
-| --- | --- |
-| `fedor tune` | Continues an unfinished connection or changes an existing instance |
-| `fedor tune check` | Prints the readiness report; does not start an agent for the check itself |
-| `fedor status` | Shows every instance: service running or stopped, claiming or paused, login start, running sessions, occupied places, GitHub budget, and version |
-| `fedor pause --all` / `fedor resume --all` | Stops or starts claiming on every instance; services still observe |
-| `fedor stop --instance <name>` / `--all` | Stops the instance services; live sessions keep running |
-| `fedor start --instance <name>` / `--all` | Starts the instance services; claiming stays as it was |
-| `fedor disable --instance <name>` / `--all` | Stops the services and keeps them from starting at login |
-| `fedor enable --instance <name>` / `--all` | Lets the services start at login |
-| `fedor autoupdate` | Shows whether automatic updates are on, the delay, and the last check |
-| `fedor autoupdate on` / `off` | Turns automatic updates on or off |
-| `fedor autoupdate on --delay 0` | Sets the delay in hours |
-| `fedor update --check` | Shows what would be installed |
-| `fedor update` | Installs the newest version now |
-| `fedor update --back` | Returns to the previous version if current state can be kept |
-| `fedor update --to 1.4.0` | Installs that version and stays on it |
-| `fedor update --unpin` | Follows releases again |
+| Command                                     | Does                                                                                                                                             |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `fedor tune`                                | Continues an unfinished connection or changes an existing instance                                                                               |
+| `fedor tune check`                          | Prints the readiness report; does not start an agent for the check itself                                                                        |
+| `fedor status`                              | Shows every instance: service running or stopped, claiming or paused, login start, running sessions, occupied places, GitHub budget, and version |
+| `fedor pause --all` / `fedor resume --all`  | Stops or starts claiming on every instance; services still observe                                                                               |
+| `fedor stop --instance <name>` / `--all`    | Stops the instance services; live sessions keep running                                                                                          |
+| `fedor start --instance <name>` / `--all`   | Starts the instance services; claiming stays as it was                                                                                           |
+| `fedor disable --instance <name>` / `--all` | Stops the services and keeps them from starting at login                                                                                         |
+| `fedor enable --instance <name>` / `--all`  | Lets the services start at login                                                                                                                 |
+| `fedor autoupdate`                          | Shows whether automatic updates are on, the delay, and the last check                                                                            |
+| `fedor autoupdate on` / `off`               | Turns automatic updates on or off                                                                                                                |
+| `fedor autoupdate on --delay 0`             | Sets the delay in hours                                                                                                                          |
+| `fedor update --check`                      | Shows what would be installed                                                                                                                    |
+| `fedor update`                              | Installs the newest version now                                                                                                                  |
+| `fedor update --back`                       | Returns to the previous version if current state can be kept                                                                                     |
+| `fedor update --to 1.4.0`                   | Installs that version and stays on it                                                                                                            |
+| `fedor update --unpin`                      | Follows releases again                                                                                                                           |
 
 Repository connect command, which reads the working directory:
 
-| Command | Does |
-| --- | --- |
-| `fedor init` | Connects a repository after Fedor is on the machine |
-| `fedor init --harness <name>` | Chooses `cursor-cli`, `claude-code`, `codex`, or `bb` |
-| `fedor init --config ready` | Takes the configuration already in the repository |
+| Command                               | Does                                                             |
+| ------------------------------------- | ---------------------------------------------------------------- |
+| `fedor init`                          | Connects a repository after Fedor is on the machine              |
+| `fedor init --harness <name>`         | Chooses `cursor-cli`, `claude-code`, `codex`, or `bb`            |
+| `fedor init --config ready`           | Takes the configuration already in the repository                |
 | `fedor init --config from-repository` | Creates the configuration from the repository's existing process |
-| `fedor init --config base` | Creates the base process |
-| `fedor init --config minimal` | Chooses the explicit minimal path |
-| `fedor init --config refuse` | Refuses the offered configuration and creates no instance |
-| `fedor init --ci` / `--no-ci` | Takes existing CI, or leaves the CI block off |
-| `fedor help`, `fedor --help` | Lists the released commands |
-| `fedor help --json` | Lists the released commands and flags as JSON |
-| `fedor <command> --help` | Lists that command's parameters |
-| `--json` on every command | Prints one shared JSON result |
+| `fedor init --config base`            | Creates the base process                                         |
+| `fedor init --config minimal`         | Chooses the explicit minimal path                                |
+| `fedor init --config refuse`          | Refuses the offered configuration and creates no instance        |
+| `fedor init --ci` / `--no-ci`         | Takes existing CI, or leaves the CI block off                    |
+| `fedor help`, `fedor --help`          | Lists the released commands                                      |
+| `fedor help --json`                   | Lists the released commands and flags as JSON                    |
+| `fedor <command> --help`              | Lists that command's parameters                                  |
+| `--json` on every command             | Prints one shared JSON result                                    |
 
 Instance and task commands:
 
-| Command | Does |
-| --- | --- |
-| `fedor status --instance <name>` | Detailed status of one instance |
-| `fedor land 12` | Asks to merge ready task 12 when the repository rules allow it |
-| `fedor retry 12` | Resets retries and continues the task |
-| `fedor why 12` | Explains why a task is standing |
-| `fedor handoff` | Gives the current worktree's slot to a chat |
-| `fedor release` | Returns a chat-held slot to the agent |
-| `fedor pause` | Stops claiming; the service still observes |
-| `fedor resume` | Turns claiming on again |
-| `fedor stop` | Stops the instance services; live sessions keep running |
-| `fedor start` | Starts the instance services; claiming stays as it was |
-| `fedor disable` | Stops the services and keeps them from starting at login |
-| `fedor enable` | Lets the services start at login |
-| `fedor remove` | Removes the instance after its tasks end or are transferred |
+| Command                          | Does                                                           |
+| -------------------------------- | -------------------------------------------------------------- |
+| `fedor status --instance <name>` | Detailed status of one instance                                |
+| `fedor land 12`                  | Asks to merge ready task 12 when the repository rules allow it |
+| `fedor retry 12`                 | Resets retries and continues the task                          |
+| `fedor why 12`                   | Explains why a task is standing                                |
+| `fedor handoff`                  | Gives the current worktree's slot to a chat                    |
+| `fedor release`                  | Returns a chat-held slot to the agent                          |
+| `fedor pause`                    | Stops claiming; the service still observes                     |
+| `fedor resume`                   | Turns claiming on again                                        |
+| `fedor stop`                     | Stops the instance services; live sessions keep running        |
+| `fedor start`                    | Starts the instance services; claiming stays as it was         |
+| `fedor disable`                  | Stops the services and keeps them from starting at login       |
+| `fedor enable`                   | Lets the services start at login                               |
+| `fedor remove`                   | Removes the instance after its tasks end or are transferred    |
 
 GitHub comments, accepted only from a person with write access:
 
-| Command | Where | Does |
-| --- | --- | --- |
-| `/go` | issue | Starts work when the repository uses no start label, and after the minimal pass |
-| `/land` | issue or pull request | Asks to merge. With CI off, answers that a person merges |
-| `/approve` | issue | Approves a plan when the repository requires one |
-| `/retry` | issue | Resets retries and continues the task |
-| `/take` | pull request | Hands a pull request without an issue to the dispatcher |
-| `/transfer <instance>` | issue | Transfers the task to another instance of the same repository |
+| Command                | Where                 | Does                                                                            |
+| ---------------------- | --------------------- | ------------------------------------------------------------------------------- |
+| `/go`                  | issue                 | Starts work when the repository uses no start label, and after the minimal pass |
+| `/land`                | issue or pull request | Asks to merge. With CI off, answers that a person merges                        |
+| `/approve`             | issue                 | Approves a plan when the repository requires one                                |
+| `/retry`               | issue                 | Resets retries and continues the task                                           |
+| `/take`                | pull request          | Hands a pull request without an issue to the dispatcher                         |
+| `/transfer <instance>` | issue                 | Transfers the task to another instance of the same repository                   |
 
 `/pause`, `/resume`, and `/cancel` are not added.
 
 Every choice a command would ask in a prompt also has a flag. Help lists
 the commands and those flags. The contract is
 [CLI flags and help](20261224-cli-flags-and-help.md). Every command also
-follows [CLI for agents and people](20261224-cli-for-agents-and-people.md):
+follows [CLI for agents and people](../decisions/20261224-cli-for-agents-and-people.md):
 an agent sets flags and reads JSON, and a person can still use the
 interactive prompts. This stage checks that the released help, the JSON
 result, and `docs/user/commands.md` agree.
@@ -181,14 +181,14 @@ result, and `docs/user/commands.md` agree.
 
 ### Checks of the documents
 
-| Test fails when                                                            |
-| -------------------------------------------------------------------------- |
-| a setting has no reader or no description                                  |
-| code reads a setting or a key from the environment                         |
-| a documented `fedor` invocation does not exist in the released CLI         |
+| Test fails when                                                                                                     |
+| ------------------------------------------------------------------------------------------------------------------- |
+| a setting has no reader or no description                                                                           |
+| code reads a setting or a key from the environment                                                                  |
+| a documented `fedor` invocation does not exist in the released CLI                                                  |
 | a command, GitHub comment, artifact path, or default in `docs/user/` is missing from the product or differs from it |
-| a link or a path in a document does not exist                              |
-| `docs/architecture.md` lacks a phase that the code has, or has another one |
+| a link or a path in a document does not exist                                                                       |
+| `docs/architecture.md` lacks a phase that the code has, or has another one                                          |
 
 Check runnable operator and agent examples, not descriptions of removed
 commands in the plans' historical sections.

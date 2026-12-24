@@ -125,13 +125,13 @@ two causes.
 
 ### State
 
-| Variable           | Meaning                                                                                 | Owner            |
-| ------------------ | --------------------------------------------------------------------------------------- | ---------------- |
-| `stop[t]`          | `blocked(cause)`, `needsInput(question or cause)`, or another wait from the ND model    | Instance durable |
-| `cause[c]`         | Present or gone; where it lives: instance, repository, dispatcher, product question     | Environment      |
-| `recovery`         | Recovery sessions: the tasks and the cause each covers                                  | Session          |
-| `skillRetried[t]`  | The fingerprints for which the skill already commented `/retry`                         | GitHub           |
-| `openedIssues`     | Issues and PRs the skill opened, by cause                                               | GitHub           |
+| Variable          | Meaning                                                                              | Owner            |
+| ----------------- | ------------------------------------------------------------------------------------ | ---------------- |
+| `stop[t]`         | `blocked(cause)`, `needsInput(question or cause)`, or another wait from the ND model | Instance durable |
+| `cause[c]`        | Present or gone; where it lives: instance, repository, dispatcher, product question  | Environment      |
+| `recovery`        | Recovery sessions: the tasks and the cause each covers                               | Session          |
+| `skillRetried[t]` | The fingerprints for which the skill already commented `/retry`                      | GitHub           |
+| `openedIssues`    | Issues and PRs the skill opened, by cause                                            | GitHub           |
 
 ### Actions
 
@@ -182,16 +182,16 @@ FM1, FM5. Causes appear and go away at any step.
 
 ### Scenarios
 
-| ID    | Acceptance item                                                    | Checked by          |
-| ----- | ------------------------------------------------------------------ | ------------------- |
-| BR-S1 | A task entering `blocked` starts recovery without a comment        | BR-L1               |
-| BR-S2 | A pile of `needs-input` starts recovery; a product question waits  | Test; BR-I3         |
-| BR-S3 | A gone cause gives `/retry` and the task continues                 | BR-L2               |
-| BR-S4 | Several tasks with one cause are diagnosed as one                  | BR-I6, BR-W1        |
-| BR-S5 | A repository cause opens an issue                                  | Test                |
-| BR-S6 | A missing label is not recovered by creating it                    | BR-I4, BR-I5        |
-| BR-S7 | The skill edits neither `SDLC.md` nor `AGENTS.md`                  | BR-I4               |
-| BR-S8 | A failure returning after the skill's `/retry` continues the count, with no loop | BR-I2 |
+| ID    | Acceptance item                                                                  | Checked by   |
+| ----- | -------------------------------------------------------------------------------- | ------------ |
+| BR-S1 | A task entering `blocked` starts recovery without a comment                      | BR-L1        |
+| BR-S2 | A pile of `needs-input` starts recovery; a product question waits                | Test; BR-I3  |
+| BR-S3 | A gone cause gives `/retry` and the task continues                               | BR-L2        |
+| BR-S4 | Several tasks with one cause are diagnosed as one                                | BR-I6, BR-W1 |
+| BR-S5 | A repository cause opens an issue                                                | Test         |
+| BR-S6 | A missing label is not recovered by creating it                                  | BR-I4, BR-I5 |
+| BR-S7 | The skill edits neither `SDLC.md` nor `AGENTS.md`                                | BR-I4        |
+| BR-S8 | A failure returning after the skill's `/retry` continues the count, with no loop | BR-I2        |
 
 ### Not modeled
 

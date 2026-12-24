@@ -35,11 +35,11 @@ updated: 2026-12-22
 
 ## Status
 
-| Status       | Meaning                                                              |
-| ------------ | -------------------------------------------------------------------- |
-| `proposed`   | Waiting for the operator. Not binding                                |
-| `accepted`   | The operator made this choice. Binding                               |
-| `rejected`   | The operator declined it. The file is removed from this directory    |
+| Status       | Meaning                                                               |
+| ------------ | --------------------------------------------------------------------- |
+| `proposed`   | Waiting for the operator. Not binding                                 |
+| `accepted`   | The operator made this choice. Binding                                |
+| `rejected`   | The operator declined it. The file is removed from this directory     |
 | `superseded` | Replaced by a later decision. The file is removed from this directory |
 
 Only the operator accepts or rejects a decision. An agent records the status

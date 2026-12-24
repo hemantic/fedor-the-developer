@@ -55,11 +55,11 @@ tickets are taken, and checks for GitHub-reported blockers in another repository
 Instances share small records in the repository itself, as git refs outside branches and
 tags:
 
-| Ref                           | Holds                                                               |
-| ----------------------------- | ------------------------------------------------------------------- |
+| Ref                           | Holds                                                                    |
+| ----------------------------- | ------------------------------------------------------------------------ |
 | `refs/fedor/claims/<issue>`   | Owner, attempt, ownership generation, checkpoint, and pending operations |
-| `refs/fedor/instances/<name>` | Labels it takes, whether it is general, and when it was last active |
-| `refs/fedor/roles/<role>`     | The instance that holds the role `landing`, `general`, or `ingress` |
+| `refs/fedor/instances/<name>` | Labels it takes, whether it is general, and when it was last active      |
+| `refs/fedor/roles/<role>`     | The instance that holds the role `landing`, `general`, or `ingress`      |
 
 Each ref points to a commit whose message is the record. Creating a ref fails when it
 exists, and an update fails when the ref changed meanwhile, so only one instance wins.
@@ -206,21 +206,21 @@ instances on two machines, three tasks, one writer and one triage user.
 
 ### State
 
-| Variable                | Meaning                                                                                       | Owner              |
-| ----------------------- | --------------------------------------------------------------------------------------------- | ------------------ |
-| `claim[t]`              | Absent; `ended` with the last attempt; or owner, attempt, generation, phase, policy, checkpoint, `ops`, `handover`, `readyToLand`, silence notice | GitHub (ref) |
-| `claim[t].ops`          | Registered writes: op id, generation, kind (publish, land, cleanup, labels), result known or not | GitHub (ref)    |
-| `claim[t].handover`     | None, or from, to, generation, command id                                                     | GitHub (ref)       |
-| `instanceRec[i]`        | Labels taken, general or not, last active time                                                | GitHub (ref)       |
-| `role[r]`               | Holder of `landing`, `general`, `ingress`                                                     | GitHub (ref)       |
-| `issue[t]`              | Open or closed, labels, start signal, comments with author                                    | GitHub             |
-| `remoteHead[t]`         | Head of the attempt's branch, and saved rescue branches                                       | GitHub             |
-| `owned[i]`              | Tasks the instance believes it owns, each with the generation it last read                    | Instance durable   |
-| `unpushed[i][t]`        | Shas in the instance's worktree that are not on GitHub                                        | Instance durable   |
-| `up[i]`                 | The service runs                                                                               | Environment        |
-| `chatHeld[t]`           | A person holds the task in a chat                                                             | Instance durable   |
-| `queue`                 | Landing entries: task, sha, generation; and the current batch with its reservations           | Landing instance durable |
-| `appliedWrites`         | History: every dispatcher write GitHub applied, with task, instance, and generation           | Model only         |
+| Variable            | Meaning                                                                                                                                           | Owner                    |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------ |
+| `claim[t]`          | Absent; `ended` with the last attempt; or owner, attempt, generation, phase, policy, checkpoint, `ops`, `handover`, `readyToLand`, silence notice | GitHub (ref)             |
+| `claim[t].ops`      | Registered writes: op id, generation, kind (publish, land, cleanup, labels), result known or not                                                  | GitHub (ref)             |
+| `claim[t].handover` | None, or from, to, generation, command id                                                                                                         | GitHub (ref)             |
+| `instanceRec[i]`    | Labels taken, general or not, last active time                                                                                                    | GitHub (ref)             |
+| `role[r]`           | Holder of `landing`, `general`, `ingress`                                                                                                         | GitHub (ref)             |
+| `issue[t]`          | Open or closed, labels, start signal, comments with author                                                                                        | GitHub                   |
+| `remoteHead[t]`     | Head of the attempt's branch, and saved rescue branches                                                                                           | GitHub                   |
+| `owned[i]`          | Tasks the instance believes it owns, each with the generation it last read                                                                        | Instance durable         |
+| `unpushed[i][t]`    | Shas in the instance's worktree that are not on GitHub                                                                                            | Instance durable         |
+| `up[i]`             | The service runs                                                                                                                                  | Environment              |
+| `chatHeld[t]`       | A person holds the task in a chat                                                                                                                 | Instance durable         |
+| `queue`             | Landing entries: task, sha, generation; and the current batch with its reservations                                                               | Landing instance durable |
+| `appliedWrites`     | History: every dispatcher write GitHub applied, with task, instance, and generation                                                               | Model only               |
 
 ### Actions
 
@@ -333,24 +333,24 @@ FM1 to FM7, AS1, AS2. People act only through comments, labels, and
 
 ### Scenarios
 
-| ID     | Acceptance item                                                    | Checked by           |
-| ------ | ------------------------------------------------------------------ | -------------------- |
-| OC-S1  | Two instances, 20 ready tickets, each claimed once                 | Test with three tasks; OC-I1, OC-I4 |
-| OC-S2  | The comment names the instance; claiming removes the start label   | Test                 |
-| OC-S3  | An empty registry adopts nothing                                   | OC-I6                |
-| OC-S4  | A specialist's label goes to the specialist, the rest to general   | Test; OC-I14         |
-| OC-S5  | A day of silence gives `needs-input`; nobody else starts the tasks | Test; OC-L3, OC-I7   |
-| OC-S6  | After `/transfer` the receiver continues; the old one keeps its work on a branch | Test; OC-I8 |
-| OC-S7  | Concurrent transfers give one owner, no unclaimed interval         | OC-I5, OC-I4, OC-I3  |
-| OC-S8  | A transfer interrupted before and after commit                     | Tests with a crash at each step; OC-I2 |
-| OC-S9  | An unsettled old write keeps the handover pending; a silent owner without writes transfers from the checkpoint | Two tests |
-| OC-S10 | A member's generation changes before all reservations              | OC-I9                |
-| OC-S11 | Transfer during an SDLC change keeps the phase policy              | Test; OC-I11, SL-I1  |
-| OC-S12 | A writer who is not the owner transfers; a triage user cannot      | Test                 |
-| OC-S13 | Both instances land through one queue; a failure returns to its owner | Test; OC-I10      |
-| OC-S14 | One instance works as before                                       | Test with one general instance |
-| OC-S15 | A silent owner releases a task and claims it again within one silence period; no second notice | Test; OC-I16 |
-| OC-S16 | A handover to an instance that is up but silent stays pending until it updates its record | Test; OC-I3 |
+| ID     | Acceptance item                                                                                                | Checked by                             |
+| ------ | -------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
+| OC-S1  | Two instances, 20 ready tickets, each claimed once                                                             | Test with three tasks; OC-I1, OC-I4    |
+| OC-S2  | The comment names the instance; claiming removes the start label                                               | Test                                   |
+| OC-S3  | An empty registry adopts nothing                                                                               | OC-I6                                  |
+| OC-S4  | A specialist's label goes to the specialist, the rest to general                                               | Test; OC-I14                           |
+| OC-S5  | A day of silence gives `needs-input`; nobody else starts the tasks                                             | Test; OC-L3, OC-I7                     |
+| OC-S6  | After `/transfer` the receiver continues; the old one keeps its work on a branch                               | Test; OC-I8                            |
+| OC-S7  | Concurrent transfers give one owner, no unclaimed interval                                                     | OC-I5, OC-I4, OC-I3                    |
+| OC-S8  | A transfer interrupted before and after commit                                                                 | Tests with a crash at each step; OC-I2 |
+| OC-S9  | An unsettled old write keeps the handover pending; a silent owner without writes transfers from the checkpoint | Two tests                              |
+| OC-S10 | A member's generation changes before all reservations                                                          | OC-I9                                  |
+| OC-S11 | Transfer during an SDLC change keeps the phase policy                                                          | Test; OC-I11, SL-I1                    |
+| OC-S12 | A writer who is not the owner transfers; a triage user cannot                                                  | Test                                   |
+| OC-S13 | Both instances land through one queue; a failure returns to its owner                                          | Test; OC-I10                           |
+| OC-S14 | One instance works as before                                                                                   | Test with one general instance         |
+| OC-S15 | A silent owner releases a task and claims it again within one silence period; no second notice                 | Test; OC-I16                           |
+| OC-S16 | A handover to an instance that is up but silent stays pending until it updates its record                      | Test; OC-I3                            |
 
 ### Not modeled
 

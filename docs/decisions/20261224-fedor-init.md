@@ -38,7 +38,7 @@ are already running, and a clear order for SDLC configuration and CI.
      repository already has.
    - If neither is true, it offers to set the repository up from scratch
      for the base process.
-   The person can refuse.
+     The person can refuse.
 5. **CI.** `fedor init` checks whether the repository already has CI. If
    CI is present, it takes that CI.
 

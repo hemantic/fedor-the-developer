@@ -1,0 +1,27 @@
+version: "2"
+
+run:
+  go: "1.27"
+  modules-download-mode: readonly
+  tests: true
+
+linters:
+  default: standard
+  enable:
+    - cyclop
+    - exhaustive
+  settings:
+    cyclop:
+      max-complexity: 15
+    exhaustive:
+      default-signifies-exhaustive: false
+      check:
+        - switch
+        - mapliteral
+
+formatters:
+  enable: []
+
+issues:
+  max-issues-per-linter: 0
+  max-same-issues: 0
