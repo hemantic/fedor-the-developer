@@ -2,7 +2,7 @@
 title: CLI harness adapters
 summary: Put every harness behind one real adapter interface, and add Claude Code and Codex as harnesses that run through their own CLIs.
 status: approved
-updated: 2026-12-23
+updated: 2026-12-24
 part_of: 20261222-dispatcher-target-architecture.md
 requires:
   - 20261222-settings-layers-and-setup.md
@@ -70,7 +70,11 @@ All adapters pass one shared set of tests, with a fake program in place of the
 real one.
 
 The harness, model, and permissions belong to the instance. There is no default
-harness: setup chooses one from those that passed the check. The trial run also
+harness: setup chooses one from those that passed the check. If exactly one
+known harness is ready, the installer uses it. If several are ready and the
+install is for an application, it asks which one to use, unless
+`--harness` already named one. If none is ready, it
+stops and asks to install and log in first. The trial run also
 finds the narrowest permissions that are enough, as the instance decision requires. The reviewer has its
 own harness setting, and uses the instance's harness when it is empty.
 
@@ -98,7 +102,7 @@ not the adapter.
 - [ ] Add the Codex adapter.
 - [ ] Run the reviewer through an adapter. Report a review that could not run to
       the operator instead of only writing an event.
-- [ ] Add both harnesses to `fedor setup check`, the setup skill, and the docs.
+- [ ] Add both harnesses to `fedor tune check`, the setup skill, and the docs.
 
 ## Acceptance
 
@@ -125,3 +129,6 @@ not the adapter.
 - 2026-12-23: User documentation lists Cursor CLI, Cursor SDK, Claude Code,
   Codex, and BB, and says readiness requires a CLI trial run. This plan now
   states that list.
+- 2026-12-24: Install now uses one ready harness, asks when several are
+  ready, and stops when none is ready.
+- 2026-12-24: `--harness` can name the harness without a prompt.

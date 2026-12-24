@@ -2,7 +2,7 @@
 title: Dispatcher target architecture
 summary: Umbrella plan that brings the dispatcher from one hardcoded workflow to its stated purpose, in twelve stages.
 status: approved
-updated: 2026-12-23
+updated: 2026-12-24
 requires: []
 decisions:
   - 20261222-dispatcher-purpose.md
@@ -91,8 +91,10 @@ Stages 0, 1, and 2 can run in parallel, though they touch the same files, such a
 
 ### 0. Settings layers and service setup
 
-Every setting has one home, and one skill takes a repository to a running
+Every setting has one home, and `fedor init` takes a repository to a running
 instance. The [stage plan](20261222-settings-layers-and-setup.md) has the details.
+Connecting a repository after Fedor is installed is detailed in
+[fedor init](20261224-fedor-init.md).
 It also gives an instance its own name, separates it from the checkout directory,
 makes the configured labels, base branch, and CI take effect, lets CI be turned
 off, and limits self-heal to the instance. It records an explicit choice of
@@ -142,6 +144,16 @@ Every documented setting works, every command acts on the right repository, and 
 the documents true, including the user pages in `docs/user/`. The
 [stage plan](20261223-settings-and-docs-match.md) has the details and the
 released command list. It comes last and closes what the other stages leave.
+CLI flags for every command choice, help that lists commands and
+parameters, a JSON result for an agent, and interactive prompts for a
+person, are detailed in
+[CLI flags and help](20261224-cli-flags-and-help.md).
+Commands that show the fleet and turn claiming, services, and login
+start on or off are detailed in
+[Fleet commands](20261224-fleet-commands.md).
+The Prometheus text file, the operator's collector, and the catalog of
+metric names and meanings are detailed in
+[Prometheus metrics](20261224-prometheus-metrics.md).
 
 ### 8. CLI harness adapters
 
@@ -159,10 +171,14 @@ methods, with the dispatcher's own merge queue as the default. The
 
 The dispatcher reaches machines without its source code, and keeps itself up to date there
 without a person. A release is self-contained: it carries its own Node runtime,
-and a new user does not install Node or use `npx`. The
+and a new user does not install Node or use `npx`. First install is one
+command. From an application checkout that command installs Fedor and
+then runs `fedor init`. The
 [stage plan](20261223-distribution-and-updates.md) covers restarting services
 without cancelling live sessions, and rolling back versions without rolling
-back task progress.
+back task progress. The first-run command, directory detection, `gh` and
+harness checks, and the agent install page are detailed in
+[One-command install](20261224-one-command-install.md).
 
 ### 11. Blocked recovery skill
 
@@ -216,7 +232,9 @@ still owns the retry rule and the `blocked` mark.
 - [ ] New work uses the active SDLC version, and already-running work changes
       rules only on entering its next phase.
 - [ ] A machine without the source code, and without a separate Node, is set
-      up once and then follows the releases by itself.
+      up once with the one install command and then follows the releases by
+      itself. From an application checkout the same command starts setup for
+      that repository.
 - [ ] An upgrade or rollback with a live session preserves its work and
       reconciles its result without starting a duplicate session.
 - [ ] The [documented end-to-end scenarios](20261223-settings-and-docs-match.md#end-to-end-verification)
@@ -280,3 +298,39 @@ still owns the retry rule and the `blocked` mark.
 - 2026-12-23: The operator accepted
   [Released command names](../decisions/20261223-released-command-names.md).
   User pages now list those commands.
+- 2026-12-24: The operator required one-command install, directory
+  detection, `gh` and harness checks, and an agent-followable install page.
+  That work is detailed in
+  [One-command install](20261224-one-command-install.md). The operator
+  approved that plan. The umbrella stays approved. Work has not started.
+- 2026-12-24: The operator required `fedor init` for connecting a
+  repository after Fedor is installed. That work is detailed in
+  [fedor init](20261224-fedor-init.md), which stays `draft` until the
+  operator approves it. The umbrella stays approved.
+- 2026-12-24: The operator required a CLI flag for every command choice
+  and help that lists commands and parameters. That work is detailed in
+  [CLI flags and help](20261224-cli-flags-and-help.md), which stays
+  `draft` until the operator approves it. The umbrella stays approved.
+- 2026-12-24: The operator required that every command be convenient for
+  an agent that sets parameters and reads results, and still convenient
+  for a person in interactive mode. The rule is
+  [CLI for agents and people](../decisions/20261224-cli-for-agents-and-people.md).
+  The same draft plan now carries those mechanics. The umbrella stays
+  approved.
+- 2026-12-24: The operator asked for commands to manage the fleet and
+  turn instances on and off. That work is detailed in
+  [Fleet commands](20261224-fleet-commands.md), which stays `draft`.
+  The command names stay in a `proposed` decision until the operator
+  accepts them. The umbrella stays approved.
+- 2026-12-24: The operator asked to check metrics, exporters, and
+  Prometheus. The user pages had none. The file already exists in code
+  and in the strict-settings decision. The missing page and the file
+  location are in [Prometheus metrics](20261224-prometheus-metrics.md),
+  which stays `draft`. The umbrella stays approved.
+- 2026-12-24: The operator asked for a detailed metrics plan with every
+  metric and its meaning, without implementation details. That catalog
+  is now in [Prometheus metrics](20261224-prometheus-metrics.md) and on
+  the user page. The plan stays `draft`. The umbrella stays approved.
+- 2026-12-24: The operator approved
+  [Prometheus metrics](20261224-prometheus-metrics.md). Work has not
+  started. The umbrella stays approved.

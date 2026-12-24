@@ -244,7 +244,7 @@ task whose pull request was merged by a person is complete.
       connected repository starts its release by itself.
 - [ ] Have setup warn when the base branch requires an approval that the `gh` account
       cannot give to its own pull requests.
-- [ ] Add the queue and rule checks to `fedor setup check`, and update the docs.
+- [ ] Add the queue and rule checks to `fedor tune check`, and update the docs.
 
 ## Acceptance
 

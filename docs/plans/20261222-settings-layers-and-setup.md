@@ -2,7 +2,7 @@
 title: Settings layers and service setup
 summary: Give every setting one home, add SDLC.md, and let an operator connect a repository and start a dispatcher instance through one scripted skill.
 status: approved
-updated: 2026-12-23
+updated: 2026-12-24
 part_of: 20261222-dispatcher-target-architecture.md
 requires: []
 decisions:
@@ -15,6 +15,11 @@ decisions:
   - 20261223-one-command-and-strict-settings.md
   - 20261223-minimal-self-contained-runtime.md
   - 20261223-released-command-names.md
+  - 20261224-one-command-install.md
+  - 20261224-fedor-init.md
+  - 20261224-tune-command.md
+  - 20261224-cli-flags-and-help.md
+  - 20261224-cli-for-agents-and-people.md
 ---
 
 # Settings layers and service setup
@@ -85,7 +90,11 @@ adds what is needed to build them.
   state/             registry, queue, lock, heartbeat, result of the SDLC check
   logs/
   worktrees/
+  metrics/current.prom
 ```
+
+The same text is copied to `~/.fedor/machine/metrics/<instance>.prom`.
+See [Prometheus metrics](20261224-prometheus-metrics.md).
 
 `~/.fedor/worktrees` already exists and is not an instance. The list of instances
 is every directory that has an `instance.json`.
@@ -241,22 +250,22 @@ use that entry point as soon as the relevant commands exist.
 and removes the old entry points; it does not introduce `fedor` for the
 first time.
 
-`fedor setup check` runs without an agent and prints a report for people, or
+`fedor tune check` runs without an agent and prints a report for people, or
 JSON for the skill. It reports whether the SDLC comparison by an agent is current,
 but does not run it.
 
 | Check                                                              | Level       | When it is missing                                              |
 | ------------------------------------------------------------------ | ----------- | --------------------------------------------------------------- |
 | GitHub repository and a local checkout                             | Required    | Help to create or clone it                                      |
-| `gh` installed, logged in, and allowed to write to this repository | Required    | Help to install it, log in, or get access                       |
-| A supported harness that completes a short trial run through a CLI | Required    | Help to install it and log in                                   |
+| `gh` installed, logged in, and allowed to write to this repository | Required    | Stop and tell the person or agent to install `gh` and log in first |
+| A supported harness that completes a short trial run through a CLI | Required    | If one is ready, use it. If several are ready, ask which, or take `--harness`. If none is ready, stop and tell the person or agent to install and log in first |
 | `git` and a writable `~/.fedor`                                    | Required    | Explain how to fix it                                           |
 | Node 22 or later, until a self-contained release is installed      | Required    | Needed only for the pre-release install from a commit           |
 | launchd or systemd                                                 | Desirable   | Offer to run in the foreground                                  |
 | `SDLC.md`                                                          | Desirable   | Draft it from existing documents, or use the default            |
 | `.fedor/` present and valid                                        | Desirable   | Compile it from `SDLC.md`, or use the defaults                  |
 | A suitable set of ticket labels                                    | Desirable   | Map or create the nine roles, start by `/go`, or choose minimal setup with CI off |
-| CI that runs on pull requests                                      | Desirable   | Offer a minimal workflow, or leave the CI block off             |
+| CI that runs on pull requests                                      | Desirable   | If CI is present, `fedor init` takes it. If it is absent, leave the CI block off unless the person asks to add a workflow |
 | Tests and linters, and documented commands for them                | Desirable   | Find the commands, or offer a minimal setup                     |
 | Agent instructions                                                 | Desirable   | Create a minimal `AGENTS.md`                                    |
 | The application starts in a separate worktree                      | Desirable   | Help to write the preparation command                           |
@@ -280,12 +289,22 @@ requirement, because it does not run through a CLI.
 
 ### The setup skill
 
-The new `skills/dispatcher-setup` is the documented way to create an
-instance after `fedor` is on the machine. Until a self-contained release
-exists, the skill may still be obtained with `npx skills`. After that
-release, `fedor setup` from the downloaded archive installs the skills.
-Scripts do everything that can be decided by rules. The agent does
-what needs judgement.
+The documented way to create an instance is `fedor init` from an
+application checkout, then `skills/dispatcher-setup`. The one install
+command runs `fedor init` after it installs Fedor from such a checkout.
+Until a self-contained release exists, the skill may still be obtained
+with `npx skills`. After that release, the one-command installer installs
+the skills. Scripts do everything that can be decided by rules. The agent
+does what needs judgement.
+
+`fedor init` applies the checks, the warning about running dispatchers,
+the three SDLC outcomes, and CI adoption in
+[fedor init](20261224-fedor-init.md). Setup starts only after those
+required checks pass. If one harness is ready, setup uses it. If several
+are ready, setup asks which one to use, unless `--harness` already named
+one. `fedor tune` continues or changes an instance that already exists.
+Every choice those commands ask also has a flag, as
+[CLI flags and help](20261224-cli-flags-and-help.md) requires.
 
 | Scripts                                                  | Agent                                                       |
 | -------------------------------------------------------- | ----------------------------------------------------------- |
@@ -300,7 +319,10 @@ Sequence:
 1. **Check.** Run all checks and find instances already serving the repository.
 2. **Required items.** Fix them together. The skill does not continue without
    them.
-3. **Process.** Draft or read `SDLC.md`, and agree on it with the operator.
+3. **Process.** If a ready `SDLC.md` and `.fedor/` already exist, take
+   them. If the repository is already set up well, offer to create the
+   configuration from what it has. Otherwise offer the base process. The
+   person can refuse.
 4. **Other desirable items.** For each missing one, create a minimal version or
    decline it. Declined items are saved, are shown in the status, and use the
    dispatcher's defaults.
@@ -320,8 +342,9 @@ Sequence:
     ticket, see its status, pause claiming with `fedor pause`, resume it with
     `fedor resume`, and remove the instance with `fedor remove`.
 
-The skill can be run again at any time. It continues an unfinished setup, or
-checks and changes an existing instance. `daemon install` refuses to run for an
+`fedor init` connects a repository that has no instance yet. `fedor tune`
+can be run again at any time. It continues an unfinished setup, or checks
+and changes an existing instance. `daemon install` refuses to run for an
 instance whose required checks have not passed.
 
 ### Minimal setup and first start
@@ -403,7 +426,7 @@ to GitHub does not count as a missing label.
       remove the start label on claim.
 - [ ] Add the comparison of `SDLC.md` and `.fedor/`: the script part, the agent
       part, and the saved result.
-- [ ] Add the initial `fedor` entry point and `fedor setup check` with the
+- [ ] Add the initial `fedor` entry point and `fedor tune check` with the
       human-readable report and JSON output.
 - [ ] Add the scripts that create labels, files, and the pull request.
 - [ ] Install the dispatcher as a version, and run services from it. Keep
@@ -415,6 +438,8 @@ to GitHub does not count as a missing label.
 - [ ] Limit self-heal to the instance directory, with history and undo.
 - [ ] Write the `dispatcher-setup` skill. Update the README, `docs/`, the root
       `SKILL.md`, and `dispatch-loop`. Remove `PROFILE` from the documented path.
+      Start that skill from `fedor init`. The one-command installer calls
+      `fedor init` when it runs in an application checkout.
 - [ ] Move the `lampa-classes` service: wait until it has no active slots, create
       its instance, move its state and settings, and keep a way back.
 
@@ -427,6 +452,10 @@ to GitHub does not count as a missing label.
 - [ ] The same works for a repository with another base branch, CI workflow, and
       label names.
 - [ ] Without any one required item, setup stops and says how to fix it.
+      Missing `gh` or a missing harness produces the install-and-login
+      instruction from [One-command install](20261224-one-command-install.md).
+      One ready harness is used without a question. Several ready harnesses
+      produce a question.
 - [ ] With every desirable item declined, the instance still starts, and its
       status lists what was declined. A ticket started by command becomes a pull
       request, nothing waits for CI, and a merge by a person completes the task.
@@ -529,3 +558,15 @@ to GitHub does not count as a missing label.
   content is now in this plan.
 - 2026-12-23: The operator accepted `/go` and the instance commands
   `pause`, `resume`, and `remove` as the contract.
+- 2026-12-24: The operator required one-command install. Setup now starts
+  from that command when it runs in an application checkout, and the
+  required `gh` and harness checks follow
+  [One-command install](20261224-one-command-install.md). The plan stays
+  approved.
+- 2026-12-24: Connecting a repository is now `fedor init`. Ready SDLC
+  configuration is taken as it is. Existing CI is adopted. Changing an
+  existing instance stays with `fedor tune`. The plan stays approved.
+- 2026-12-24: The instance directory includes `metrics/current.prom`, copied
+  to the machine metrics directory. The plan stays approved.
+- 2026-12-24: Harness, configuration, and the other setup choices can
+  also be given as flags. The plan stays approved.

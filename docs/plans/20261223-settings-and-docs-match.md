@@ -2,7 +2,7 @@
 title: Settings and docs match
 summary: Every documented setting works, every command acts on the right repository, and tests keep the documents true.
 status: approved
-updated: 2026-12-23
+updated: 2026-12-24
 part_of: 20261222-dispatcher-target-architecture.md
 requires:
   - 20261223-owned-claims.md
@@ -13,11 +13,16 @@ requires:
   - 20261223-review-and-landing.md
   - 20261223-distribution-and-updates.md
   - 20261223-blocked-recovery-skill.md
+  - 20261224-cli-flags-and-help.md
 decisions:
   - 20261223-one-command-and-strict-settings.md
   - 20261222-settings-layers.md
   - 20261223-minimal-self-contained-runtime.md
   - 20261223-released-command-names.md
+  - 20261224-fedor-init.md
+  - 20261224-tune-command.md
+  - 20261224-cli-flags-and-help.md
+  - 20261224-cli-for-agents-and-people.md
 ---
 
 # Settings and docs match
@@ -52,8 +57,11 @@ Included: what the other stages leave of the points above.
 
 Each stage updates the documents for its own changes. This one checks the whole.
 
-Left out: collecting metrics, dashboards, and how the dispatcher is distributed and
-updated ([Distribution and updates](20261223-distribution-and-updates.md)).
+Left out: running Prometheus, shipping dashboards, and how the dispatcher is
+distributed and updated
+([Distribution and updates](20261223-distribution-and-updates.md)).
+The Prometheus text file and the operator's collector are in
+[Prometheus metrics](20261224-prometheus-metrics.md).
 
 ## Design
 
@@ -89,9 +97,14 @@ Machine commands, which do not infer a target from the working directory:
 
 | Command | Does |
 | --- | --- |
-| `fedor setup` | Installs from the archive on first run and continues instance setup |
-| `fedor setup check` | Prints the readiness report; does not start an agent for the check itself |
-| `fedor status` | Shows every instance, occupied places, GitHub budget, and version |
+| `fedor tune` | Continues an unfinished connection or changes an existing instance |
+| `fedor tune check` | Prints the readiness report; does not start an agent for the check itself |
+| `fedor status` | Shows every instance: service running or stopped, claiming or paused, login start, running sessions, occupied places, GitHub budget, and version |
+| `fedor pause --all` / `fedor resume --all` | Stops or starts claiming on every instance; services still observe |
+| `fedor stop --instance <name>` / `--all` | Stops the instance services; live sessions keep running |
+| `fedor start --instance <name>` / `--all` | Starts the instance services; claiming stays as it was |
+| `fedor disable --instance <name>` / `--all` | Stops the services and keeps them from starting at login |
+| `fedor enable --instance <name>` / `--all` | Lets the services start at login |
 | `fedor autoupdate` | Shows whether automatic updates are on, the delay, and the last check |
 | `fedor autoupdate on` / `off` | Turns automatic updates on or off |
 | `fedor autoupdate on --delay 0` | Sets the delay in hours |
@@ -100,6 +113,23 @@ Machine commands, which do not infer a target from the working directory:
 | `fedor update --back` | Returns to the previous version if current state can be kept |
 | `fedor update --to 1.4.0` | Installs that version and stays on it |
 | `fedor update --unpin` | Follows releases again |
+
+Repository connect command, which reads the working directory:
+
+| Command | Does |
+| --- | --- |
+| `fedor init` | Connects a repository after Fedor is on the machine |
+| `fedor init --harness <name>` | Chooses `cursor-cli`, `claude-code`, `codex`, or `bb` |
+| `fedor init --config ready` | Takes the configuration already in the repository |
+| `fedor init --config from-repository` | Creates the configuration from the repository's existing process |
+| `fedor init --config base` | Creates the base process |
+| `fedor init --config minimal` | Chooses the explicit minimal path |
+| `fedor init --config refuse` | Refuses the offered configuration and creates no instance |
+| `fedor init --ci` / `--no-ci` | Takes existing CI, or leaves the CI block off |
+| `fedor help`, `fedor --help` | Lists the released commands |
+| `fedor help --json` | Lists the released commands and flags as JSON |
+| `fedor <command> --help` | Lists that command's parameters |
+| `--json` on every command | Prints one shared JSON result |
 
 Instance and task commands:
 
@@ -113,6 +143,10 @@ Instance and task commands:
 | `fedor release` | Returns a chat-held slot to the agent |
 | `fedor pause` | Stops claiming; the service still observes |
 | `fedor resume` | Turns claiming on again |
+| `fedor stop` | Stops the instance services; live sessions keep running |
+| `fedor start` | Starts the instance services; claiming stays as it was |
+| `fedor disable` | Stops the services and keeps them from starting at login |
+| `fedor enable` | Lets the services start at login |
 | `fedor remove` | Removes the instance after its tasks end or are transferred |
 
 GitHub comments, accepted only from a person with write access:
@@ -127,6 +161,14 @@ GitHub comments, accepted only from a person with write access:
 | `/transfer <instance>` | issue | Transfers the task to another instance of the same repository |
 
 `/pause`, `/resume`, and `/cancel` are not added.
+
+Every choice a command would ask in a prompt also has a flag. Help lists
+the commands and those flags. The contract is
+[CLI flags and help](20261224-cli-flags-and-help.md). Every command also
+follows [CLI for agents and people](20261224-cli-for-agents-and-people.md):
+an agent sets flags and reads JSON, and a person can still use the
+interactive prompts. This stage checks that the released help, the JSON
+result, and `docs/user/commands.md` agree.
 
 ### Settings
 
@@ -166,13 +208,19 @@ The owning stages implement and test the behavior. This stage exercises it
 through the documented CLI and GitHub workflow, using the decisions as the
 expected results:
 
-- **First run:** from a clean account, follow normal setup with CI and
+- **First run:** from a clean account, run the one install command from
+  [docs/user/install.md](../user/install.md), both outside a repository and
+  inside an application checkout. After Fedor is installed, connect a
+  repository with `fedor init` from
+  [docs/user/setup.md](../user/setup.md). Follow normal setup with CI and
   separately opt in to minimal setup. After the self-contained release, that
-  account has no separate Node, npm, or npx. Ordinary setup creates only the
-  nine default labels, or maps the repository's own names. In the minimal
-  path, start only eligible unlinked backlog items; interrupt the pass,
-  resume it, and finish a PR by hand. After that pass, a new issue waits for
-  `/go`. Verify that absent labels do not imply opt-in.
+  account has no separate Node, npm, or npx. An agent given only the install
+  page address, or only the setup page address, can finish the same path.
+  Ordinary setup creates only the nine default labels, or maps the
+  repository's own names. A repository that already has CI gets that CI
+  adopted. In the minimal path, start only eligible unlinked backlog items;
+  interrupt the pass, resume it, and finish a PR by hand. After that pass, a
+  new issue waits for `/go`. Verify that absent labels do not imply opt-in.
 - **Handover:** two instances receive a transfer of an in-progress task.
   Change SDLC while it is in that phase, let the old instance return, and
   check that only the new owner advances it. The saved version governs the
@@ -199,7 +247,10 @@ expected results:
 - [ ] Remove the environment variables. Put what is still needed into files or options.
 - [ ] Connect or remove every setting that still has no effect.
 - [ ] Rename Intake to Ingress, with the state of existing installations.
-- [ ] Generate the settings tables, and describe the metrics file.
+- [ ] Generate the settings tables. The metrics file and the catalog of
+      names and meanings are described in
+      [Prometheus metrics](20261224-prometheus-metrics.md) and
+      [docs/user/metrics.md](../user/metrics.md).
 - [ ] Add the tests of the documents.
 - [ ] Run the documented end-to-end scenarios and link the results from
       Progress.
@@ -227,6 +278,12 @@ expected results:
 - [ ] Every command and GitHub comment in `docs/user/commands.md` exists in
       the released CLI or dispatcher, and a documented default matches the
       shipped default.
+- [ ] `fedor help` lists every released command, `fedor <command> --help`
+      lists that command's flags, and a command whose flags already answer
+      its questions does not prompt.
+- [ ] Every released command accepts `--json` and prints the shared
+      result. A person at a terminal can finish the same command from the
+      prompts.
 
 ## Progress
 
@@ -243,3 +300,28 @@ expected results:
   `release`, `pause`, `resume`, and `remove`.
 - 2026-12-23: The operator accepted those names as the contract. User pages
   now list them.
+- 2026-12-24: First-run verification now follows the one-command install
+  and the agent install page.
+- 2026-12-24: Added `fedor init` to the command inventory and to first-run
+  verification.
+- 2026-12-24: The operator renamed `fedor setup` to `fedor tune`, and
+  `fedor setup check` to `fedor tune check`.
+- 2026-12-24: The operator required a flag for every command choice and
+  help that lists commands and parameters. The detail is in
+  [CLI flags and help](20261224-cli-flags-and-help.md).
+- 2026-12-24: The operator required a CLI that is convenient for an agent
+  and for a person, as a rule for every command. The detail is in
+  [CLI for agents and people](../decisions/20261224-cli-for-agents-and-people.md).
+- 2026-12-24: Fleet commands for seeing instances and turning claiming,
+  services, and login start on or off are listed in the inventory. The
+  names wait for the operator in
+  [Fleet commands](../decisions/20261224-fleet-commands.md).
+- 2026-12-24: Compared the metrics modules with the user pages. The
+  Prometheus file was undocumented. The user page and
+  [Prometheus metrics](20261224-prometheus-metrics.md) now describe it.
+  Collecting the file and dashboards stay with the operator.
+- 2026-12-24: The metrics plan and the user page now list every metric
+  and its meaning. This plan stays approved.
+- 2026-12-24: The operator approved
+  [Prometheus metrics](20261224-prometheus-metrics.md). This plan stays
+  approved.

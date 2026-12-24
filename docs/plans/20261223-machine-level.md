@@ -2,7 +2,7 @@
 title: Machine level
 summary: Dispatchers on one machine share an agent limit, a GitHub budget, and ports, and appear in one status.
 status: approved
-updated: 2026-12-23
+updated: 2026-12-24
 part_of: 20261222-dispatcher-target-architecture.md
 requires:
   - 20261222-settings-layers-and-setup.md
@@ -55,7 +55,12 @@ Left out: installing from a version (stage 0), updates
   agents.json       running sessions, and instances that wait for a place
   github/           budget for each account
   ports.json        ports held by tasks
+  metrics/          one Prometheus text file per instance
 ```
+
+The `metrics/` files are copies of each instance's Prometheus text. They
+are not part of the locked machine state below. See
+[Prometheus metrics](20261224-prometheus-metrics.md).
 
 Every change takes a short lock, the one repaired in [No dead ends](20261223-no-dead-ends.md),
 and replaces the file as a whole. A reserved place names the instance and launch;
@@ -106,8 +111,10 @@ programs use ports too.
 
 `fedor status` without an instance shows every instance on the machine: repository, state,
 tasks, skipped tickets with the reason they were not taken, and what waits for a
-person. It also shows the used places, the GitHub budget, and the installed
-version. With `--instance` it shows one in detail, including whether each
+person. It also shows whether each service is running, whether claiming is on,
+whether the services start at login, which agent sessions are running, the used
+places, the GitHub budget, and the installed version. Fleet pause, stop, and
+disable are in [Fleet commands](20261224-fleet-commands.md). With `--instance` it shows one in detail, including whether each
 collector is enabled and running, which specialization file is connected, and
 what was declined during setup.
 
@@ -160,3 +167,9 @@ If the account may not push there, the run stops and the status says why.
 - 2026-12-23: User documentation states the machine session limit of five and
   that a skipped ticket is visible in `fedor status`. This plan now states
   those defaults and status fields.
+- 2026-12-24: Status also shows whether each service is running, whether
+  claiming is on, login start, and running sessions. Fleet pause, stop,
+  and disable are in [Fleet commands](20261224-fleet-commands.md). The
+  plan stays approved.
+- 2026-12-24: The machine directory also holds one Prometheus text file
+  per instance. The plan stays approved.

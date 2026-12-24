@@ -1,8 +1,8 @@
 ---
 title: Distribution and updates
-summary: The dispatcher is installed from GitHub Releases on any machine and keeps itself up to date there without a person.
+summary: The dispatcher is installed from GitHub Releases with one command on any machine and keeps itself up to date there without a person.
 status: approved
-updated: 2026-12-23
+updated: 2026-12-24
 part_of: 20261222-dispatcher-target-architecture.md
 requires:
   - 20261222-settings-layers-and-setup.md
@@ -18,6 +18,9 @@ decisions:
   - 20261223-one-command-and-strict-settings.md
   - 20261223-tools-and-deployment-belong-to-the-repository.md
   - 20261223-minimal-self-contained-runtime.md
+  - 20261224-one-command-install.md
+  - 20261224-cli-flags-and-help.md
+  - 20261224-cli-for-agents-and-people.md
 ---
 
 # Distribution and updates
@@ -87,14 +90,23 @@ Units start `bin/fedor` with the instance's name, so they stay the same
 between versions. The starter chooses the version and starts that version's
 bundled Node by absolute path. It does not look up `node` on `PATH`.
 
-On a clean account a person downloads the platform archive from GitHub
-Releases, verifies it, and runs `fedor setup` from the unpacked archive.
-That command installs the starter, the self-contained version, and the
-skills, then continues normal setup. The bootstrap never calls a
+On a clean account a person or an agent runs the one command from
+[One-command install](20261224-one-command-install.md). That command
+downloads the platform archive, verifies it, and installs the starter, the
+self-contained version, and the skills. The bootstrap never calls a
 pre-existing dispatcher or requires a checkout of this repository, a
 separate Node, or `npx`. `npx skills` may remain an extra path on a machine
 that already has Node. Failure to verify leaves no activated version or
 service.
+
+If the command runs inside a GitHub application checkout, the installer
+then runs `fedor init` from
+[fedor init](20261224-fedor-init.md). If it runs elsewhere, it only
+installs Fedor globally. After Fedor is on the machine, connecting a
+repository is `fedor init`. The install page carries the instructions an
+agent needs to finish that path. Flags given to the install command are
+forwarded to `fedor init`, as
+[CLI flags and help](20261224-cli-flags-and-help.md) requires.
 
 ### Commands
 
@@ -209,8 +221,10 @@ operator has changed is left alone, and the status says so.
       dependencies, starter, and skills.
 - [ ] Add the starter, make it run the bundled Node of the active version,
       and let units use it.
-- [ ] Add the verified bootstrap from a downloaded archive, install skills
-      from that archive, and install from a release instead of a commit.
+- [ ] Add the one-command verified bootstrap, install skills from the
+      release, and install from a release instead of a commit. Directory
+      detection, `gh` and harness checks, and the agent install page are
+      detailed in [One-command install](20261224-one-command-install.md).
 - [ ] Add `fedor update` with its options, and the check of a new version.
 - [ ] Add the durable update transaction and write barrier across the services
       and their publishing workers.
@@ -227,8 +241,9 @@ operator has changed is left alone, and the status says so.
 
 ## Acceptance
 
-- [ ] A clean machine without the source code, Node, npm, or npx gets a
-      working instance from a downloaded release archive and `fedor setup`.
+- [ ] A clean machine without the source code, Node, npm, or npx gets
+      Fedor from the one install command. From an application checkout the
+      same command then runs `fedor init`.
 - [ ] The installed service keeps running after the machine's own Node is
       removed or replaced, and `fedor` does not use `node` from `PATH`.
 - [ ] A new release reaches a machine after the delay without a person, and all services run
@@ -279,3 +294,10 @@ operator has changed is left alone, and the status says so.
   computer, an always-on Mac, or a Linux VPS. The plan still names macOS
   and Linux archives and does not specify VPS size, Docker, or a hosted
   Fedor service.
+- 2026-12-24: The operator required one-command install, directory
+  detection, `gh` and harness checks, and an install page an agent can
+  follow. The first-run path now points at
+  [One-command install](20261224-one-command-install.md). The plan stays
+  approved.
+- 2026-12-24: The install command forwards flags to `fedor init`. The
+  plan stays approved.

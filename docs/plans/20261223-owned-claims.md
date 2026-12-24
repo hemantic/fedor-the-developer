@@ -179,7 +179,7 @@ open the same issue twice.
 
 Setup shows the instances that already serve the repository, on any machine. For a new
 one it asks which labels it takes, and whether to move the general, landing, or ingress
-role. `fedor setup check` finds roles without a holder and labels that do not exist.
+role. `fedor tune check` finds roles without a holder and labels that do not exist.
 Removing an instance ends or transfers its tasks first, and moves its roles.
 
 ## Steps

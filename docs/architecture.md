@@ -42,8 +42,17 @@ The dispatcher does not treat that tree as its own workspace:
 - The harness session reads files, edits files, runs project commands, and
   writes `.dispatch/outcome.json`.
 
-Install does not rewrite the consumer repository. A repository may still carry
-an optional `.fedor/` overlay with SDLC and Ingress settings.
+The one install command reads the directory from which it was run. From a
+GitHub application checkout it installs Fedor and then runs `fedor init` for
+that application. From any other directory it only installs Fedor on the
+machine. After Fedor is installed, `fedor init` connects a repository: it
+checks `gh`, the harness, and the checkout, warns when dispatchers are
+already running, takes a ready SDLC configuration and existing CI when they
+are present, and lets the person refuse a new configuration. Changing
+parameters of an existing instance is `fedor tune`. Install and `fedor init`
+do not rewrite the consumer repository except through the setup pull
+request. A repository may still carry an optional `.fedor/` overlay with
+SDLC and Ingress settings.
 
 ### SDLC
 
@@ -208,6 +217,12 @@ One machine can run many dispatchers for different repositories. Each needs:
 - its own service label
 - its own worktree home and state directory
 - credentials for GitHub and the chosen harness
+
+Each instance rewrites `~/.fedor/<instance>/metrics/current.prom` in
+Prometheus text format and copies it to
+`~/.fedor/machine/metrics/<instance>.prom`. Fedor does not run Prometheus
+or ship a dashboard. The operator collects those files. The names and
+meanings are on [metrics](user/metrics.md).
 
 Two dispatchers on one machine must not share a worktree registry for the
 same checkout unless the operator has stopped the other service. Two
