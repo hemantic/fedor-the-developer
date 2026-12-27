@@ -346,6 +346,10 @@ func TestAge(t *testing.T) {
 	if age, err := Age(os.Getpid()); err != nil || age != 30500*time.Millisecond {
 		t.Fatal(age, err)
 	}
+	readProc = func(string) ([]byte, error) { return []byte("99.95 99.0\n"), nil }
+	if age, err := Age(os.Getpid()); err != nil || age != 0 {
+		t.Fatal(age, err)
+	}
 	readProc = func(string) ([]byte, error) { return []byte("noise"), nil }
 	if _, err := Age(os.Getpid()); err == nil {
 		t.Fatal("noise")

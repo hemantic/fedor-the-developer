@@ -30,7 +30,7 @@ func (w *workshop) Run(ctx context.Context, dir, name string, args ...string) (p
 	case !strings.Contains(call, machine.Source):
 		return w.Runner.Run(ctx, dir, name, args...)
 	case strings.HasPrefix(call, "gh repo clone"):
-		return proc.OS{}.Run(ctx, "", "git", "clone", "-q", w.origin, args[len(args)-1])
+		return proc.OS{}.Run(ctx, "", "git", "clone", "-q", "-c", "user.name=t", "-c", "user.email=t@example.com", w.origin, args[len(args)-1])
 	case strings.HasPrefix(call, "gh pr create"):
 		w.pulls++
 		return proc.Result{Stdout: "https://github.com/" + machine.Source + "/pull/5\n"}, nil

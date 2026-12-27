@@ -27,8 +27,14 @@ type release struct {
 	withdrawn bool
 }
 
-// Archive is the name of the release archive for a platform.
-func Archive(system, arch string) string { return "fedor_" + system + "_" + arch + ".tar.gz" }
+// Archive is the name of the release archive for a platform. The archives call
+// the processor x64 where the toolchain calls it amd64.
+func Archive(system, arch string) string {
+	if arch == "amd64" {
+		arch = "x64"
+	}
+	return "fedor_" + system + "_" + arch + ".tar.gz"
+}
 
 func (u Updater) releases(ctx context.Context) ([]release, error) {
 	result, err := u.Runner.Run(ctx, "", "gh", "api", "repos/"+machine.Source+"/releases?per_page=50")

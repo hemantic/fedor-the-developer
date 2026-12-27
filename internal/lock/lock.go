@@ -41,7 +41,8 @@ func Age(pid int) (time.Duration, error) {
 	if _, err := fmt.Sscan(string(data), &up); err != nil {
 		return 0, ferr.Wrap(ferr.KindIO, "uptime", err)
 	}
-	return time.Duration(up*float64(time.Second)) - started.Sub(time.Unix(0, 0)), nil
+	// The two clocks differ by some milliseconds, so a new process may seem to start later.
+	return max(0, time.Duration(up*float64(time.Second))-started.Sub(time.Unix(0, 0))), nil
 }
 
 // Shared takes path for a short change of the instance state and waits while
