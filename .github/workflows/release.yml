@@ -1,0 +1,86 @@
+name: Release
+
+# Once a day, and by button. A run releases the newest commit of main whose
+# checks passed, or nothing when a release would contain nothing new. The number
+# of the release grows in its last part unless the button raises another one.
+#
+# To withdraw a release, mark it as a pre-release on GitHub. Machines that wait
+# for it skip it, and machines that run it take the next one at once.
+
+on:
+  schedule:
+    - cron: "17 4 * * *"
+  workflow_dispatch:
+    inputs:
+      raise:
+        description: Part of the number that grows
+        type: choice
+        options: [patch, minor, major]
+        default: patch
+
+# One release at a time. A running one is never cancelled.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    if: github.ref == 'refs/heads/main' && github.repository == 'hemantic/fedor-the-developer'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      attestations: write
+      contents: write
+      id-token: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.27.5"
+          cache: true
+
+      - name: Choose the release
+        id: plan
+        env:
+          RAISE: ${{ inputs.raise || 'patch' }}
+        run: >
+          go run ./cmd/release --repo "$GITHUB_REPOSITORY" --workflow CI --raise "$RAISE"
+          cmd/fedor internal defaults skills SKILL.md install.sh go.mod go.sum
+          >> "$GITHUB_OUTPUT"
+
+      - name: Build the archives
+        if: steps.plan.outputs.version != ''
+        env:
+          VERSION: ${{ steps.plan.outputs.version }}
+          COMMIT: ${{ steps.plan.outputs.commit }}
+        run: |
+          git checkout --detach "$COMMIT"
+          make archives VERSION="$VERSION"
+
+      - name: Prove where the archives come from
+        if: steps.plan.outputs.version != ''
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: |
+            dist/release/*.tar.gz
+            dist/release/install.sh
+
+      - name: Publish
+        if: steps.plan.outputs.version != ''
+        env:
+          VERSION: ${{ steps.plan.outputs.version }}
+          COMMIT: ${{ steps.plan.outputs.commit }}
+          PREVIOUS: ${{ steps.plan.outputs.previous }}
+        run: |
+          gh release create "v$VERSION" --target "$COMMIT" --title "$VERSION" --generate-notes \
+            ${PREVIOUS:+--notes-start-tag "v$PREVIOUS"} dist/release/*

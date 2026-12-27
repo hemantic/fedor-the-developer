@@ -1,8 +1,8 @@
 ---
 title: One-command install
 summary: A person or an agent installs Fedor with one command; from an application checkout the same command then runs fedor init for that repository.
-status: approved
-updated: 2026-12-25
+status: in_progress
+updated: 2026-12-27
 part_of: 20261222-dispatcher-target-architecture.md
 requires:
   - 20261222-settings-layers-and-setup.md
@@ -223,22 +223,22 @@ the stop messages exist on the released install path.
 
 ## Steps
 
-- [ ] Publish `install.sh` with each release, and make it download, verify,
+- [x] Publish `install.sh` with each release, and make it download, verify,
       and unpack the platform archive.
-- [ ] Make the installer read the working directory and choose global
+- [x] Make the installer read the working directory and choose global
       install or application setup.
-- [ ] Add the `gh` check before anything is installed, and the stop that asks
+- [x] Add the `gh` check before anything is installed, and the stop that asks
       to install and log in.
-- [ ] Add detection of known harnesses, automatic use of a single ready
+- [x] Add detection of known harnesses, automatic use of a single ready
       harness, the question when several are ready, and the stop when none
       is ready.
-- [ ] After a successful application install, run `fedor init` for that
+- [x] After a successful application install, run `fedor init` for that
       checkout.
-- [ ] Write the person and agent instructions on `docs/user/install.md`,
+- [x] Write the person and agent instructions on `docs/user/install.md`,
       and install the same agent rules with the skills.
-- [ ] Add tests for directory detection, the two outcomes, the `gh` stop,
+- [x] Add tests for directory detection, the two outcomes, the `gh` stop,
       the three harness cases, a failed attestation, and a second run.
-- [ ] Update `docs/user/`, `docs/architecture.md`, `README.md`, and the
+- [x] Update `docs/user/`, `docs/architecture.md`, `README.md`, and the
       setup and distribution plans' first-run steps.
 
 ## Acceptance
@@ -246,27 +246,27 @@ the stop messages exist on the released install path.
 - [ ] On a clean macOS account and a clean Linux account, with no separate runtime,
       package manager, or package runner, and with `gh` logged in, the one
       command installs Fedor.
-- [ ] The same command run outside a GitHub checkout installs Fedor
+- [x] The same command run outside a GitHub checkout installs Fedor
       globally and creates no instance.
-- [ ] The same command run inside an application checkout installs Fedor
+- [x] The same command run inside an application checkout installs Fedor
       if needed and then runs `fedor init` for that checkout.
-- [ ] Without `gh`, or with `gh` not logged in, nothing is installed from any
+- [x] Without `gh`, or with `gh` not logged in, nothing is installed from any
       directory, and the installer says to install `gh` and log in first.
-- [ ] Without a ready harness, a global install still finishes.
-- [ ] With one ready harness, application setup uses it and does not ask.
-- [ ] With several ready harnesses, application setup asks which one to
+- [x] Without a ready harness, a global install still finishes.
+- [x] With one ready harness, application setup uses it and does not ask.
+- [x] With several ready harnesses, application setup asks which one to
       use and does not continue without an answer. `--harness` answers
       that question without a prompt.
-- [ ] Flags given to the install command reach `fedor init`. A fully
+- [x] Flags given to the install command reach `fedor init`. A fully
       specified application install does not prompt.
-- [ ] With no ready harness, application setup does not start, and the
+- [x] With no ready harness, application setup does not start, and the
       installer says to install and log in to a supported harness first.
-- [ ] An archive that this repository's workflow did not build is refused,
+- [x] An archive that this repository's workflow did not build is refused,
       and no version is activated.
 - [ ] An agent given only the install page address can finish a global
       install, and can finish an application install after the person
       completes any login the installer asked for.
-- [ ] A second run does not create a second instance for the same
+- [x] A second run does not create a second instance for the same
       repository on the same machine.
 
 ## Progress
@@ -287,3 +287,12 @@ the stop messages exist on the released install path.
   verifies the attestation through it. This replaces the 2026-12-24 note
   that a missing `gh` still allows a global install. A missing harness still
   does. Cursor SDK is removed. The plan stays approved.
+- 2026-12-27: Built and tested with a stand-in for GitHub, together with
+  [Distribution and updates](20261223-distribution-and-updates.md). The script
+  downloads through `gh`, so only the script itself needs `curl`. Wrong flags
+  stop it before anything is installed. The trial run of a harness belongs to
+  `fedor init`; the installer itself reports which harnesses are installed and
+  logged in. Open until the first release: a clean macOS and a clean Linux
+  account, and an agent that has only the address of the page.
+- 2026-12-27: The script was tried in an Alpine container, with a stand-in for
+  GitHub. A clean account and a real release stay open.

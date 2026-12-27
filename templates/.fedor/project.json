@@ -1,0 +1,6 @@
+{
+  "provisionCommand": "",
+  "formatCommand": "",
+  "prepushCommand": "",
+  "agentsFiles": ["AGENTS.md"]
+}

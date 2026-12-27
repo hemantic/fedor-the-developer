@@ -7,6 +7,8 @@ module claims_test {
     TAKES = Map("a" -> Set(), "b" -> Set("ui"), "c" -> Set("ui")),
     TASKS = Set(1, 2, 3),
     LABEL = Map(1 -> "", 2 -> "ui", 3 -> ""),
+    USERS = Set("w", "r"),
+    ACCESS = Map("w" -> "Write", "r" -> "Triage"),
     LIMIT = 2,
     DAY = 3,
     MAX_TIME = 8,
@@ -14,6 +16,20 @@ module claims_test {
     MAX_POLICY = 3,
     SETTLE_BY_OBSERVATION = false,
     NOTICE_WITHOUT_CAS = false,
+    LAND_WITHOUT_FULL_RESERVE = false,
+    LAND_WITHOUT_ROLE = false,
+    COLLECT_WITHOUT_ROLE = false,
+    ADOPT_WRONG_OWNER = false,
+    PROVISION_BEFORE_COMMIT = false,
+    RELEASE_TO_ABSENT = false,
+    COMMIT_SKIPS_GEN = false,
+    REGISTER_WITHOUT_OWNER = false,
+    SILENCE_STEALS = false,
+    COMMIT_DROPS_UNPUSHED = false,
+    COMMIT_RESELECTS_POLICY = false,
+    PROVISION_CHAT_HELD = false,
+    CLAIM_UNFIT = false,
+    RECLAIM_SAME_ATTEMPT = false,
   ).* from "../claims"
 
   // b holds ticket 2, announced, with a running session.
@@ -50,6 +66,8 @@ module claims_test {
     init
       .expect(not(canClaim(s, "a", 2)) and not(canClaim(s, "c", 1)))
       .then(dayPasses)
+      .expect(not(canClaim(s, "a", 2)))
+      .then(heartbeat("a"))
       .then(claim("a", 2))
       .expect(claimOf(s, 2).owner == "a" and allInvariants)
 
@@ -68,7 +86,8 @@ module claims_test {
         allInvariants,
       })
 
-  /// OC-S15: a release and a new claim inside one silence period keep the notice.
+  /// OC-S15: a release and a new claim inside one silence period keep the
+  /// notice. The silent instance claims only after it wrote its own record.
   run silenceSurvivesReclaimTest =
     started
       .then(dayPasses)
@@ -76,9 +95,12 @@ module claims_test {
       .then(stopSession("b", 2))
       .then(release("b", 2))
       .then(startSignal(2))
-      .then(claim("b", 2))
+      .expect(not(canClaim(s, "b", 2)))
+      .then(heartbeat("c"))
+      .then(claim("c", 2))
       .expect(and {
         claimOf(s, 2).attempt == 2,
+        claimOf(s, 2).notice == ("b", 0),
         not(canMarkSilent(s, "a", 2)),
         allInvariants,
       })
@@ -98,7 +120,7 @@ module claims_test {
     started
       .then(work("b", 2))
       .then(crash("b"))
-      .then(requestTransfer(2, "c"))
+      .then(requestTransfer("w", 2, "c", 1))
       .then(checkpointSilent("a", 2))
       .then(commit(2))
       .then(adopt("c", 2))
@@ -113,6 +135,7 @@ module claims_test {
         claimOf(s, 2).owner == "c",
         claimOf(s, 2).gen == 1,
         s.applied.length() == 1,
+        transferCompletes,
         s.rescued.contains(("b", 2)),
         not(s.unpushed.contains(("b", 2))),
         allInvariants,
@@ -121,7 +144,7 @@ module claims_test {
   /// OC-S6: a reachable owner stops its run at the checkpoint.
   run transferFromReachableOwnerTest =
     started
-      .then(requestTransfer(2, "c"))
+      .then(requestTransfer("w", 2, "c", 1))
       .then(checkpoint(2))
       .then(commit(2))
       .then(adopt("c", 2))
@@ -131,7 +154,7 @@ module claims_test {
   /// OC-S16: a handover to a silent instance waits until that instance is heard from.
   run silentReceiverWaitsTest =
     started
-      .then(requestTransfer(2, "c"))
+      .then(requestTransfer("w", 2, "c", 1))
       .then(checkpoint(2))
       .then(dayPasses)
       .expect(not(canCommit(s, 2)))
@@ -142,8 +165,8 @@ module claims_test {
   /// OC-S7: competing transfers of one generation start one handover.
   run competingTransfersTest =
     started
-      .then(requestTransfer(2, "c"))
-      .expect(not(canRequestTransfer(s, 2, "a")))
+      .then(requestTransfer("w", 2, "c", 1))
+      .expect(not(canRequestTransfer(s, "w", 2, "a", 2)))
       .then(checkpoint(2))
       .then(commit(2))
       .expect(and {
@@ -155,13 +178,13 @@ module claims_test {
 
   /// OC-S7: a transfer to an instance without a record is refused.
   run unknownReceiverTest =
-    started.expect(not(canRequestTransfer(s, 2, "ghost")))
+    started.expect(not(canRequestTransfer(s, "w", 2, "ghost", 1)))
 
   /// OC-S8: interruption before the commit resumes the same handover;
   /// interruption after it lets only the receiver continue.
   run interruptedTransferTest =
     started
-      .then(requestTransfer(2, "c"))
+      .then(requestTransfer("w", 2, "c", 1))
       .then(checkpoint(2))
       .then(crash("c"))
       .expect(not(canCommit(s, 2)))
@@ -180,7 +203,7 @@ module claims_test {
     started
       .then(register("b", 2, false))
       .then(crash("b"))
-      .then(requestTransfer(2, "c"))
+      .then(requestTransfer("w", 2, "c", 1))
       .expect(and {
         not(canSettle(s, "a", 0)),
         not(canCheckpointSilent(s, "a", 2)),
@@ -195,7 +218,7 @@ module claims_test {
     started
       .then(register("b", 2, true))
       .then(crash("b"))
-      .then(requestTransfer(2, "c"))
+      .then(requestTransfer("w", 2, "c", 1))
       .expect(not(canApply(s, 0)))
       .then(settle("a", 0))
       .then(checkpointSilent("a", 2))
@@ -208,7 +231,7 @@ module claims_test {
       .then(register("b", 2, false))
       .then(apply(0))
       .then(answer(0))
-      .then(requestTransfer(2, "c"))
+      .then(requestTransfer("w", 2, "c", 1))
       .then(settle("b", 0))
       .then(checkpoint(2))
       .then(commit(2))
@@ -219,7 +242,7 @@ module claims_test {
     started
       .then(enterPhase("b", 2))
       .then(policyChange)
-      .then(requestTransfer(2, "c"))
+      .then(requestTransfer("w", 2, "c", 1))
       .then(policyChange)
       .then(checkpoint(2))
       .then(commit(2))
@@ -234,7 +257,7 @@ module claims_test {
   run chatHeldTest =
     started
       .then(handoff(2))
-      .then(requestTransfer(2, "c"))
+      .then(requestTransfer("w", 2, "c", 1))
       .then(checkpoint(2))
       .then(commit(2))
       .then(adopt("c", 2))
@@ -247,7 +270,7 @@ module claims_test {
   /// the stale generation of the earlier attempt gives no rights.
   run nextAttemptTest =
     started
-      .then(requestTransfer(2, "c"))
+      .then(requestTransfer("w", 2, "c", 1))
       .then(checkpoint(2))
       .then(commit(2))
       .then(adopt("c", 2))
@@ -275,4 +298,107 @@ module claims_test {
       .then(stopSession("a", 1))
       .then(release("a", 1))
       .expect(claimOf(s, 1).status == Ended and allInvariants)
+
+  // a holds ticket 1, promoted, and marked ready to land.
+  run readyA =
+    init
+      .then(claim("a", 1))
+      .then(announce("a", 1))
+      .then(provision("a", 1))
+      .then(markReadyToLand("a", 1, 1))
+
+  // a holds 1 and b holds 2, both ready to land.
+  run twoReady =
+    readyA
+      .then(claim("b", 2))
+      .then(announce("b", 2))
+      .then(provision("b", 2))
+      .then(markReadyToLand("b", 2, 1))
+
+  /// OC-S10: a member's generation changes before all reservations; no
+  /// landing write is sent.
+  run generationChangesBeforeReserveTest =
+    twoReady
+      .then(enqueue("a", 1))
+      .then(enqueue("a", 2))
+      .then(reserve("a", 1))
+      .then(requestTransfer("w", 2, "c", 1))
+      .then(checkpoint(2))
+      .then(commit(2))
+      .expect(and {
+        not(canReserve(s, "a", 2)),
+        not(canLandWrite(s, "a")),
+        s.landSends.length() == 0,
+        allInvariants,
+      })
+      .then(clearBatch("a"))
+      .expect(claimOf(s, 1).ops.size() == 0 and allInvariants)
+
+  /// OC-S12: a writer who is not the owner transfers; a triage user cannot.
+  run writerTransfersTriageCannotTest =
+    started
+      .expect(and {
+        not(canRequestTransfer(s, "r", 2, "c", 1)),
+        canRequestTransfer(s, "w", 2, "c", 1),
+      })
+      .then(requestTransfer("w", 2, "c", 1))
+      .then(checkpoint(2))
+      .then(commit(2))
+      .expect(claimOf(s, 2).owner == "c" and allInvariants)
+
+  /// OC-S13, OC-W2: both instances land through one queue; a failure
+  /// returns to its owner. Only the landing holder sends landing writes.
+  run oneQueueLandAndFailTest =
+    twoReady
+      .expect(and {
+        not(canEnqueue(s, "b", 1)),
+        not(canLandWrite(s, "b")),
+        canCollect(s, "a"),
+        not(canCollect(s, "b")),
+      })
+      .then(enqueue("a", 1))
+      .then(enqueue("a", 2))
+      .then(reserve("a", 1))
+      .then(reserve("a", 2))
+      .then(landFail("a", 2))
+      .expect(and {
+        s.returned.contains(2),
+        claimOf(s, 2).owner == "b",
+        claimOf(s, 2).readySha == 0,
+        canRegister(s, "b", 2),
+        allInvariants,
+      })
+      .then(landWrite("a"))
+      .expect(and {
+        s.landed.contains(1),
+        s.landOks.length() == 1,
+        allInvariants,
+      })
+
+  /// OC-W2: a batch with members of two owners lands.
+  run batchLandsTest =
+    twoReady
+      .then(enqueue("a", 1))
+      .then(enqueue("a", 2))
+      .then(reserve("a", 1))
+      .then(reserve("a", 2))
+      .then(landWrite("a"))
+      .expect(batchLands and allInvariants)
+
+  /// OC-I13: only the ingress holder runs collectors.
+  run oneIngressTest =
+    init
+      .then(collect("a"))
+      .expect(s.collectors.length() == 1 and not(canCollect(s, "b")) and allInvariants)
+
+  /// A draft pull request does not enter the landing queue.
+  run draftDoesNotEnqueueTest =
+    init
+      .then(claim("a", 1))
+      .then(announce("a", 1))
+      .then(provision("a", 1))
+      .then(work("a", 1))
+      .expect(s.draft.get(1) and not(canEnqueue(s, "a", 1)))
+      .then(markReadyToLand("a", 1, 1))
+      .expect(not(s.draft.get(1)) and canEnqueue(s, "a", 1))
 }

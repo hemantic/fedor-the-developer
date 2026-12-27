@@ -1,0 +1,23 @@
+{
+  "maxSlots": 5,
+  "takeLabels": [],
+  "ciHoldMs": 120000,
+  "runTimeoutMin": 120,
+  "tickIntervalMs": 60000,
+  "ingressTickIntervalMs": 300000,
+  "formatTimeoutMs": 120000,
+  "reviewRounds": 3,
+  "landingQuietMs": 60000,
+  "ciWatchdogMs": 1800000,
+  "healEveryTicks": 5,
+  "healStrikes": 2,
+  "healCooldownMs": 1800000,
+  "recovery": true,
+  "processIssues": false,
+  "instructionsFile": "",
+  "accessTtlMs": 60000,
+  "retries": {
+    "default": { "count": 10, "firstPauseMin": 5, "maxPauseMin": 1440 },
+    "source": { "count": 3 }
+  }
+}

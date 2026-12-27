@@ -1,8 +1,8 @@
 ---
 title: Choosing work
 summary: The dispatcher takes only tickets that are free to take, can finish a person's pull request on request, and lands Dependabot through the queue.
-status: approved
-updated: 2026-12-24
+status: done
+updated: 2026-12-27
 part_of: 20261222-dispatcher-target-architecture.md
 requires:
   - 20261222-settings-layers-and-setup.md
@@ -223,7 +223,7 @@ FM1, FM2, FM3, FM4, FM6. Claims follow the OC model.
 - **CW-L1 `freeTicketTaken`** (F1, F2). A free ticket is eventually claimed
   when capacity frees, however many skipped tickets come before it.
 - **CW-L2 `unblockedTicketTaken`** (F1, F2). A ticket whose blocker closes
-  is eventually claimed without another command.
+  is eventually claimed without another command, when the instance has room.
 - **CW-L3 `passCompletes`** (F1, F2). Every inventory member eventually has
   a final disposition.
 
@@ -258,48 +258,48 @@ divide tickets, which are in the OC model.
 
 ## Steps
 
-- [ ] Try the GitHub request for blocking issues, including closed ones and ones in
+- [x] Try the GitHub request for blocking issues, including closed ones and ones in
       another repository.
-- [ ] Read assignees and blocking issues, and check them before claiming.
-- [ ] Read further pages of ready tickets.
-- [ ] Read linked branches and pull requests and add the durable first-pass
+- [x] Read assignees and blocking issues, and check them before claiming.
+- [x] Read further pages of ready tickets.
+- [x] Read linked branches and pull requests and add the durable first-pass
       inventory for explicit minimal setup.
-- [ ] Show skipped tickets with the reason in the status.
-- [ ] Let a slot belong to a pull request without an issue.
-- [ ] Add `/take` with its refusals.
-- [ ] Send Dependabot through the queue, and remove the direct merge.
-- [ ] Update `docs/architecture.md`, `docs/configuration.md`, `skills/dispatch-loop`, and
-      `skills/intake-loop`.
+- [x] Show skipped tickets with the reason in the status.
+- [x] Let a slot belong to a pull request without an issue.
+- [x] Add `/take` with its refusals.
+- [x] Send Dependabot through the queue, and remove the direct merge.
+- [x] Update `docs/architecture.md`, `docs/configuration.md`, `skills/dispatch-loop`, and
+      `skills/ingress-loop`.
 
 ## Acceptance
 
-- [ ] A ticket with `go` that is assigned to another person is not taken. It is taken
+- [x] A ticket with `go` that is assigned to another person is not taken. It is taken
       after the assignment is removed.
-- [ ] A ticket assigned to the dispatcher's account is taken.
-- [ ] A writer other than the assignee can start a ticket assigned to the
+- [x] A ticket assigned to the dispatcher's account is taken.
+- [x] A writer other than the assignee can start a ticket assigned to the
       dispatcher's account; the same writer cannot make the dispatcher take a
       ticket assigned only to another person.
-- [ ] A ticket blocked by an open issue is taken after that issue is closed, without
+- [x] A ticket blocked by an open issue is taken after that issue is closed, without
       another command.
-- [ ] With 60 skipped tickets at the front, the 61st is taken.
-- [ ] A first start in explicit minimal mode takes eligible unlinked open
+- [x] With 60 skipped tickets at the front, the 61st is taken.
+- [x] A first start in explicit minimal mode takes eligible unlinked open
       issues under the normal capacity limit, skips ones with an existing
       claim, branch, or PR, and creates neither labels nor CI. Fixes become
       PRs and a human merge completes the task.
-- [ ] After a crash during the pass, work is not duplicated and the pass
+- [x] After a crash during the pass, work is not duplicated and the pass
       resumes. Issues opened later do not enter it. Absent setup authorization
       or an inconclusive link check does not start a task.
-- [ ] A crash after the claim but before recording inventory progress recovers
+- [x] A crash after the claim but before recording inventory progress recovers
       the same attempt. An explicit start racing the pass does not create a
       second attempt or replace the winner's approved text.
-- [ ] After `/take`, a pull request with failing CI becomes green, and the author's
+- [x] After `/take`, a pull request with failing CI becomes green, and the author's
       commits stay in its history.
-- [ ] `/take` from a person without write access has no effect. For a pull request from a
+- [x] `/take` from a person without write access has no effect. For a pull request from a
       fork it is refused, and no code from it is run.
-- [ ] After landing, a branch taken with `/take` is not deleted by the dispatcher.
-- [ ] A Dependabot pull request lands only through the queue, and only by a command when
+- [x] After landing, a branch taken with `/take` is not deleted by the dispatcher.
+- [x] A Dependabot pull request lands only through the queue, and only by a command when
       automatic landing is off.
-- [ ] After the minimal pass, a newly opened issue is not taken until a person
+- [x] After the minimal pass, a newly opened issue is not taken until a person
       with write access comments `/go` or the repository names another start rule.
 
 ## Progress
@@ -317,3 +317,16 @@ divide tickets, which are in the OC model.
   start on a command. This plan now names `/go` as that default command.
 - 2026-12-24: Added the Model section for the Quint model. Goal and scope
   are unchanged. The plan stays approved.
+- 2026-12-26: Built. The request for blocking issues was tried on public
+  repositories: the list of issues already counts open blockers, a closed one
+  leaves the count, and a blocker in another repository is listed with its
+  name. How GitHub reports a blocker that the account cannot read was not
+  tried; the count and the readable names are compared, and a difference keeps
+  the ticket blocked. All acceptance items are covered by tests against a
+  stand-in for GitHub with a real git repository; a pull request of the real
+  Dependabot was not landed. `/take` on a closed pull request gets an answer
+  only when it closes while the command is read, because closed pull requests
+  are not listed. A change of the process while the first pass runs ends the
+  pass for the issues that were not taken yet.
+- 2026-12-27: Ticked the boxes that the entry of 2026-12-26 already covers. The
+  real Dependabot and a hidden blocker stay in [gaps](../gaps.md) as G8 to G10.

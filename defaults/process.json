@@ -1,0 +1,38 @@
+{
+  "baseBranch": "main",
+  "startCommand": "/go",
+  "labels": {
+    "go": "go",
+    "planRequired": "plan-required",
+    "approved": "approved",
+    "land": "land",
+    "claimed": "1. claimed",
+    "plan": "2. plan",
+    "review": "3. review",
+    "needsInput": "needs-input",
+    "blocked": "blocked"
+  },
+  "ci": {
+    "enabled": false,
+    "workflow": "",
+    "job": ""
+  },
+  "review": {
+    "enabled": false
+  },
+  "landing": {
+    "method": "queue",
+    "mode": "command"
+  },
+  "ship": {
+    "uiPathPrefixes": [],
+    "forbiddenPathPrefixes": [],
+    "forbiddenPathExact": [],
+    "forbiddenPathSubstrings": [],
+    "testPathPrefixes": [],
+    "dependencyFiles": [],
+    "dependabotLockfileOnly": true
+  },
+  "baseBranchRules": {},
+  "minVersion": ""
+}

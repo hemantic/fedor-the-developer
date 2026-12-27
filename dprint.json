@@ -13,7 +13,8 @@
     "**/dist/**",
     "**/coverage.out",
     "**/_apalache-out/**",
-    "**/.git/**"
+    "**/.git/**",
+    "**/.impeccable/**"
   ],
   "plugins": [
     "npm:@jakebailey/dprint-plugin-gofumpt@0.0.20",

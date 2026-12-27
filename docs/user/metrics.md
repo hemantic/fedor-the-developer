@@ -38,7 +38,7 @@
 | `owner`    | Кто держит слот: `sdk`, если диспетчер, `chat`, если задачу передали человеку                                                                                                               |
 | `gate`     | Последний CI-гейт слота: `absent`, `pending`, `failed`, `green` или `unknown`                                                                                                               |
 | `class`    | Класс сбоя CI: `own`, `inherited`, `infra` или `none`, если класс ещё неизвестен                                                                                                            |
-| `prompt`   | Вид сессии harness: `plan`, `plan-revision`, `implement`, `resume`, `follow-up`, `fix-ci`, `fix-conflict`, `conflict`, `fix-prepush`, `release` или `unknown`                               |
+| `prompt`   | Вид сессии harness: `plan`, `plan-revision`, `implement`, `review`, `resume`, `follow-up`, `fix-ci`, `fix-conflict`, `conflict`, `fix-prepush`, `release` или `unknown`                     |
 | `stage`    | Этап завершённой сессии, обычно тот же вид, что `prompt`                                                                                                                                    |
 | `model`    | Имя модели этой сессии или `unknown`                                                                                                                                                        |
 | `kind`     | Для токенов: `input` или `output`. Для самопочинки: `agent` или `playbook`                                                                                                                  |
@@ -47,7 +47,7 @@
 | `status`   | Для задач — корзина работы. Для очереди merge — статус элемента                                                                                                                             |
 | `verdict`  | Вердикт здоровья: `progressing`, `idle_done`, `paused` или `degraded`                                                                                                                       |
 
-Серия счётчика появляется после первого события с этой меткой. Gauge пишется всегда, кроме `dispatch_healthy` до первой проверки здоровья и `dispatch_graphql_nodes`, если у такта нет оценки.
+Серия счётчика появляется после первого события с этой меткой. Gauge пишется всегда, кроме `dispatch_healthy` до первой проверки здоровья.
 
 ## Жизнь сервиса
 
@@ -69,8 +69,8 @@
 | ------------------------ | ----- | ---------- | ----------------------------------------------------------------------------------------------------------------- |
 | `dispatch_rate_limited`  | gauge | `instance` | `1`, пока лимит GitHub ставит такты на паузу, иначе `0`                                                           |
 | `dispatch_sdk_paused`    | gauge | `instance` | `1`, пока новые запуски harness на паузе после повторных сбоев инфраструктуры, иначе `0`. Имя метрики сохраняется |
-| `dispatch_main_guard`    | gauge | `instance` | `1`, пока защита основной ветки в очереди merge останавливает забор задач, иначе `0`                              |
-| `dispatch_graphql_nodes` | gauge | `instance` | Оценка стоимости GitHub GraphQL последнего такта. Серии нет, если оценки нет                                      |
+| `dispatch_main_guard`    | gauge | `instance` | `1`, пока очередь merge ждёт, что проверки основной ветки снова пройдут, иначе `0`                                |
+| `dispatch_graphql_nodes` | gauge | `instance` | Оценка стоимости GitHub GraphQL последнего такта: число запросов, каждый стоит не меньше одного балла             |
 
 ## Работа экземпляра
 
@@ -81,10 +81,10 @@
 | `dispatch_in_flight`         | gauge | `instance`                   | Слоты, которые занимают место этого экземпляра                                                                                                                                                                                                            |
 | `dispatch_in_flight_max`     | gauge | `instance`                   | Лимит мест этого экземпляра                                                                                                                                                                                                                               |
 | `dispatch_claimable`         | gauge | `instance`                   | Открытые готовые задачи, которые ещё не взяты                                                                                                                                                                                                             |
-| `dispatch_stall_slots`       | gauge | `instance`                   | Слоты, которые занимают место и давно не двигаются                                                                                                                                                                                                        |
+| `dispatch_stall_slots`       | gauge | `instance`                   | Слоты, которые занимают место и 30 минут не подают признаков жизни                                                                                                                                                                                        |
 | `dispatch_gate_slots`        | gauge | `instance`, `gate`           | Слоты по последнему CI-гейту                                                                                                                                                                                                                              |
 | `dispatch_false_needs_input` | gauge | `instance`                   | Слоты с меткой ожидания человека, у которых CI уже зелёный, а причина ожидания — устаревшее сообщение о CI или исчерпанном бюджете повторов. Настоящее ожидание, например вопрос агента, зависимость серии или конфликт с основной веткой, сюда не входит |
-| `dispatch_run_stale`         | gauge | `instance`                   | Сессии harness с устаревшим heartbeat                                                                                                                                                                                                                     |
+| `dispatch_run_stale`         | gauge | `instance`                   | Сессии harness, которые 30 минут ничего не писали                                                                                                                                                                                                         |
 | `dispatch_outcome_invalid`   | gauge | `instance`                   | Файлы результата слота, которые есть и не читаются                                                                                                                                                                                                        |
 | `dispatch_git_bare`          | gauge | `instance`                   | `1`, если checkout экземпляра или рабочая копия очереди merge — bare-репозиторий, иначе `0`                                                                                                                                                               |
 
@@ -96,7 +96,7 @@
 | ------------------------------ | ------- | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------- |
 | `dispatch_awaiting_ci_seconds` | gauge   | `instance`, `issue`, `gate`, `class` | Сколько секунд слот этой задачи ждёт CI                                                                                         |
 | `dispatch_ci_class_total`      | counter | `instance`, `class`                  | Сбои CI по классу: `own` — упало само изменение, `inherited` — так же уже падала основная ветка, `infra` — упала среда проверки |
-| `dispatch_ci_watchdog_total`   | counter | `instance`                           | Сколько раз экземпляр повторно отправил ветку, потому что CI молчал дольше сторожевого интервала                                |
+| `dispatch_ci_watchdog_total`   | counter | `instance`                           | Сколько раз экземпляр заново запустил CI, потому что он молчал дольше сторожевого интервала                                     |
 
 ## Очередь merge
 

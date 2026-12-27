@@ -1,0 +1,16 @@
+{
+  "kind": "cursor-cli",
+  "command": "",
+  "extraArgs": [],
+  "model": "",
+  "reviewKind": "",
+  "reviewModel": "",
+  "strongerModel": "",
+  "ghCommand": "gh",
+  "permissions": "narrow",
+  "bb": {
+    "provider": "",
+    "projectId": "",
+    "serverUrl": ""
+  }
+}

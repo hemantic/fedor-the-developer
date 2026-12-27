@@ -1,7 +1,7 @@
 ---
 name: fedor-the-developer
 description: >-
-  Umbrella skill for the fedor dispatch + intake system. Prefer the root
+  Umbrella skill for the fedor dispatcher and its collectors. Prefer the root
   SKILL.md of this repository; this copy exists for skill discovery under
   skills/.
 ---

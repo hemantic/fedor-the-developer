@@ -1,8 +1,8 @@
 ---
 title: Safety and work retention
 summary: Only people with write access can direct an agent, and no action of the dispatcher loses work or passes unfinished work off as finished.
-status: approved
-updated: 2026-12-24
+status: done
+updated: 2026-12-27
 part_of: 20261222-dispatcher-target-architecture.md
 requires: []
 decisions:
@@ -25,8 +25,15 @@ is published as a draft pull request, never as ready.
 
 ## Current state
 
-From the comparison on 2026-12-22 and the code read on 2026-12-23. Items marked (run)
-were confirmed by calling the functions.
+Checked on 2026-12-25 in this checkout. The dispatcher loop applies the
+access check to comments and command labels, stores approved text for
+sessions, publishes unfinished diffs as drafts, and finishes worktrees
+through `retain.Finish`. Landing remains stage 9. This repository has no
+deploy train. No dispatcher instance is configured under `~/.fedor/`.
+
+The notes below are the comparison from 2026-12-22 and 2026-12-23, before
+the previous implementation was removed. Items marked (run) were confirmed
+by calling the functions.
 
 Who can direct an agent:
 
@@ -113,7 +120,9 @@ One function removes worktrees, and every path uses it:
 1. Stop the agent and wait until it has ended.
 2. If there are uncommitted changes, commit them with a subject that marks them as
    unfinished. If `git` cannot tell, treat the worktree as changed.
-3. Push the branch, unless its work is already in the base branch.
+3. Push the branch, unless its work is already in the base branch or on GitHub. When
+   somebody else added commits to the branch, push only the rest, to a separate saved
+   branch.
 4. Remove the worktree, and the phase labels from the issue.
 5. Delete the branch only when its last commit is in the base branch or is the head
    of a merged pull request. The second case covers squash merges.
@@ -206,7 +215,8 @@ two attempts each, one writer, one triage user, one user without access.
 - `closeIssue(u, t)`, `reopen(u, t)`: people.
 - `finish(t)`: the one function, as five separate steps: stop and wait for
   the session; commit uncommitted changes, treating an unknown git status as
-  dirty; push unless already in the base; remove the worktree and phase
+  dirty; push unless already in the base or on GitHub, to a separate saved
+  branch when others added commits; remove the worktree and phase
   labels; delete the branch only when merged.
 - `damageWorktree(t)`, `moveAside(t)`: the environment and the repair.
 
@@ -246,7 +256,9 @@ FM1, FM2, FM4, FM5, FM6, AS6.
 ### Liveness
 
 - **SW-L1 `closedWorkReachesGitHub`** (F1, F2, F3). The work of a closed
-  issue eventually is on GitHub, and its session has ended.
+  issue eventually is on GitHub, and its session has ended, unless the issue
+  is opened again before that. The files of a damaged worktree are kept aside
+  instead, and the operator is told where.
 
 ### Witnesses
 
@@ -280,49 +292,50 @@ train.
 
 ## Steps
 
-- [ ] Try the GitHub requests for access, label authors, and the edit history of an
+- [x] Try the GitHub requests for access, label authors, and the edit history of an
       issue, and record the real answers.
-- [ ] Add the access check, and apply it to comments.
-- [ ] Apply it to command labels.
-- [ ] Store the approved text, use it in all prompts, and handle later edits.
-- [ ] Require the marker and forbid commands in every prompt that allows comments, and
+- [x] Add the access check, and apply it to comments.
+- [x] Apply it to command labels.
+- [x] Store the approved text, use it in all prompts, and handle later edits.
+- [x] Require the marker and forbid commands in every prompt that allows comments, and
       in `skills/issue-worker` and `defaults/prompts/base-agents.md`.
-- [ ] Add the one function that saves and removes a worktree, and use it in
+- [x] Add the one function that saves and removes a worktree, and use it in
       `finishSlot`, `cleanupOrphans`, and the repair of damaged worktrees.
-- [ ] Add attempts, and limit pull requests to the current one.
-- [ ] Publish unfinished diffs as drafts, including existing PRs and failed runs.
+- [x] Add attempts, and limit pull requests to the current one.
+- [x] Publish unfinished diffs as drafts, including existing PRs and failed runs.
       Keep their heads unchanged if conversion fails, and make all existing
       landing paths reject drafts.
-- [ ] Check that no connected repository uses the deploy train, then remove it with its
-      settings and the rollback from Grafana alerts.
-- [ ] Update `docs/architecture.md` and `skills/dispatch-loop`.
+- [x] Check that no connected repository uses the deploy train, then remove it with its
+      settings and the rollback from Grafana alerts. This repository has no
+      deploy train. No instance is configured under `~/.fedor/`.
+- [x] Update `docs/architecture.md` and `skills/dispatch-loop`.
 
 ## Acceptance
 
-- [ ] A comment with `/land`, `/approve`, or free text from a person without write
+- [x] A comment with `/land`, `/approve`, or free text from a person without write
       access has no effect.
-- [ ] A remark from a person with write access on the pull request, including an
+- [x] A remark from a person with write access on the pull request, including an
       inline review comment, continues the same attempt and updates the same pull
       request. `/retry` is not required for that.
-- [ ] `go` set by a person with triage access does not start work.
-- [ ] A writer who is neither the installer nor the assignee can start an
+- [x] `go` set by a person with triage access does not start work.
+- [x] A writer who is neither the installer nor the assignee can start an
       otherwise eligible ticket.
-- [ ] A stranger's edit after `go` does not reach the agent, and work does not wait
+- [x] A stranger's edit after `go` does not reach the agent, and work does not wait
       because of it.
-- [ ] Reopening an issue starts nothing until the start rule is met.
-- [ ] Closing an issue while its agent works leaves no running agent, and all of its
+- [x] Reopening an issue starts nothing until the start rule is met.
+- [x] Closing an issue while its agent works leaves no running agent, and all of its
       changes are in a branch on GitHub.
-- [ ] With GitHub unreachable, closing an issue does not remove the worktree.
-- [ ] A squash-merged task leaves no branch or worktree. A commit added after the merge
+- [x] With GitHub unreachable, closing an issue does not remove the worktree.
+- [x] A squash-merged task leaves no branch or worktree. A commit added after the merge
       is kept.
-- [ ] A reopened issue with a merged pull request gets a new branch and worktree, and
+- [x] A reopened issue with a merged pull request gets a new branch and worktree, and
       ends with a second pull request.
-- [ ] A run stopped halfway with changes creates a draft; a repeat updates that
+- [x] A run stopped halfway with changes creates a draft; a repeat updates that
       draft, and a run with no publishable diff opens nothing.
-- [ ] A failed run cannot replace the head of a ready pull request with
+- [x] A failed run cannot replace the head of a ready pull request with
       unfinished changes before the PR is draft. If conversion fails,
       the ready head is untouched and the unfinished changes are preserved.
-- [ ] Nothing in the dispatcher deploys, or resets the operator's checkout.
+- [x] Nothing in the dispatcher deploys, or resets the operator's checkout.
 
 ## Progress
 
@@ -344,3 +357,97 @@ train.
   are unchanged. The operator accepted that an answer about write access
   is reused for a time set in the instance settings, and SW-I1 is stated
   with that bound. The plan stays approved.
+- 2026-12-25: Work started. GitHub answers recorded below. Access,
+  stored-text, attempt, draft, and worktree-retention rules have types and
+  unit tests. `internal/retain.Finish` is the one save-and-remove
+  function. The dispatcher loop does not exist yet, so comments, labels,
+  prompts, cleanup paths, and landing are not wired. Marker rules are in
+  the skills and base prompts. The previous deploy train is gone with the
+  JavaScript implementation; leftover template deploy settings were
+  removed. Connected consumer repositories were not inspected, because no
+  instance is running. Architecture and dispatch-loop describe the
+  retention rules.
+  Acceptance items stay open until the loop applies them.
+- 2026-12-25: Combined verification. Kernel rules remain unwired. The
+  plan stays in progress.
+- 2026-12-25: The loop now applies the access check, stored text, attempt
+  branches, draft publication, and `retain.Finish` on close, orphans, and
+  damaged worktrees. A draft never enters a landing path. The deploy-train
+  inspection of connected repositories is still open, because no installed
+  instance is running. Acceptance that needs a live GitHub repository stays
+  open. The plan stays in progress.
+- 2026-12-25: Combined verification. Drafts still never land. The
+  dispatcher still does not deploy. Live GitHub acceptance stays open.
+  The plan stays in progress.
+- 2026-12-25: Live GitHub answers on `hemantic/fedor-the-developer`:
+  `hemantic` is admin with push; `octocat` is read with no triage or
+  push. Issue 7 labeled event actor is `hemantic`. GraphQL
+  `userContentEdits` returned editor `hemantic`. The repository has only
+  GitHub default labels, not the nine dispatcher labels. `gh` is
+  authenticated as one account, so a stranger comment, a live close or
+  reopen through a running loop, and live draft publication were not
+  tried. This repository has no deploy train. `~/.fedor/` has leftover
+  worktrees and no `instance.json`. The plan stays in progress.
+
+  GitHub trial on `hemantic/fedor-the-developer`:
+  - `GET /repos/{owner}/{repo}/collaborators/{user}/permission` for
+    `hemantic` returned `permission: admin`, `role_name: admin`, and
+    `user.permissions.push: true`.
+  - The same request for `octocat` on this public repository returned
+    `permission: read`, `push: false`, `triage: false`. Write access is
+    not inferred from read.
+  - A missing user returned HTTP 404 `is not a user`.
+  - Issue 7 events and timeline both returned
+    `{event: labeled, actor: hemantic, label: enhancement}`.
+  - REST issue events did not include body edits. GraphQL
+    `userContentEdits` returned `editor.login`, `editedAt`, and the body
+    at that edit.
+- 2026-12-25: Combined verification of the third wave. Drafts still never
+  land. Live GitHub acceptance that needs a second account or a running
+  instance stays open. The plan stays in progress.
+- 2026-12-25: Live GitHub on `hemantic/fedor-the-developer`: `hemantic`
+  is admin with push. The repository still has only GitHub default
+  labels. `gh` is authenticated as one account. `~/.fedor/` has leftover
+  worktrees and no `instance.json`. A stranger comment, a live close or
+  reopen through a running loop, and live draft publication were not
+  tried. The plan stays in progress.
+- 2026-12-25: The loop that applied these rules was rewritten, because end
+  to end it did not publish, resume, or clean up. The acceptance cases now
+  have scenario tests over the built program or the loop.
+  Checked with fake GitHub and harness programs only. No instance was
+  connected to a live repository, and no real harness session was started.
+  A stranger's comment needs a second account. Acceptance items stay open
+  until a live trial. The plan stays in progress.
+- 2026-12-25: In the live trial on `hemantic/fedor-live-trial`, a pull request
+  remark from a writer continued the same attempt without `/retry`, and a
+  squash merge left no branch or worktree. Comments by a stranger, an issue
+  closed during work, and a reopened issue were not tried live.
+- 2026-12-25: Second live trial on `hemantic/fedor-live-trial` with Cursor
+  CLI. An issue closed while its agent waited in a command kept its
+  unfinished file in a branch on GitHub, and the worktree was removed. A
+  defect was found: the command that the agent had started kept running,
+  because the harness runs commands in process groups of their own. Stopping
+  now ends the whole process tree, and a second close during work left no
+  process. A reopened issue did not start without `go`. After `go` it got a
+  new attempt with its own branch, also when its first pull request had been
+  merged, and ended with a second pull request. A stranger's comment, a
+  stranger's edit, and an unreachable GitHub were not tried live.
+- 2026-12-25: Closed at the operator's request, with exceptions. Every
+  acceptance criterion was checked by a test. A defect found while checking:
+  a `go` label set by a person without write access also kept a writer's
+  `/go` from starting the task. It is fixed. These criteria were shown only
+  with stand-ins for GitHub, and not on a live repository:
+  - comments, `/land`, `/approve`, an edit, and a `go` label from a person
+    without write access, and a start by a writer other than the installer.
+    They need a second GitHub account;
+  - an issue closed while GitHub is unreachable;
+  - a commit added after a squash merge;
+  - an unfinished draft, its update by a repeat, and a refused conversion of
+    a ready pull request to a draft.
+- 2026-12-27: A review of the code found places that did not follow this plan,
+  and they are repaired. The stored text is the one at the start signal and not
+  at the claim, and a changed title is judged by who changed the title. A closed
+  task ends when a person added commits to its branch: those commits stay, and
+  the rest goes to a saved branch. A git that works nowhere on the machine
+  damages no worktree, and a question that GitHub did not take is sent again.
+  Checked by tests with stand-ins.

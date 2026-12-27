@@ -15,8 +15,9 @@ BIN := dist/fedor
 COVERPROFILE := coverage.out
 BASELINE := coverage.baseline
 E2E_PKG := ./e2e/
+VERSION_VAR := github.com/hemantic/fedor-the-developer/internal/cli.Version
 
-.PHONY: help fmt fmt-check lint test build cover cover-check e2e ci hooks check-tools
+.PHONY: help fmt fmt-check lint test build cover cover-check archives e2e ci hooks check-tools
 
 help:
 	@echo "Targets:"
@@ -27,6 +28,7 @@ help:
 	@echo "  make build       Build $(BIN)"
 	@echo "  make cover       Measure statement coverage"
 	@echo "  make cover-check Fail if statement coverage is below $(BASELINE)"
+	@echo "  make archives    Build the archives of a release; needs VERSION"
 	@echo "  make e2e         Build, then run end-to-end tests against $(BIN)"
 	@echo "  make ci          Format check, lint, build, unit tests, e2e, coverage"
 	@echo "  make hooks       Use the tracked pre-commit hook in this checkout"
@@ -69,6 +71,20 @@ cover-check: cover
 		} \
 		printf "statement coverage %s%% meets baseline %s%%\n", total, baseline; \
 	}'
+
+# The release workflow calls this with the number of the release.
+archives:
+	@test -n "$(VERSION)" || { echo "make archives needs VERSION, such as 1.4.0"; exit 2; }
+	rm -rf dist/release
+	mkdir -p dist/release
+	@set -e; for target in darwin/arm64 darwin/amd64 linux/arm64 linux/amd64; do \
+		os=$${target%/*}; arch=$${target#*/}; name=$$arch; \
+		if [ "$$arch" = amd64 ]; then name=x64; fi; \
+		CGO_ENABLED=0 GOOS=$$os GOARCH=$$arch $(GO) build -trimpath -ldflags "-s -w -X $(VERSION_VAR)=$(VERSION)" -o dist/release/fedor ./cmd/fedor; \
+		tar -czf "dist/release/fedor_$${os}_$$name.tar.gz" -C dist/release fedor -C "$(CURDIR)" LICENSE; \
+		rm dist/release/fedor; \
+	done
+	cp install.sh dist/release/install.sh
 
 e2e: build
 	FEDOR_BIN="$(CURDIR)/$(BIN)" $(GO) test -tags=e2e $(E2E_PKG)

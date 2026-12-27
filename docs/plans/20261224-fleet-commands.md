@@ -1,8 +1,8 @@
 ---
 title: Fleet commands
 summary: An operator or an agent can see every instance on the machine and turn claiming, services, and login start on or off for one instance or for all of them.
-status: approved
-updated: 2026-12-24
+status: in_progress
+updated: 2026-12-27
 part_of: 20261222-dispatcher-target-architecture.md
 requires:
   - 20261222-settings-layers-and-setup.md
@@ -27,6 +27,9 @@ The same action can target one instance or the whole machine. The
 commands follow the shared CLI rules.
 
 ## Current state
+
+Later on 2026-12-25, these commands were added to `dist/fedor`. The notes
+below are older.
 
 Checked on 2026-12-24 by reading the documents and the current CLI help.
 No command was run.
@@ -128,38 +131,38 @@ not add a separate command for either.
 
 ## Steps
 
-- [ ] Show running, claiming, login start, and sessions in
+- [x] Show running, claiming, login start, and sessions in
       `fedor status` and in its JSON.
-- [ ] Add `--instance` and `--all` to `fedor pause` and `fedor resume`.
-- [ ] Add `fedor start` and `fedor stop` for one instance and for `--all`.
-- [ ] Add `fedor enable` and `fedor disable`.
-- [ ] Keep live sessions across `fedor stop`, and reconcile them on
+- [x] Add `--instance` and `--all` to `fedor pause` and `fedor resume`.
+- [x] Add `fedor start` and `fedor stop` for one instance and for `--all`.
+- [x] Add `fedor enable` and `fedor disable`.
+- [x] Keep live sessions across `fedor stop`, and reconcile them on
       `fedor start`.
-- [ ] Require confirmation or `--yes` for `--all`.
-- [ ] List the commands in `docs/user/commands.md` and the related user
+- [x] Require confirmation or `--yes` for `--all`.
+- [x] List the commands in `docs/user/commands.md` and the related user
       pages.
-- [ ] Test one instance, `--all`, `--dry-run`, JSON, a paused start, and
+- [x] Test one instance, `--all`, `--dry-run`, JSON, a paused start, and
       `resume` on a stopped instance.
 
 ## Acceptance
 
-- [ ] `fedor status --json` names, for every instance, whether the
+- [x] `fedor status --json` names, for every instance, whether the
       service is running, whether claiming is on, whether it starts at
       login, and which sessions are running.
-- [ ] `fedor pause --all --yes --json` stops claiming on every instance
+- [x] `fedor pause --all --yes --json` stops claiming on every instance
       and leaves the services observing.
-- [ ] `fedor stop --instance <name> --json` stops that instance's
+- [x] `fedor stop --instance <name> --json` stops that instance's
       services and leaves a live session running.
-- [ ] `fedor start --instance <name>` starts a paused instance without
+- [x] `fedor start --instance <name>` starts a paused instance without
       turning claiming on.
-- [ ] `fedor resume` on a stopped instance changes nothing and names
+- [x] `fedor resume` on a stopped instance changes nothing and names
       `fedor start`.
 - [ ] `fedor disable --instance <name>` keeps the services from starting
       at login. `fedor enable` restores that.
-- [ ] `--all` without a terminal and without `--yes` changes nothing and
+- [x] `--all` without a terminal and without `--yes` changes nothing and
       exits 3.
-- [ ] `fedor help` lists `start`, `stop`, `enable`, and `disable`.
-- [ ] A person at a terminal can pause every instance from the prompts
+- [x] `fedor help` lists `start`, `stop`, `enable`, and `disable`.
+- [x] A person at a terminal can pause every instance from the prompts
       alone.
 
 ## Progress
@@ -172,3 +175,16 @@ not add a separate command for either.
   `--all` on those commands and on pause and resume. `fedor stop` leaves
   live agent sessions running. Collector on and off stays `fedor tune`.
   Work has not started.
+- 2026-12-25: Work started.
+  Its `requires` are not `done`. The operator asked on 2026-12-25 for a
+  program that matches the user documentation, so this was built before
+  them. The operator has not confirmed that order yet.
+  The commands were checked with a fake service manager. No launchd or
+  systemd service was installed on a real machine, so acceptance stays open.
+- 2026-12-26: `fedor status` also shows the labels, roles, and tasks of the
+  instances of the same repository, on other machines too. Every step is built.
+  Open: a check with a real service manager, which needs an installed instance.
+  The plan stays in progress.
+- 2026-12-27: Checked the acceptance items with a stand-in for the service
+  manager. The start at login needs a real one, see G15 in [gaps](../gaps.md).
+  The plan stays in progress for that item only.

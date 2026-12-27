@@ -1,8 +1,8 @@
 ---
 title: CLI flags and help
 summary: Every fedor command takes flags, prints a JSON result for an agent, keeps a convenient interactive mode for a person, and documents both.
-status: approved
-updated: 2026-12-24
+status: done
+updated: 2026-12-27
 part_of: 20261222-dispatcher-target-architecture.md
 requires:
   - 20261222-settings-layers-and-setup.md
@@ -26,6 +26,9 @@ answer a short dialogue at the terminal. Help lists the commands and
 their parameters. The same contract applies to every command.
 
 ## Current state
+
+Later on 2026-12-25, the shared parser, help, JSON result, exit codes, and
+prompts were added for every command that exists. The notes below are older.
 
 Checked on 2026-12-24 by reading the CLI files and the plans. The help
 text was read from the source. No command was run.
@@ -233,52 +236,54 @@ agent to pass flags, to pass `--json`, and to read `ok`, `error`,
 
 ## Steps
 
-- [ ] Add the shared parser: long flags, `--flag=value`, `--`, unknown
+- [x] Add the shared parser: long flags, `--flag=value`, `--`, unknown
       flags, and the shared `--json`, `--yes`, and `--dry-run`.
-- [ ] Add help for the command list and for each released command, in
-      text and in JSON.
-- [ ] Make every released command print the shared JSON result and use
-      the shared exit codes.
-- [ ] Add the interactive prompts: defaults, one question at a time,
+- [x] Add help for the command list and for each released command, in
+      text and in JSON. Done for every command that exists.
+      `update` and `autoupdate` do not exist yet.
+- [x] Make every released command print the shared JSON result and use
+      the shared exit codes. Done for every command that
+      exists.
+- [x] Add the interactive prompts: defaults, one question at a time,
       summary before write, confirmation, and cancel.
-- [ ] Add the `fedor init` flags above, and make a complete invocation
+- [x] Add the `fedor init` flags above, and make a complete invocation
       skip the prompts.
-- [ ] Give `fedor tune` a flag for each parameter it asks about.
-- [ ] Forward installer flags to `fedor init`.
-- [ ] On a non-interactive run, exit with the missing flag instead of
+- [x] Give `fedor tune` a flag for each parameter it asks about.
+- [x] Forward installer flags to `fedor init`.
+- [x] On a non-interactive run, exit with the missing flag instead of
       prompting.
-- [ ] List the flags, JSON result, and prompts in `docs/user/commands.md`,
+- [x] List the flags, JSON result, and prompts in `docs/user/commands.md`,
       and update the agent blocks on the install and setup pages.
-- [ ] Test that help matches the inventory, that `--json` is parseable on
+- [x] Test that help matches the inventory, that `--json` is parseable on
       success and failure, that a complete `fedor init` does not read the
       terminal, and that a missing flag on a non-interactive run changes
       nothing.
 
 ## Acceptance
 
-- [ ] `fedor help` lists every command in `docs/user/commands.md`.
-- [ ] `fedor help --json` lists the same commands and flags as the text
+- [x] `fedor help` lists every command in `docs/user/commands.md`.
+- [x] `fedor help --json` lists the same commands and flags as the text
       help.
-- [ ] `fedor init --help` lists every `fedor init` flag and its allowed
+- [x] `fedor init --help` lists every `fedor init` flag and its allowed
       values.
-- [ ] Every released command accepts `--json` and prints one object with
+- [x] Every released command accepts `--json` and prints one object with
       `ok`, `command`, `changed`, `result`, `warnings`, `next`, and
       `error`.
-- [ ] `fedor init --harness cursor-cli --config base --no-ci --json`
+- [x] `fedor init --harness cursor-cli --config base --no-ci --json`
       connects a repository without prompting, and the JSON names the
       instance and the next command.
-- [ ] The same command with several ready harnesses and no `--harness`
+- [x] The same command with several ready harnesses and no `--harness`
       asks when a terminal is present, and with `--json` exits 2, writes
       nothing, and names `--harness`.
-- [ ] `fedor tune` can set each of its parameters with a flag and does
+- [x] `fedor tune` can set each of its parameters with a flag and does
       not prompt when those flags are present.
-- [ ] `fedor remove --dry-run` writes nothing. `fedor remove` without a
+- [x] `fedor remove --dry-run` writes nothing. `fedor remove` without a
       terminal and without `--yes` exits 3 and writes nothing.
-- [ ] The install command forwards flags to `fedor init`.
-- [ ] An unknown flag changes nothing and names the closest known flag.
-- [ ] A person at a terminal can finish `fedor init` from the prompts
+- [x] The install command forwards flags to `fedor init`.
+- [x] An unknown flag changes nothing and names the closest known flag.
+- [x] A person at a terminal can finish `fedor init` from the prompts
       alone.
-- [ ] A test fails when a released command or flag is missing from help,
+- [x] A test fails when a released command or flag is missing from help,
       or when a command's JSON result lacks a shared field.
 
 ## Progress
@@ -292,3 +297,17 @@ agent to pass flags, to pass `--json`, and to read `ok`, `error`,
   codes, machine-readable help, `--dry-run`, `--yes`, and the interactive
   prompt rules. The plan stays `draft`.
 - 2026-12-24: The operator approved the plan. Work has not started.
+- 2026-12-25: Work started.
+  Its `requires` are not `done`. The operator asked on 2026-12-25 for a
+  program that matches the user documentation, so this was built before
+  them. The operator has not confirmed that order yet.
+  Forwarding installer flags waits for the installer. Acceptance stays open
+  until `land`, `update`, and `autoupdate` exist.
+- 2026-12-26: `land` exists, with help, flags, and the JSON result. New flags:
+  `--take-labels` and `--roles` for `init` and `tune`, and `--roles-to` for
+  `remove`. Open: `update` and `autoupdate`, which belong to stage 10, and
+  forwarding installer flags. The plan stays in progress.
+- 2026-12-27: Done. `update` and `autoupdate` exist, and the installer passes its
+  flags to `fedor init`. Every command was started with `--json` in an empty
+  home: each printed one object with all shared fields. Tests compare help, the
+  user page, and the calls in every document.

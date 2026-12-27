@@ -1,8 +1,8 @@
 ---
 title: fedor init
 summary: After Fedor is installed, fedor init connects a repository: it checks gh, harness, and the checkout, warns about running dispatchers, adopts existing SDLC and CI, and lets the person refuse a new configuration.
-status: approved
-updated: 2026-12-25
+status: done
+updated: 2026-12-27
 part_of: 20261222-dispatcher-target-architecture.md
 requires:
   - 20261222-settings-layers-and-setup.md
@@ -33,6 +33,9 @@ one, and otherwise offers to create it. An agent given the setup page can
 do the same work.
 
 ## Current state
+
+Later on 2026-12-25, `fedor init` was added to `dist/fedor`. The notes below
+are older.
 
 Checked on 2026-12-24 by reading the documents and the current checkout.
 Nothing was run.
@@ -131,6 +134,12 @@ running on this machine.
 The warning names the instances it found. It does not stop a first
 connection of a repository that has no instance yet.
 
+A service of the earlier dispatcher program has no instance. `fedor init`
+finds it by its service unit. When a loaded one serves this repository, the
+command stops before it creates anything and prints how to stop that
+service, because both would take the same tickets. A loaded one that serves
+another repository joins the warning. A stopped one does not matter.
+
 ### SDLC configuration
 
 `fedor init` then reads the checkout and the GitHub repository: `SDLC.md`,
@@ -221,56 +230,56 @@ The page also contains an instruction block for an agent:
 
 ## Steps
 
-- [ ] Add `fedor init` to the released CLI, scoped to the working
+- [x] Add `fedor init` to the released CLI, scoped to the working
       directory's GitHub checkout.
-- [ ] Add the required checks for checkout, `gh`, and harness, with the
+- [x] Add the required checks for checkout, `gh`, and harness, with the
       same selection rules as install.
-- [ ] Detect running dispatchers, warn, and send parameter changes to
+- [x] Detect running dispatchers, warn, and send parameter changes to
       `fedor tune`.
-- [ ] Implement the three SDLC outcomes: take a ready configuration,
+- [x] Implement the three SDLC outcomes: take a ready configuration,
       offer to create one from the repository, or offer the base process.
-- [ ] Record a refusal and stop without writing declined files.
-- [ ] Detect existing CI and adopt it; leave the CI block off when CI is
+- [x] Record a refusal and stop without writing declined files.
+- [x] Detect existing CI and adopt it; leave the CI block off when CI is
       absent.
-- [ ] Make the one-command installer call `fedor init` after installing
+- [x] Make the one-command installer call `fedor init` after installing
       Fedor from an application checkout.
-- [ ] Write the person and agent instructions on `docs/user/setup.md`,
+- [x] Write the person and agent instructions on `docs/user/setup.md`,
       and add `fedor init` to the command inventory.
-- [ ] Add `--harness`, `--config`, `--ci`, and `--no-ci`, and skip the
+- [x] Add `--harness`, `--config`, `--ci`, and `--no-ci`, and skip the
       matching prompt when the flag is present.
-- [ ] Add tests for the checks, the warning, the three SDLC outcomes, a
+- [x] Add tests for the checks, the warning, the three SDLC outcomes, a
       refusal, CI present, CI absent, a second run against an existing
       instance, and a non-interactive run with those flags.
 
 ## Acceptance
 
-- [ ] With Fedor already installed, `fedor init` from an application
+- [x] With Fedor already installed, `fedor init` from an application
       checkout starts connecting that repository.
-- [ ] Without `gh`, without write access, or without a ready harness,
+- [x] Without `gh`, without write access, or without a ready harness,
       `fedor init` stops and says what to set up first.
-- [ ] With one ready harness, `fedor init` uses it and does not ask. With
+- [x] With one ready harness, `fedor init` uses it and does not ask. With
       several, it asks, or uses `--harness` without asking. With none, it
       stops.
-- [ ] `fedor init --harness <name> --config <choice> --ci` or `--no-ci`
+- [x] `fedor init --harness <name> --config <choice> --ci` or `--no-ci`
       finishes without a prompt. Without those flags, a non-interactive
       run changes nothing and names the missing flag.
-- [ ] If this repository already has a running dispatcher, `fedor init`
+- [x] If this repository already has a running dispatcher, `fedor init`
       warns, changes no parameters, and names `fedor tune`.
-- [ ] If other dispatchers are running, `fedor init` warns and can still
+- [x] If other dispatchers are running, `fedor init` warns and can still
       connect a repository that has no instance yet.
-- [ ] A repository with a ready `SDLC.md` and `.fedor/` keeps that
+- [x] A repository with a ready `SDLC.md` and `.fedor/` keeps that
       configuration.
-- [ ] A repository that is already set up well, but has no Fedor
+- [x] A repository that is already set up well, but has no Fedor
       configuration, is offered a configuration based on what it already
       has.
-- [ ] A repository with neither is offered the base process.
-- [ ] The person can refuse the offered configuration, and declined files
+- [x] A repository with neither is offered the base process.
+- [x] The person can refuse the offered configuration, and declined files
       are not written.
-- [ ] If the repository already has CI, `fedor init` turns the CI block on
+- [x] If the repository already has CI, `fedor init` turns the CI block on
       and maps that CI. If it has no CI, the CI block stays off.
-- [ ] An agent given the setup page address can run `fedor init --json`
+- [x] An agent given the setup page address can run `fedor init --json`
       and finish after the person answers its questions.
-- [ ] A person at a terminal can finish `fedor init` from the prompts
+- [x] A person at a terminal can finish `fedor init` from the prompts
       alone.
 
 ## Progress
@@ -289,3 +298,32 @@ The page also contains an instruction block for an agent:
   chooses the minimal path. Work has not started.
 - 2026-12-25: Cursor SDK is no longer a harness, so the exception for it is
   removed. The plan stays approved.
+- 2026-12-25: Work started.
+  Its `requires` are not `done`. The operator asked on 2026-12-25 for a
+  program that matches the user documentation, so this was built before
+  them. The operator has not confirmed that order yet.
+  Checked with fake GitHub and harness programs only. No instance was
+  connected to a live repository, and no real harness session was started.
+  When a repository has several CI jobs, `fedor init` picks one by name and
+  warns. The installer step stays open.
+- 2026-12-25: `fedor init --harness cursor-cli --config base --ci --json`
+  connected a live repository without a prompt. See the trial in
+  [Settings layers and service setup](20261222-settings-layers-and-setup.md).
+- 2026-12-25: `--config ready` was tried on the same repository and wrote
+  nothing to it. The result said `ci: false` although the repository's own
+  file turns CI on. It now reports that file, and warns when `--ci` or
+  `--no-ci` contradicts it.
+- 2026-12-26: A rehearsal on `lampa-classes` found three defects, now fixed.
+  The command did not see a service of the earlier program. `--dry-run`
+  fetched the base branch into the checkout; it now reads the files from
+  GitHub. The message for `--ci` without CI told to pass `--ci`; it now names
+  `--no-ci`. Checked by tests, not repeated on that repository.
+- 2026-12-26: `fedor init` can add another instance to a repository that has
+  one: in a terminal it asks, otherwise it needs `--take-labels` or `--roles`.
+  Tried on a live repository. The behavior belongs to
+  [Owned claims](20261223-owned-claims.md). The installer step waits for
+  [One-command install](20261224-one-command-install.md). The plan stays in
+  progress.
+- 2026-12-27: Done. The installer calls `fedor init` in an application checkout,
+  checked end to end with a stand-in for the release. Not tried: a person or an
+  agent who has only the address of the setup page.

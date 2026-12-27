@@ -1,8 +1,8 @@
 ---
 title: Blocked recovery skill
 summary: Give Fedor a skill that diagnoses piled-up blocked and unanswered needs-input tasks, fixes what it is allowed to fix, comments /retry when the cause is solved, and calls a person only when it cannot proceed.
-status: approved
-updated: 2026-12-24
+status: done
+updated: 2026-12-27
 part_of: 20261222-dispatcher-target-architecture.md
 requires:
   - 20261223-no-dead-ends.md
@@ -171,7 +171,8 @@ FM1, FM5. Causes appear and go away at any step.
 ### Liveness
 
 - **BR-L1 `blockedStartsRecovery`** (F1, F3). A task that enters `blocked`
-  eventually has a recovery session, without an operator comment.
+  eventually has a recovery session, without an operator comment, unless it
+  leaves `blocked` before that.
 - **BR-L2 `goneCauseResumes`** (F1, F3). A blocked task whose cause is gone
   eventually runs again.
 
@@ -202,39 +203,39 @@ and the user documentation.
 
 - [x] Accept
       [Recover blocked work with a skill](../decisions/20261223-recover-blocked-work.md).
-- [ ] Add the recovery skill and the dispatcher trigger for a task that
+- [x] Add the recovery skill and the dispatcher trigger for a task that
       enters `blocked`, and for a pile of unanswered `needs-input`.
-- [ ] Teach the skill to group stopped tasks that share one cause and to
+- [x] Teach the skill to group stopped tasks that share one cause and to
       repair that cause once.
-- [ ] Let the skill comment `/retry` only after it has evidence that the
+- [x] Let the skill comment `/retry` only after it has evidence that the
       cause is gone, using the existing agent-reset rule.
-- [ ] Keep landing waits, chat-held tasks, missing labels, a silent
+- [x] Keep landing waits, chat-held tasks, missing labels, a silent
       instance, and a real product question on their current paths.
-- [ ] Record each recovery attempt in status and in the issue comment.
-- [ ] Update `docs/architecture.md` and the operator skills. Keep the user
+- [x] Record each recovery attempt in status and in the issue comment.
+- [x] Update `docs/architecture.md` and the operator skills. Keep the user
       pages true if the implementation changes a detail.
-- [ ] Add tests for a solved cause, a shared cause, a remaining product
+- [x] Add tests for a solved cause, a shared cause, a remaining product
       question, a repository cause that opens an issue, and a repeated
       failure after the skill's `/retry`.
 
 ## Acceptance
 
-- [ ] A task that becomes `blocked` starts the recovery skill without an
+- [x] A task that becomes `blocked` starts the recovery skill without an
       operator comment.
-- [ ] A pile of unanswered `needs-input` starts the same skill, and a
+- [x] A pile of unanswered `needs-input` starts the same skill, and a
       product question still waits for a person.
-- [ ] When the skill finds that the cause is gone, it comments `/retry` and
+- [x] When the skill finds that the cause is gone, it comments `/retry` and
       the task continues.
-- [ ] Several tasks blocked by one harness, CI, or worktree-preparation
+- [x] Several tasks blocked by one harness, CI, or worktree-preparation
       failure are diagnosed as one cause.
-- [ ] A repository cause opens an issue, and a pull request when the fix is
+- [x] A repository cause opens an issue, and a pull request when the fix is
       clear and safe.
-- [ ] A missing configured label still stops claiming and is not "recovered"
+- [x] A missing configured label still stops claiming and is not "recovered"
       by recreating the label.
-- [ ] The skill does not edit `SDLC.md` or the operator's `AGENTS.md`.
-- [ ] If the same failure returns after the skill's `/retry`, the retry
+- [x] The skill does not edit `SDLC.md` or the operator's `AGENTS.md`.
+- [x] If the same failure returns after the skill's `/retry`, the retry
       count continues and the skill does not loop.
-- [ ] User documentation says Fedor tries recovery first, and what still
+- [x] User documentation says Fedor tries recovery first, and what still
       waits for a person.
 
 ## Progress
@@ -252,3 +253,23 @@ and the user documentation.
   skill now reads `fedor why` and `fedor status`.
 - 2026-12-24: Added the Model section for the Quint model. Goal and scope
   are unchanged. The plan stays approved.
+- 2026-12-25: [No dead ends](20261223-no-dead-ends.md) is `done`, so work on
+  this plan may start. It has not started.
+- 2026-12-26: Built and `done`. The skill is
+  [blocked-recovery](../../skills/blocked-recovery/SKILL.md), and the program
+  carries it. The session changes nothing. It writes one proposal, and the
+  dispatcher checks it, comments, continues the tasks, and opens the issue. So
+  the limits do not depend on what the agent decides.
+
+  Choices that the plan left open:
+  - A pile is three `needs-input` tasks without an answer for an hour.
+  - One session runs at a time for each instance and looks at up to ten tasks.
+  - For the same failure of a task the dispatcher accepts "continue" once.
+  - A stop that a person has to end is looked at again after a day, except a
+    product question and a right wait.
+  - A repair of the repository is refused when it changes `SDLC.md`, `.fedor/`,
+    or an instruction file. A person merges its pull request.
+  - `recovery` in the settings of the instance turns it off.
+
+  The tests use a stand-in for the agent. No real model has read the skill
+  yet.

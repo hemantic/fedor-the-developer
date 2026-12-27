@@ -1,8 +1,8 @@
 ---
 title: CLI harness adapters
 summary: Put every harness behind one real adapter interface, and add Claude Code and Codex as harnesses that run through their own CLIs.
-status: approved
-updated: 2026-12-25
+status: in_progress
+updated: 2026-12-26
 part_of: 20261222-dispatcher-target-architecture.md
 requires:
   - 20261222-settings-layers-and-setup.md
@@ -100,30 +100,30 @@ not the adapter.
 
 - [ ] Try both CLIs in a test repository: start, continue, cancel, denied
       permission, expired login, and usage limit. Record the real events.
-- [ ] Define the interface and shared tests, and move `cursor-cli` behind it.
-- [ ] Move `bb`, and remove checks of the adapter kind from the
+- [x] Define the interface and shared tests, and move `cursor-cli` behind it.
+- [x] Move `bb`, and remove checks of the adapter kind from the
       slot logic.
-- [ ] Add the Claude Code adapter.
-- [ ] Add the Codex adapter.
-- [ ] Run the reviewer through an adapter. Report a review that could not run to
+- [x] Add the Claude Code adapter.
+- [x] Add the Codex adapter.
+- [x] Run the reviewer through an adapter. Report a review that could not run to
       the operator instead of only writing an event.
-- [ ] Add both harnesses to `fedor tune check`, the setup skill, and the docs.
+- [x] Add both harnesses to `fedor tune check`, the setup skill, and the docs.
 
 ## Acceptance
 
 - [ ] With only Claude Code, and with only Codex, a ticket becomes a pull request,
       and a follow-up comment continues the same work.
-- [ ] Cancelling a task leaves no running process.
-- [ ] A new dispatcher process can identify a live or finished run from its
+- [x] Cancelling a task leaves no running process.
+- [x] A new dispatcher process can identify a live or finished run from its
       saved handle. Unknown status never triggers a second writer in the same
       worktree.
-- [ ] No session has full access unless the operator chose it.
-- [ ] An expired login or a usage limit is reported as such, and does not spend the
+- [x] No session has full access unless the operator chose it.
+- [x] An expired login or a usage limit is reported as such, and does not spend the
       task's retries.
-- [ ] Tasks with `cursor-cli` and `bb` work as before.
-- [ ] With every adapter, a CI fix starts a side session, and the slot agent
+- [x] Tasks with `cursor-cli` and `bb` work as before.
+- [x] With every adapter, a CI fix starts a side session, and the slot agent
       can read the primary session's text through the internal slot tool.
-- [ ] No code outside the adapters checks the kind of harness.
+- [x] No code outside the adapters checks the kind of harness.
 
 ## Progress
 
@@ -144,3 +144,20 @@ not the adapter.
   catalog. The plan stays approved.
 - 2026-12-25: The operator dropped Cursor SDK. Cursor is reached through
   Cursor CLI only. The plan stays approved.
+- 2026-12-26: Built. Every adapter passes one shared set of tests with a fake
+  program: start, continue, cancel, login, limit, trial run, and a task from
+  ticket to a comment with a side session for CI. `fedor init` and `fedor tune`
+  run the trial. Work on the reviewer uses the same adapters, and a reviewer
+  that could not run is in `fedor status`.
+- 2026-12-26: Real events of Claude Code 2.1.332: `system` with `session_id`,
+  `assistant`, `rate_limit_event`, and `result`. A run without a login ends with
+  exit code 1 and "Not logged in · Please run /login". An unknown session ends
+  with "No conversation found with session ID". A denied permission does not fail
+  the run and is listed in `permission_denials`. A cancelled run ends with 143 and
+  leaves no process. Codex 0.172.0 without a login: `thread.started`, repeated
+  "Reconnecting", then `turn.failed` with 401.
+- 2026-12-26: Two items stay open. Codex has no login on this machine, BB is not
+  installed, and no real usage limit was reached
+  ([G2, G3, and G4](../gaps.md)).
+- 2026-12-26: The trial run of the finished adapters passed with the real
+  Cursor CLI and the real Claude Code.

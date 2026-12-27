@@ -1,8 +1,8 @@
 ---
 title: Prometheus metrics
 summary: Each instance writes a Prometheus text file of its agent work, the machine keeps one directory of those files, and the operator collects them.
-status: approved
-updated: 2026-12-24
+status: done
+updated: 2026-12-26
 part_of: 20261222-dispatcher-target-architecture.md
 requires:
   - 20261222-settings-layers-and-setup.md
@@ -94,7 +94,7 @@ is for the operator's monitoring system.
 | `owner`    | Who holds the slot: `sdk` when the dispatcher holds it, `chat` when the task was handed to a person                                                                                         |
 | `gate`     | Last observed CI gate of the slot: `absent`, `pending`, `failed`, `green`, or `unknown`                                                                                                     |
 | `class`    | CI failure class: `own`, `inherited`, `infra`, or `none` when the slot is waiting and no class is known                                                                                     |
-| `prompt`   | Kind of harness session: `plan`, `plan-revision`, `implement`, `resume`, `follow-up`, `fix-ci`, `fix-conflict`, `conflict`, `fix-prepush`, `release`, or `unknown`                          |
+| `prompt`   | Kind of harness session: `plan`, `plan-revision`, `implement`, `review`, `resume`, `follow-up`, `fix-ci`, `fix-conflict`, `conflict`, `fix-prepush`, `release`, or `unknown`                |
 | `stage`    | Stage of a finished harness session, usually the same kind as `prompt`                                                                                                                      |
 | `model`    | Model name reported for that session, or `unknown`                                                                                                                                          |
 | `kind`     | For tokens: `input` or `output`. For self-heal launches: `agent` or `playbook`                                                                                                              |
@@ -124,12 +124,12 @@ no estimate.
 
 ### Pauses and GitHub
 
-| Metric                   | Type  | Labels     | Meaning                                                                                                       |
-| ------------------------ | ----- | ---------- | ------------------------------------------------------------------------------------------------------------- |
-| `dispatch_rate_limited`  | gauge | `instance` | `1` while a GitHub rate limit pauses ticks, otherwise `0`                                                     |
-| `dispatch_sdk_paused`    | gauge | `instance` | `1` while new harness starts are paused after repeated infrastructure failures, otherwise `0`. The name stays |
-| `dispatch_main_guard`    | gauge | `instance` | `1` while the merge-queue guard of the base branch pauses claiming, otherwise `0`                             |
-| `dispatch_graphql_nodes` | gauge | `instance` | Estimated GitHub GraphQL cost of the last tick fetch. Absent when the tick has no estimate                    |
+| Metric                   | Type  | Labels     | Meaning                                                                                                        |
+| ------------------------ | ----- | ---------- | -------------------------------------------------------------------------------------------------------------- |
+| `dispatch_rate_limited`  | gauge | `instance` | `1` while a GitHub rate limit pauses ticks, otherwise `0`                                                      |
+| `dispatch_sdk_paused`    | gauge | `instance` | `1` while new harness starts are paused after repeated infrastructure failures, otherwise `0`. The name stays  |
+| `dispatch_main_guard`    | gauge | `instance` | `1` while the merge queue waits for the checks of the base branch, otherwise `0`                               |
+| `dispatch_graphql_nodes` | gauge | `instance` | Estimated GitHub GraphQL cost of the last tick: the number of requests, each of which costs at least one point |
 
 ### Work in the instance
 
@@ -158,7 +158,7 @@ occupy a place: `provisioning`, `plan`, `implement`, `publishing`, and
 | ------------------------------ | ------- | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `dispatch_awaiting_ci_seconds` | gauge   | `instance`, `issue`, `gate`, `class` | Seconds the slot of that issue has been waiting on CI                                                                                                              |
 | `dispatch_ci_class_total`      | counter | `instance`, `class`                  | CI failures by class: `own` when the change itself failed, `inherited` when the base branch already failed the same way, `infra` when the check environment failed |
-| `dispatch_ci_watchdog_total`   | counter | `instance`                           | Times the instance re-pushed a branch because CI stayed silent past the watchdog interval                                                                          |
+| `dispatch_ci_watchdog_total`   | counter | `instance`                           | Times the instance started CI again because it stayed silent past the watchdog interval                                                                            |
 
 ### Merge queue
 
@@ -186,27 +186,27 @@ of tasks the instance has seen. The other metrics stay at instance level.
 
 ## Steps
 
-- [ ] Write the Prometheus file under the instance directory, with the
+- [x] Write the Prometheus file under the instance directory, with the
       catalog above and the `instance` label on every series.
-- [ ] Copy the same text to the machine metrics directory.
-- [ ] Keep a metrics write failure from failing a tick.
-- [ ] Keep `docs/user/metrics.md` equal to this catalog.
-- [ ] Check that two instances produce two files and that each series
+- [x] Copy the same text to the machine metrics directory.
+- [x] Keep a metrics write failure from failing a tick.
+- [x] Keep `docs/user/metrics.md` equal to this catalog.
+- [x] Check that two instances produce two files and that each series
       names its instance.
 
 ## Acceptance
 
-- [ ] An instance writes `~/.fedor/<instance>/metrics/current.prom`.
-- [ ] `~/.fedor/machine/metrics/<instance>.prom` has the same text.
-- [ ] Every series has an `instance` label.
-- [ ] The file contains every metric in the catalog, with the documented
+- [x] An instance writes `~/.fedor/<instance>/metrics/current.prom`.
+- [x] `~/.fedor/machine/metrics/<instance>.prom` has the same text.
+- [x] Every series has an `instance` label.
+- [x] The file contains every metric in the catalog, with the documented
       type, labels, and meaning.
-- [ ] `docs/user/metrics.md` names the paths, the collector, and the same
+- [x] `docs/user/metrics.md` names the paths, the collector, and the same
       catalog.
-- [ ] The page says Fedor does not run Prometheus or ship a dashboard.
-- [ ] A metrics write failure does not fail the tick.
-- [ ] Grafana Ingress still reads alerts and does not write this file.
-- [ ] Secrets and ticket text are absent from the file.
+- [x] The page says Fedor does not run Prometheus or ship a dashboard.
+- [x] A metrics write failure does not fail the tick.
+- [x] Grafana Ingress still reads alerts and does not write this file.
+- [x] Secrets and ticket text are absent from the file.
 
 ## Progress
 
@@ -221,3 +221,20 @@ of tasks the instance has seen. The other metrics stay at instance level.
 - 2026-12-24: The operator approved the plan. Work has not started.
   [Settings layers and setup](20261222-settings-layers-and-setup.md) is
   not `done` yet.
+- 2026-12-26: [Settings layers and setup](20261222-settings-layers-and-setup.md)
+  is `done`, so work on this plan may start. It has not started.
+- 2026-12-26: Built and `done`. The file and its copy are written after every
+  tick, also after a failed one. A test compares the catalog of the program
+  with the user page, names, types, and labels. Two instances of one machine
+  write two files, and a write that fails is only logged.
+
+  Four meanings changed with the dispatcher that this describes. The guard of
+  the base branch holds the merge queue, not claiming. Silent CI is started
+  again, not pushed again. The GraphQL cost is a count of requests. A separate
+  review session is the kind `review`; while it runs, its task counts as in
+  flight. Some label values never appear, because the new dispatcher has no
+  such state: `awaiting_series`, `playbook`, `conflict`, `release`,
+  `vendor-infra-failed`, and the steps `status-comment` and `block`.
+
+  Token counts were read from the documented fields of the harnesses, not
+  from a paid run of each.

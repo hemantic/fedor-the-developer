@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -41,3 +42,62 @@ jobs:
 
       - name: Run quality gates
         run: make ci
+
+  quint:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Set up Java for the model checker
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Typecheck and test Quint modules
+        run: |
+          set -euo pipefail
+          QUINT="npx --yes @informalsystems/quint@0.35.1"
+          for module in spec/quint/*.qnt spec/quint/tests/*.qnt; do
+            $QUINT typecheck "$module"
+          done
+          for module in spec/quint/tests/*_test.qnt; do
+            $QUINT test "$module"
+          done
+
+      # Every trace of three steps. The other modules need many minutes.
+      - name: Check invariants of the small modules
+        run: |
+          set -euo pipefail
+          for module in policy safety machine recovery update landing claims; do
+            npx --yes @informalsystems/quint@0.35.1 verify --main="${module}Main" --invariant=allInvariants --max-steps=3 "spec/quint/$module.qnt"
+          done
+
+      # All states of small bounds. TLC needs a few minutes for `policy`.
+      - name: Check liveness
+        run: |
+          set -euo pipefail
+          live() {
+            main=$1 step=$2
+            shift 2
+            for property in "$@"; do
+              npx --yes @informalsystems/quint@0.35.1 verify --backend tlc --main="${main}_live" --init=liveInit --step="$step" --temporal="$property" "${main}_live.qnt"
+            done
+          }
+          cd spec/quint/tests
+          live policy liveStep labelsBackResume validPairActivates
+          live safety liveStep closedWorkReachesGitHub
+          live retry liveStep noDeadEnd baseRepairResumes publishingDoesNotStall
+          live claims claimStep readyTicketClaimed silentTasksMarked
+          live claims writeStep handoverResolves
+          live choosing liveStep freeTicketTaken unblockedTicketTaken passCompletes
+          live machine liveStep noStarvation fileRebuilt
+          live landing liveStep queueNeverStuck personMergeCompletes uncertainMergeResolves
+          live update liveStep transactionEnds releaseArrives
+          live recovery liveStep blockedStartsRecovery goneCauseResumes

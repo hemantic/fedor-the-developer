@@ -1,8 +1,8 @@
 ---
 title: Clean boundaries
 summary: The dispatcher works with any stack through the repository's commands and CI, and collects outside problems through the harness.
-status: approved
-updated: 2026-12-24
+status: done
+updated: 2026-12-26
 part_of: 20261222-dispatcher-target-architecture.md
 requires:
   - 20261222-settings-layers-and-setup.md
@@ -203,65 +203,66 @@ an agent session. While that issue is open, it opens no other.
 
 ## Steps
 
+- [x] Make the collectors use the configured labels and base branch.
 - [ ] Try a session that reads Sentry, Grafana, and Aikido without a person, in each
       harness that is available. Record what an expired login looks like, and what one
       check costs.
-- [ ] Remove consumer-stack package checks, formatters, and setup commands from
+- [x] Remove consumer-stack package checks, formatters, and setup commands from
       publishing, the queue, prompts, and messages. Run the preparation again after a
       merge of the base branch.
-- [ ] Remove stack-specific matching and consume the shared CI diagnosis.
-- [ ] Remove the dispatcher-owned dev server, ports, the App URL, and the
+- [x] Remove stack-specific matching and consume the shared CI diagnosis.
+- [x] Remove the dispatcher-owned dev server, ports, the App URL, and the
       related project commands. Stop only processes that the dispatcher started.
-- [ ] Take the lists of the ship gate from the settings, and move the gate to the
+- [x] Take the lists of the ship gate from the settings, and move the gate to the
       dispatcher's service.
 - [ ] Write the existing commands and lists of connected repositories into their
       `.fedor/`, before the built-in ones are removed.
-- [ ] Add a test that fails when code, prompts, or defaults of the dispatcher name a tool.
-- [ ] Read sources through harness sessions, and remove direct MCP clients and
+- [x] Add a test that fails when code, prompts, or defaults of the dispatcher name a tool.
+- [x] Read sources through harness sessions, and remove direct MCP clients and
       REST access from the dispatcher.
-- [ ] Add `start` for each source, and the rules for closed issues.
+- [x] Add `start` for each source, and the rules for closed issues.
 - [ ] Add `noise` for each source. Write today's Sentry patterns into the
       `.fedor/ingress.json` of connected repositories, then remove them from the code.
-- [ ] Replace the quality collector with the source for the base branch.
-- [ ] Install the collectors' service on Linux and register its pending
+- [x] Replace the quality collector with the source for the base branch.
+- [x] Install the collectors' service on Linux and register its pending
       writes and pause state for shared service management.
-- [ ] Turn improvements of a project's process into issues.
-- [ ] Remove the unused GitHub adapter.
+- [x] Turn improvements of a project's process into issues.
+- [x] Remove the unused GitHub adapter.
 - [ ] Check in setup that the harness reaches each chosen source, and ask about automatic
       start.
-- [ ] Update `AGENTS.md`, `README.md`, `docs/architecture.md`, `docs/configuration.md`,
-      and `skills/intake-loop`.
+- [x] Update `AGENTS.md`, `README.md`, `docs/architecture.md`, `docs/configuration.md`,
+      and `skills/ingress-loop`.
 
 ## Acceptance
 
-- [ ] A repository in any language takes a ticket to a landed pull request
+- [x] A repository in any language takes a ticket to a landed pull request
       through settings alone.
-- [ ] A connected repository of any stack works with its tools named only in
+- [x] A connected repository of any stack works with its tools named only in
       its own files.
-- [ ] A shared check failing on multiple candidates is not classified from
+- [x] A shared check failing on multiple candidates is not classified from
       a check name or a stack-specific log phrase.
-- [ ] `landing.mode: auto` without lists of paths lands nothing and is reported.
+- [x] `landing.mode: auto` without lists of paths lands nothing and is reported.
 - [ ] Each source works with a harness other than Cursor.
-- [ ] A new Sentry issue becomes a GitHub issue that starts nothing. With `start: auto` it
+- [x] A new Sentry issue becomes a GitHub issue that starts nothing. With `start: auto` it
       is taken without a person.
-- [ ] With no repository override, Sentry uses `https://sentry.io` and `minEvents` 1,
+- [x] With no repository override, Sentry uses `https://sentry.io` and `minEvents` 1,
       Aikido uses `critical` and `high`, each source starts `manual`, and a check
       runs one hour after the last one.
-- [ ] A Sentry issue below the threshold gets its GitHub issue after it passes the
+- [x] A Sentry issue below the threshold gets its GitHub issue after it passes the
       threshold.
-- [ ] An expired source login leads to one issue with `needs-input` when the
+- [x] An expired source login leads to one issue with `needs-input` when the
       harness and GitHub are reachable, and is never taken for an empty list.
-- [ ] A problem closed as not planned gets no second issue.
-- [ ] Failing CI on the base branch leads to one issue, also when `maxOpen` is
+- [x] A problem closed as not planned gets no second issue.
+- [x] Failing CI on the base branch leads to one issue, also when `maxOpen` is
       reached, and no source runs when it is disabled.
-- [ ] A Sentry problem that matches a `noise` pattern gets no issue. With an empty
+- [x] A Sentry problem that matches a `noise` pattern gets no issue. With an empty
       list, nothing is dropped.
-- [ ] The dispatcher starts no dev server, holds no ports, and writes no App URL.
+- [x] The dispatcher starts no dev server, holds no ports, and writes no App URL.
 - [ ] Both services install, pause and restart after a reboot on Linux and
       macOS. With the machine quota full, a collector cannot start another
       session. A collector with a pending write can be identified for
       reconciliation at restart without opening a second issue.
-- [ ] No session of the dispatcher works in the operator's checkout.
+- [x] No session of the dispatcher works in the operator's checkout.
 
 ## Progress
 
@@ -282,3 +283,28 @@ an agent session. While that issue is open, it opens no other.
   the broken base branch issue ignores `maxOpen`. The plan stays approved.
 - 2026-12-24: Current-state notes now describe the previous boundaries
   without naming that consumer stack or the deleted source layout.
+- 2026-12-26: Built. The collectors are a second service of an instance with its
+  own lock, heartbeat, and state. A source is read by a session in an empty
+  directory with reading tools only; the script decides what becomes an issue.
+  Decided on the way:
+  - The source for the base branch is called `brokenBase` in the settings and
+    `broken-base` on the command line, because `baseBranch` is taken.
+  - The service is named after the instance with `.ingress` at the end and runs
+    `fedor daemon run --collectors`.
+  - A Grafana alert from `infraAlertNames` never starts by itself.
+  - A failed source gets three retries by default, then one issue and one try a
+    day. A login or limit problem of the harness is not counted against it.
+  - The task that repairs the base branch treats inherited failures as its own.
+    Otherwise it would wait for itself.
+  - The time of the last change comes from GitHub and not from this machine,
+    so a wrong clock hides no closed issue.
+
+  Every item is checked with stand-ins for GitHub, the harness, and the
+  service manager, except these, which stay open above:
+  - Commands, lists, and noise patterns of connected repositories were not
+    written, because none is reachable from here (G13 in [gaps](../gaps.md)).
+  - Setup does not ask about automatic start (G12).
+  - No source was read live, and no harness besides the stand-in returned a
+    list (G11). What was seen live is an expired login: the session names it
+    after four turns, for about $0.09.
+  - No machine was restarted. The units say that both services start again.

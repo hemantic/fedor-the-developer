@@ -28,21 +28,34 @@ repository. Examples use generic names such as `example-app`.
 
 ## Where to edit
 
-| Change                     | Where                             |
-| -------------------------- | --------------------------------- |
-| Config defaults            | `defaults/`                       |
-| Operator skills            | `SKILL.md`, `skills/`             |
-| Target-slot fallback rules | `defaults/prompts/base-agents.md` |
-| System docs                | `README.md`, `AGENTS.md`, `docs/` |
-| Plans                      | `docs/plans/`                     |
-| Decisions                  | `docs/decisions/`                 |
-| Formal model (Quint)       | `spec/quint/`                     |
-| Dispatcher sources         | `cmd/`, `internal/`               |
-| End-to-end tests           | `e2e/`                            |
+| Change                     | Where                                           |
+| -------------------------- | ----------------------------------------------- |
+| Config defaults            | `defaults/`                                     |
+| Operator skills            | `SKILL.md`, `skills/`                           |
+| Target-slot fallback rules | `defaults/prompts/base-agents.md`               |
+| System docs                | `README.md`, `AGENTS.md`, `docs/`               |
+| Plans                      | `docs/plans/`                                   |
+| Decisions                  | `docs/decisions/`                               |
+| Formal model (Quint)       | `spec/quint/`                                   |
+| Dispatcher sources         | `cmd/`, `internal/`                             |
+| Install command            | `install.sh`                                    |
+| Releases                   | `cmd/release/`, `.github/workflows/release.yml` |
+| End-to-end tests           | `e2e/`                                          |
 
-This checkout builds `dist/fedor`. The program currently prints help. Later
-dispatcher code is written from the documents, plans, decisions, and Quint
-specs.
+This checkout builds
+`dist/fedor`. That program connects a repository with `fedor init`,
+changes an instance with `fedor tune`, reports readiness with
+`fedor tune check`, shows `fedor status` and `fedor why`, runs the loop as
+a login service or with `fedor daemon run`, controls it with `pause`,
+`resume`, `start`, `stop`, `enable`, `disable`, and `remove`, passes a task
+to a chat and back with `handoff` and `release`, resets retries with
+`fedor retry`, and merges finished work on `fedor land`. The Ingress collectors
+run as a second service of an instance (`fedor tune --sources`). The
+machine follows the releases by itself (`fedor autoupdate`) or on
+`fedor update`. `install.sh` installs a release with one command. No release is
+published yet.
+Later dispatcher code is written from the documents, plans, decisions,
+and Quint specs.
 
 Project SDLC for a consumer app lives in that app's repository: its
 `AGENTS.md`, labels, CI, and process skills. Do not copy those files into
@@ -148,8 +161,10 @@ repository's own commands.
 - Keep the dispatcher harness-agnostic. A new harness is an adapter, not a
   rewrite of the slot state machine.
 - Keep Ingress collectors behind dispatcher settings. Do not hardcode a
-  consumer org, project, alert catalog, or health URL.
-- The dispatcher process may call GitHub and MCP. It still must not edit
+  consumer org, project, alert catalog, or health URL. Name no tool of a
+  stack in code, prompts, skills, or defaults; a test looks for them.
+- The dispatcher process may call GitHub. It reaches every other system only
+  through a harness session, and keeps no MCP client. It still must not edit
   application source as a substitute for a harness session.
 - Match existing module style. Prefer the current config fragments over new
   environment-only switches.
@@ -161,7 +176,7 @@ When behavior changes, update the docs that operators and slot agents read:
 - `README.md` for the system map
 - `docs/architecture.md` for how each part is used
 - `docs/configuration.md` for settings
-- `skills/dispatch-loop`, `skills/intake-loop`, `skills/issue-worker`
+- `skills/dispatch-loop`, `skills/ingress-loop`, `skills/issue-worker`
 - `defaults/prompts/base-agents.md` for target slots with no `AGENTS.md`
 
 Write those files so a reader can tell which part of the system a setting

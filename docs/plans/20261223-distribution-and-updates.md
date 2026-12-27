@@ -1,8 +1,8 @@
 ---
 title: Distribution and updates
 summary: The dispatcher is installed from GitHub Releases with one command on any machine and keeps itself up to date there without a person.
-status: approved
-updated: 2026-12-25
+status: in_progress
+updated: 2026-12-27
 part_of: 20261222-dispatcher-target-architecture.md
 requires:
   - 20261222-settings-layers-and-setup.md
@@ -253,6 +253,8 @@ session, two tasks, verification limit 2 steps and 2 failed starts.
 - `verifyTick(s)`: a read-only recovery tick: opens state, recognizes live
   sessions and unconsumed results. Fails locally, or meets an outside
   outage, which is not a failure.
+- `startAgain(s)`: the service manager starts a service again after a failed
+  start, until the failed-start limit.
 - `commit`: all participating services verified; the barrier is lowered.
 - `rollback`: after the verification limit or the failed-start limit;
   returns to the previous version and compatible state, and adds the new
@@ -309,7 +311,8 @@ task state that the transaction must preserve.
 - **DU-L1 `transactionEnds`** (F1, F4). Every transaction eventually commits
   or rolls back.
 - **DU-L2 `releaseArrives`** (F1, F2, F4). With automatic updates on, an
-  eligible release is eventually current.
+  eligible release is eventually current, unless it stops being eligible or
+  the updates are turned off.
 
 ### Witnesses
 
@@ -346,37 +349,39 @@ units, settings renames, skill files, and the release workflow.
       accordingly.
 - [ ] Try the attestation, self-contained archives for each platform, and
       marking a release as withdrawn.
-- [ ] Add the release workflow, with a self-contained archive for each
+- [x] Add the release workflow, with a self-contained archive for each
       platform: bundled runtime, dispatcher code, production
       dependencies, starter, and skills.
-- [ ] Add the starter, make it run the bundled runtime of the active version,
+- [x] Add the starter, make it run the bundled runtime of the active version,
       and let units use it.
-- [ ] Add the one-command verified bootstrap, install skills from the
+- [x] Add the one-command verified bootstrap, install skills from the
       release, and install from a release instead of a commit. Directory
       detection, `gh` and harness checks, and the agent install page are
       detailed in [One-command install](20261224-one-command-install.md).
-- [ ] Add `fedor update` with its options, and the check of a new version.
-- [ ] Add the durable update transaction and write barrier across the services
+- [x] Add `fedor update` with its options, and the check of a new version.
+- [x] Add the durable update transaction and write barrier across the services
       and their publishing workers.
-- [ ] Migrate state side by side, add local verification, and implement
+- [x] Migrate state side by side, add local verification, and implement
       rollback with reconciliation of live sessions and uncertain writes.
-- [ ] Define format numbers for shared files and records, and how the
+- [x] Define format numbers for shared files and records, and how the
       earlier version can read outcomes from sessions started before a switch.
-- [ ] Add automatic updates with the delay, and `fedor autoupdate`.
-- [ ] Add the issue for a person.
-- [ ] Update skills together with the version.
-- [ ] Test restart, upgrade, and rollback from the previous release with a
+- [x] Add automatic updates with the delay, and `fedor autoupdate`.
+- [x] Add the issue for a person.
+- [x] Update skills together with the version.
+- [x] Test restart, upgrade, and rollback from the previous release with a
       running session and with crashes during the switch.
-- [ ] Update `README.md`, `docs/architecture.md`, `docs/configuration.md`, and the skills.
+- [x] Update `README.md`, `docs/architecture.md`, `docs/configuration.md`, and the skills.
 
 ## Acceptance
 
+- [ ] On a clean machine account, the setup skill takes a new repository to a
+      first ticket that becomes a pull request.
 - [ ] A clean machine with `git` and a logged-in `gh`, without the source code, a separate runtime, package manager, or package runner gets
       Fedor from the one install command. From an application checkout the
       same command then runs `fedor init`.
-- [ ] The installed service keeps running after the machine's own runtime is
+- [x] The installed service keeps running after the machine's own runtime is
       removed or replaced, and `fedor` does not use a runtime from `PATH`.
-- [ ] A new release reaches a machine after the delay without a person, and all services run
+- [x] A new release reaches a machine after the delay without a person, and all services run
       on it.
 - [ ] On macOS and Linux, dispatch and its collector verify and restart in the
       same transaction. A disabled collector stays disabled, a paused one
@@ -384,29 +389,29 @@ units, settings renames, skill files, and the release workflow.
       duplicate issue.
 - [ ] A session that runs during the update finishes, and its result is published. This holds
       on macOS and Linux.
-- [ ] A restart neither frees the place of a live session nor starts another
+- [x] A restart neither frees the place of a live session nor starts another
       writer in its worktree. After a reboot, an interrupted local run keeps
       its work and is not retried until the old run is known to have ended.
-- [ ] A release that cannot verify rolls back, even if it started. A result
+- [x] A release that cannot verify rolls back, even if it started. A result
       arrives and a person merges during verification; recovery preserves
       both, publishing no duplicate and retrying no merged work.
-- [ ] A crash before or after activating the candidate leaves one service
+- [x] A crash before or after activating the candidate leaves one service
       version able to mutate state after recovery; no completed write is
       undone or blindly repeated.
-- [ ] A manual downgrade either preserves progress made after activation or
+- [x] A manual downgrade either preserves progress made after activation or
       leaves the current version active with an explanation.
-- [ ] A switch or rollback preserves a pending transfer and the active phase's
+- [x] A switch or rollback preserves a pending transfer and the active phase's
       stored policy. A late unfinished outcome is consumed once and, when
       published, appears as a draft.
-- [ ] A release withdrawn within the delay is not installed anywhere.
-- [ ] An archive that this repository's workflow did not build is refused.
-- [ ] With GitHub unreachable, the services keep working on their version.
-- [ ] `fedor autoupdate off` stops automatic updates, and `fedor update` still works.
-- [ ] After `fedor update --back`, the same version is not installed again by itself.
-- [ ] Two machines with different versions serve one repository without damaging each other's
+- [x] A release withdrawn within the delay is not installed anywhere.
+- [x] An archive that this repository's workflow did not build is refused.
+- [x] With GitHub unreachable, the services keep working on their version.
+- [x] `fedor autoupdate off` stops automatic updates, and `fedor update` still works.
+- [x] After `fedor update --back`, the same version is not installed again by itself.
+- [x] Two machines with different versions serve one repository without damaging each other's
       claims.
-- [ ] A renamed setting is converted, and its old file is kept.
-- [ ] Ten landings in a day lead to one release.
+- [x] A renamed setting is converted, and its old file is kept.
+- [x] Ten landings in a day lead to one release.
 
 ## Progress
 
@@ -437,3 +442,27 @@ units, settings renames, skill files, and the release workflow.
   attestation. Intel Macs keep an archive after 2028. The exclusion of a
   rewrite is removed, because there is no earlier code to rewrite. The plan
   stays approved.
+- 2026-12-27: Built, and tested with stand-ins for GitHub, the harness, and the
+  service manager on macOS.
+  - The end-to-end tests install a release with the published command, follow a
+    later one after its delay, update under a live session, return to the
+    earlier version, finish a switch whose process was killed, and roll back a
+    release that ends at once while a session finishes and a person merges.
+  - A service becomes the new version in place. The first try showed that a
+    session which ended after that stayed in the process list and looked alive.
+    The new version now takes over the children of the earlier one.
+  - The starter counts what it starts during a switch, because a version that
+    ends at once cannot answer.
+  - Records under `refs/fedor/` carry a format number.
+  - A release is withdrawn by marking it as a pre-release. The workflow never
+    reuses its number.
+  - No setting has been renamed yet, so the table of renames is empty. The
+    conversion is tested with a table of its own. The earlier files stay in
+    `~/.fedor/machine/updates/`.
+  - Open: no release was published, so the workflow, the attestation, and a
+    clean machine were not seen. Linux was not tried at all, nor was a real
+    launchd service during a switch. See G14 and G15 in `docs/gaps.md`.
+- 2026-12-27: The program ran in a Linux container without a network. A process
+  is now told apart from one of an earlier start of the machine, because Linux
+  counts the start of a process from the start of the machine. systemd stays
+  open.

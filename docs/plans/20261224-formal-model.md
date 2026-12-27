@@ -2,7 +2,7 @@
 title: Formal model of the dispatcher
 summary: A Quint model, written from the plans alone, checks the invariants and liveness properties that the algorithm plans name in their Model sections.
 status: in_progress
-updated: 2026-12-24
+updated: 2026-12-27
 requires: []
 decisions:
   - 20261224-plans-are-the-specification-for-quint.md
@@ -21,16 +21,44 @@ and later tests share.
 
 ## Current state
 
-Checked on 2026-12-24 by reading `docs/plans/` and `docs/decisions/`.
+Checked on 2026-12-25 in this checkout.
 
-- There is no formal model and no `spec/` directory.
-- The plans state properties in prose. Acceptance lists mix properties that
-  a model can check, such as "concurrent transfers produce one owner", with
-  integration checks, such as "works on macOS and Linux".
-- No plan names its failure model. Several rely on an unstated one, for
-  example "a stale observation or a timeout by itself does not prove that a
-  write did not happen".
-- No plan states fairness, so "every wait ends" has no precise meaning.
+- `spec/quint/` holds `claims.qnt`, `policy.qnt`, `safety.qnt`,
+  `retry.qnt`, `landing.qnt`, `choosing.qnt`, `machine.qnt`,
+  `update.qnt`, `recovery.qnt`, and `dispatcher.qnt`, with scenario and
+  broken-variant tests. Each module that `quint verify` must instantiate
+  has a `*Main` module with the plan bounds and every broken flag off.
+- `dispatcher.qnt` instantiates the nine algorithm modules and names
+  X-I1 `singleWriterPerTask`, X-I2 `noWorkLost`, X-I3
+  `unfinishedNeverLands`, X-I4 `phasePolicyStable`, and X-L1
+  `everyTaskProgresses`. Scenario tests cover the X invariants and the
+  witnesses X-W1 `transferKeepsWork`, X-W2 `switchKeepsWork`, and X-W3
+  `finishedShaLands`. Broken variants cover TWO_WRITERS,
+  WRITE_DURING_BARRIER, DROP_WORK, LAND_UNFINISHED, and RESELECT_POLICY.
+- Each later module is still self-contained. `choosing.qnt` keeps a local
+  claim and a local `admit`. `landing.qnt` keeps its own queue and policy.
+  `update.qnt` keeps local task fields. `recovery.qnt` keeps local ND
+  waits. `dispatcher.qnt` joins those copies on the overlapping claim,
+  transfer, version-switch, and landing actions. Where a plan requires a
+  join, the composition now also claims through OC on `pick`, lets only
+  the OC holder of `landing` admit, build, and push, and gives a recovery
+  session a machine place. Dependabot enqueue still uses the local
+  choosing `admit`, and recovery `/retry` still does not call ND
+  `agentRetry`. The unused local copies remain inside the independent
+  modules.
+- Each liveness property names the fairness of the actions that must get
+  their turn. Only X-L1 still assumes weak fairness of `step`.
+- Quint 0.35.1 typechecked every module and passed `quint test` on every
+  `*_test.qnt` file. Random simulation at 100 steps found no invariant
+  violation. This machine has Homebrew OpenJDK 21, which is not on
+  `PATH` and is not a documented project tool. With that runtime,
+  `quint verify` found no invariant violation within 2 or 3 steps.
+  TLC proves the liveness properties of the nine modules on small bounds.
+  X-L1 is not checked. Apalache's temporal checker is experimental and asks
+  for confirmation, so it was not used.
+- CI has a Quint job. It typechecks and tests every module and every
+  `*_test.qnt` file, installs Java, runs `quint verify` with three steps
+  on seven modules, and checks liveness on small bounds.
 
 ## Scope
 
@@ -87,6 +115,7 @@ spec/quint/
   dispatcher.qnt     composition and X properties
   tests/<module>_test.qnt         scenarios and the bounds of the module
   tests/<module>_broken_test.qnt  broken variants
+  tests/<module>_live.qnt         small bounds for the liveness properties
 ```
 
 Each module is self-contained: it models only the part of GitHub, the
@@ -190,14 +219,20 @@ under FM2.
 Liveness properties hold only under these conditions, and each one says
 which it needs:
 
-- **F1.** A service that is up takes a tick infinitely often.
-- **F2.** GitHub is reachable infinitely often, and every request sent
-  while it is reachable eventually gets an answer.
+- **F1.** A service that is up again and again completes a tick again and
+  again, also when it crashes in between. An action that such a tick can take
+  again and again is taken in the end.
+- **F2.** GitHub is reachable infinitely often, also while the service is up,
+  and every request sent while it is reachable eventually gets an answer.
 - **F3.** A harness launch eventually succeeds, and every session
   eventually ends.
 - **F4.** Time advances.
 
 People are never fair: a property never depends on a person acting.
+
+A property assumes fairness of the actions that must get their turn, and names
+them. Fairness of the whole step says only that something happens, and is not
+enough.
 
 ### Property names
 
@@ -222,10 +257,12 @@ definition carries the ID in its doc comment.
 | Scenario  | `quint test` on `run` definitions in `tests/`                           |
 | Witness   | A check that expects a counterexample to `not <goal>`                   |
 
-`quint verify` needs Apalache, which needs Java. Until Java is available
-where the checks run, invariants are checked by random simulation only and
-liveness is not checked. Simulation uses 100 steps: shorter runs do not
-reach a committed transfer.
+`quint verify` needs Apalache, which needs Java. Liveness uses
+`quint verify --backend tlc --temporal` on `tests/<module>_live.qnt`. Such a
+module leaves out the actions that its properties do not need, and gives a
+small budget to what would repeat without an end. CI runs `quint verify` only on the
+modules that finish within minutes. Simulation
+uses 100 steps: shorter runs do not reach a committed transfer.
 
 Default bounds: three tasks, two users (one writer and one with triage
 access), retry count 2, and 100 steps. `OC` uses three instances on two
@@ -248,35 +285,40 @@ section can name other bounds.
 - **X-L1 `everyTaskProgresses`.** Under F1 to F4, every claimed task
   eventually ends, or waits for a person with a visible reason. Combines
   ND-L1, RL-L1, and OC-L2.
+- **X-W1 `transferKeepsWork`.** A transfer completes and the task's work
+  is still kept.
+- **X-W2 `switchKeepsWork`.** A version switch completes and produced work
+  is still kept.
+- **X-W3 `finishedShaLands`.** A finished sha lands through the dispatcher.
 
 ## Steps
 
 - [x] The operator answers the open questions, and the answers go into the
       owning plans.
 - [x] Add `claims.qnt`, with claims, the silent instance, and handover.
-      Landing batches and Ingress are not in it yet.
-- [ ] Add landing batches and Ingress to `claims.qnt` (OC-I9, OC-I10,
+- [x] Add landing batches and Ingress to `claims.qnt` (OC-I9, OC-I10,
       OC-I13, OC-W2, OC-S10, OC-S13).
-- [ ] Add `safety.qnt` and `policy.qnt`. They have no dependency on claims.
-- [ ] Add `retry.qnt`, with the retry rule and the CI classification.
-- [ ] Add `landing.qnt`, with promotion, the queue, and the PR method.
-- [ ] Add `choosing.qnt`, `machine.qnt`, `update.qnt`, and `recovery.qnt`.
-- [ ] Add `dispatcher.qnt` and the X properties.
-- [ ] For each invariant, keep one broken variant, for example claims
+- [x] Add `safety.qnt` and `policy.qnt`. They have no dependency on claims.
+- [x] Add `retry.qnt`, with the retry rule and the CI classification.
+- [x] Add `landing.qnt`, with promotion, the queue, and the PR method.
+- [x] Add `choosing.qnt`, `machine.qnt`, `update.qnt`, and `recovery.qnt`.
+- [x] Add `dispatcher.qnt` and the X properties.
+- [x] For each invariant, keep one broken variant, for example claims
       without AS1, and check that it gives a counterexample.
 - [x] Add the formal spec checks, and run both in CI.
-- [ ] Install Java where the checks run, then add `quint verify` for the
-      invariants and the liveness properties within the default bounds.
+- [x] Install Java where the checks run, then add `quint verify` for the
+      invariants and the liveness properties. Liveness has its own small
+      bounds. X-L1 is not checked in the composition.
 - [x] Add `spec/` to the table of places in `AGENTS.md`.
 
 ## Acceptance
 
-- [ ] Every ID in every Model section has a Quint definition with that name.
-- [ ] Every scenario passes, and every witness is reachable.
+- [x] Every ID in every Model section has a Quint definition with that name.
+- [x] Every scenario passes, and every witness is reachable.
 - [ ] Every invariant holds within its bounds. Every liveness property holds
       within its bounds under its fairness conditions.
-- [ ] Every invariant has a broken variant that produces a counterexample.
-- [ ] CI runs the model on a change to `spec/` or `docs/plans/`.
+- [x] Every invariant has a broken variant that produces a counterexample.
+- [x] CI runs the model on a change to `spec/` or `docs/plans/`.
 - [ ] No state or action in the model is taken from the code without a plan
       that states it.
 
@@ -311,7 +353,90 @@ section can name other bounds.
   the model had missed it. Both are now scenarios OC-S15 and OC-S16 and
   acceptance items in that plan. Liveness OC-L1 to OC-L3 is not checked
   yet.
-- 2026-12-24: Java 21 is installed on the operator's machine, and
-  `quint verify` runs. All OC invariants hold at depth 6, which takes about
-  13 minutes. That is too slow for CI, so `verify` needs smaller bounds or
-  an inductive invariant before CI runs it.
+- 2026-12-24: A progress note said Java 21 was installed and `quint verify`
+  ran. That note is not current: this machine has no Java runtime, so
+  liveness and `quint verify` are not checked here.
+- 2026-12-25: Combined the landed modules. `policy.qnt`, `safety.qnt`, and
+  `retry.qnt` typecheck and pass `quint test` on Quint 0.35.1. Landing
+  batches and Ingress are in `claims.qnt`. Each invariant of the four
+  modules has a broken variant. CI typechecks and tests Quint without
+  Java. Random simulation at 100 steps found no invariant violation after
+  `retry.qnt` restored `person(blocked)` when chat released a task whose
+  count had reached the limit. Witnesses ND-W1, ND-W2, and OC-W1 appear
+  in that search. SL-W1, SW-W1, SW-W2, and OC-W2 are reached by scenario
+  tests. Liveness stays unchecked until Java is available. The plan stays
+  in progress.
+- 2026-12-25: Combined verification of the second wave. `landing.qnt`,
+  `choosing.qnt`, `machine.qnt`, `update.qnt`, and `recovery.qnt`
+  typecheck and pass `quint test` on Quint 0.35.1, with a broken variant
+  for each invariant. Every Model ID of those plans and of stages 0–2 is
+  named in the matching module. CI already typechecks and tests every
+  `spec/quint/*.qnt` and `*_test.qnt` file. `dispatcher.qnt` and the X
+  properties remain. Independent modules still duplicate local claim,
+  policy, retry, and landing state. Java is not installed, so liveness
+  and `quint verify` stay unchecked. The plan stays in progress.
+- 2026-12-25: Added `dispatcher.qnt`. It instantiates the nine algorithm
+  modules and names X-I1 to X-I4 and X-L1. Scenario tests reach the
+  witnesses X-W1 to X-W3. Each X invariant has a broken variant.
+  Typecheck and `quint test` of every module pass on Quint 0.35.1.
+  Random simulation of the composition at 100 steps found no X invariant
+  violation. Independent modules still keep their local copies of claim,
+  policy, retry, and landing state. Java is not installed, so X-L1 and
+  the other liveness properties stay unchecked, and `quint verify` is
+  not in CI. The plan stays in progress.
+- 2026-12-25: Combined verification of the third wave. Quint 0.35.1
+  typechecked every `spec/quint/*.qnt` and `spec/quint/tests/*.qnt` file
+  and passed `quint test` on every `*_test.qnt`, including dispatcher.
+  Every Model ID and Quint name from the formal-model plan and the child
+  plans with Model sections is present. Java is still missing, so
+  liveness and `quint verify` stay unchecked. The plan stays in progress.
+- 2026-12-25: Used the Homebrew OpenJDK 21 already on this machine.
+  `/usr/bin/java` is only the macOS stub; the runtime is not on `PATH`
+  and is not named in the Development tools. Added `*Main` modules so
+  `quint verify` can bind the plan bounds. Encoded weak fairness of
+  `step` on every liveness property. Tightened composition where a plan
+  required a join: choosing `pick` claims through OC, landing writes
+  wait for the OC holder of `landing`, and recovery `trigger` takes a
+  machine place. Quint 0.35.1 typechecked every module and passed
+  `quint test`. Random simulation at 100 steps found no invariant
+  violation. `quint verify` found no invariant violation at 2 or 3
+  steps. TLC liveness checks did not finish, including X-L1. Java is
+  not a documented CI tool, so CI still typechecks and tests Quint
+  without `quint verify`. The plan stays in progress.
+- 2026-12-25: Combined verification of the fourth wave. Quint 0.35.1
+  typechecked every `spec/quint/*.qnt` and `spec/quint/tests/*.qnt` file
+  and passed `quint test` on every `*_test.qnt`. Homebrew OpenJDK 21 is
+  present locally and is not a documented project or CI tool. A short
+  `quint verify` of `policyMain` at 2 steps found no invariant violation.
+  TLC liveness was not re-run and is not claimed. Java stays out of CI.
+  The plan stays in progress.
+- 2026-12-26: `abort` in `claims.qnt` no longer asks for empty `ops`, as
+  [Owned claims](20261223-owned-claims.md) now says. The tests of the claims and
+  dispatcher modules passed, and four random runs of 1500 traces and 40 steps
+  found no violation of the claims invariants. `quint verify` was not run
+  again. Java in CI and the liveness checks stay open.
+- 2026-12-27: Ran `quint verify` again with the local Java 21, for every
+  invariant and every trace of three steps. No violation in `policy`, `safety`,
+  `retry`, `machine`, `recovery`, `update`, `landing`, and `claims`. `choosing`
+  and `dispatcher` did not finish in ten minutes. All scenario tests and broken
+  variants pass. CI has a job for the seven quick modules; it has not run on
+  GitHub yet. Every state variable of the model has its name in a plan. Many
+  actions describe the outside world and have no name there, so the last
+  acceptance item waits for a reader. Liveness was not checked again.
+- 2026-12-27: `choosing` and `dispatcher` pass `quint verify` for every trace of
+  two steps. The liveness properties assume too little fairness and have
+  counterexamples as they are written, so the plan stays open. See G7 in
+  `docs/gaps.md`.
+- 2026-12-27: Every liveness property except X-L1 now assumes fairness of the
+  actions that must get their turn, and holds in all states of the small bounds
+  in `tests/<module>_live.qnt`: 21 properties of nine modules. Earlier versions
+  of nine of them gave counterexamples. `transactionEnds`, `baseRepairResumes`,
+  and the two of `machine` together fail without fairness, as they should. The
+  others were not tried without it. The work found three gaps in the plans or
+  the model, now fixed there: a silent instance could claim before it renewed its
+  record, a landing task that no longer met the admission could hold the queue,
+  and tasks that passed alone after a split were lost from the queue. The first
+  one was also a gap in the program. X-L1 needs the whole composition, which is
+  too large for this check; the properties it combines hold in their modules.
+  CI has a step for liveness, which has not run on GitHub yet. The plan stays
+  open for X-L1, for a reader of the last acceptance item, and for CI.

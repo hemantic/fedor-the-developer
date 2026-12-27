@@ -13,7 +13,7 @@ func TestMainHelp(t *testing.T) {
 }
 
 func TestMainUnknownCommand(t *testing.T) {
-	code := runMain(t, []string{"fedor", "status"})
+	code := runMain(t, []string{"fedor", "unknown"})
 	if code != 2 {
 		t.Fatalf("exit %d", code)
 	}

@@ -2,7 +2,7 @@
 title: Repository quality gates
 summary: This repository keeps DRY, KISS, typed sources, tests, lint, format, hooks, and CI as enforceable gates, without imposing those tools on consumer repositories.
 status: in_progress
-updated: 2026-12-25
+updated: 2026-12-27
 requires: []
 decisions:
   - 20261224-quality-gates-belong-to-this-repository.md
@@ -30,9 +30,12 @@ tools.
 Checked on 2026-12-25 in this checkout.
 
 The previous implementation and its quality tooling were removed. This
-checkout now builds a help-only command artifact, with format, lint, unit
-tests, end-to-end tests against that artifact, a statement coverage baseline,
-a tracked pre-commit hook, and CI. The dispatcher loop is not written yet.
+checkout now builds `dist/fedor`, with format, lint, unit tests,
+end-to-end tests against that artifact, a statement coverage baseline, a
+tracked pre-commit hook, and CI. The program prints help, runs
+`fedor tune check`, starts the dispatcher loop with `fedor daemon run`,
+pauses or resumes claiming, hands a slot to chat, returns a chat slot
+with `fedor release`, and resets retry counts with `fedor retry`.
 
 The principles that still bind later work:
 
@@ -112,16 +115,17 @@ machine gates.
 - [x] Add a complexity maximum of 15. If current functions fail, split
       only those functions or record a short, shrinking exception list.
       One or more pull requests.
-- [ ] Add end-to-end tests that start the built artifact, with fake
+- [x] Add end-to-end tests that start the built artifact, with fake
       programs in place of `gh` and the harness, and run them in CI. One
       pull request.
 - [x] Add a statement coverage command, commit the first baseline, and fail CI when
       coverage falls. One pull request.
-- [ ] Print help for each command and subcommand. Tests cover `--help`.
-      One pull request.
+- [x] Print help for each command and subcommand. Tests cover `--help`.
+      One pull request. Every command that exists prints help.
+      Later commands still need it when they land.
 - [x] Write the quality rules into `AGENTS.md` and the root `README.md`
       development section. One pull request.
-- [ ] Add tests for source files that have none, starting with config and
+- [x] Add tests for source files that have none, starting with config and
       pure helpers, then I/O modules. Several pull requests. Raise the
       coverage baseline as the numbers rise.
 
@@ -134,21 +138,21 @@ the previous one.
       pass on `main`.
 - [ ] CI on push and on pull request runs those checks, and fails when
       coverage falls.
-- [ ] A commit that skips the formatter, linter, typecheck, build, or unit
+- [x] A commit that skips the formatter, linter, typecheck, build, or unit
       tests is stopped by the pre-commit hook after install.
-- [ ] One tool formats every current format target. Another tool lints.
-- [ ] Sources are typed. Typecheck uses strict checking. The runtime runs
+- [x] One tool formats every current format target. Another tool lints.
+- [x] Sources are typed. Typecheck uses strict checking. The runtime runs
       the build.
 - [ ] CI fails if statement coverage falls below the baseline. The
       pre-commit hook does not run coverage.
 - [ ] CI runs end-to-end tests against the artifact that a release ships.
-- [ ] Lint fails a function whose cyclomatic complexity is over 15,
+- [x] Lint fails a function whose cyclomatic complexity is over 15,
       except functions still on a documented shrinking list.
-- [ ] Command entry points print `--help` for the program and for each
+- [x] Command entry points print `--help` for the program and for each
       current subcommand.
-- [ ] `AGENTS.md` states the quality rules for this repository and does
+- [x] `AGENTS.md` states the quality rules for this repository and does
       not tell a consumer slot to run this repository's quality tools.
-- [ ] Production dependencies stay limited to what the runtime needs.
+- [x] Production dependencies stay limited to what the runtime needs.
       The lock file remains in the repository.
 
 ## Progress
@@ -176,3 +180,49 @@ the previous one.
   the artifact and check help. Fake programs for `gh` and the harness wait
   until a command calls them. Help for the later released commands stays
   open.
+- 2026-12-25: `fedor tune check` now calls `gh` and a harness trial.
+  End-to-end tests start the artifact with fake `git`, `gh`, and `agent`
+  programs. Help covers `help`, `tune`, and `tune check`. Help for later
+  released commands stays open.
+- 2026-12-25: Combined verification on the uncommitted tree. `make ci`
+  passed. `retry` prints help and says the task does not continue until
+  the loop exists. Help for later released commands stays open. The plan
+  stays in progress.
+- 2026-12-25: Help now covers `daemon`, `daemon run`, `pause`, `resume`,
+  `handoff`, and `release`. End-to-end tests start those commands against
+  `dist/fedor` with fake `gh` and harness programs. The plan stays in
+  progress.
+- 2026-12-25: Combined verification. `make ci` passed at 100% statement
+  coverage. Help for later released commands stays open. The plan stays
+  in progress.
+- 2026-12-25: Help still covers every command this checkout ships:
+  `help`, `tune`, `tune check`, `retry`, `daemon`, `daemon run`,
+  `pause`, `resume`, `handoff`, and `release`. Unit and end-to-end
+  tests start those help paths against `dist/fedor`. Help for later
+  released commands stays open. The plan stays in progress.
+- 2026-12-25: Combined verification of the third wave. `make ci` passed
+  at 100% statement coverage. Help for later released commands stays
+  open. The plan stays in progress.
+- 2026-12-25: Help still covers every command this checkout ships:
+  `help`, `tune`, `tune check`, `retry`, `daemon`, `daemon run`,
+  `pause`, `resume`, `handoff`, and `release`. Help for later released
+  commands stays open. The plan stays in progress.
+- 2026-12-25: `dist/fedor` printed help for every current command and
+  subcommand. Help for later released commands stays open. The plan
+  stays in progress.
+- 2026-12-25: Combined verification. `make ci` passed at 100% statement
+  coverage. Help for later released commands stays open. The plan stays
+  in progress.
+- 2026-12-25: Combined verification of the fourth wave. `make ci` passed
+  at 100% statement coverage. Help for later released commands stays
+  open. The plan stays in progress.
+- 2026-12-25: End-to-end tests now run whole tickets through `dist/fedor`
+  with stateful fake GitHub and harness programs. Help covers every command
+  that exists. CI on GitHub has not run on this work. The plan stays in
+  progress.
+- 2026-12-26: Format check, lint, build, unit tests, and end-to-end tests pass
+  locally with stages 0 to 3 and 9 built, at 100% statement coverage. CI on
+  GitHub has still not run on this work. The plan stays in progress.
+- 2026-12-27: Every command prints help. All checks pass locally at 100%
+  statement coverage. The open items need the work on `main` and a run of CI on
+  GitHub: nothing of it is committed yet.

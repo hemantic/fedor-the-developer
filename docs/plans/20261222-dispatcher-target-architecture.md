@@ -1,8 +1,8 @@
 ---
 title: Dispatcher target architecture
 summary: Umbrella plan that brings the dispatcher from one hardcoded workflow to its stated purpose, in twelve stages.
-status: approved
-updated: 2026-12-24
+status: in_progress
+updated: 2026-12-27
 requires: []
 decisions:
   - 20261222-dispatcher-purpose.md
@@ -52,9 +52,9 @@ Each concern has one level that owns it.
 
 ## Constraints
 
-- The installed `com.lampa-classes.dispatch` and `dispatch-improve` services
-  run code from the main checkout of this repository. Develop each stage in a
-  separate worktree, and update the main checkout as a deliberate step.
+- Develop each stage in a separate worktree, and update the main checkout as a
+  deliberate step. The old `lampa-classes` services that ran from the main
+  checkout were stopped on 2026-12-26.
 - Changing how a repository is identified moves labels, state, and worktrees.
   Existing installations need a migration that keeps active slots.
 - Every stage must leave the dispatcher working, so it can be released alone.
@@ -215,36 +215,36 @@ still owns the retry rule and the `blocked` mark.
 ## Acceptance
 
 - [ ] Every stage plan is `done`.
-- [ ] Two repositories with the same directory name run side by side on one
+- [x] Two repositories with the same directory name run side by side on one
       machine, within one shared agent limit.
-- [ ] A repository with another base branch, another CI workflow name, and
+- [x] A repository with another base branch, another CI workflow name, and
       ordinary pull request merges works through configuration alone.
-- [ ] A person merging a pull request does not stop the dispatcher.
-- [ ] A repository that mandates GitHub's native queue still gets PRs, but
+- [x] A person merging a pull request does not stop the dispatcher.
+- [x] A repository that mandates GitHub's native queue still gets PRs, but
       the dispatcher does not attempt automated landing there.
-- [ ] An unfinished diff can be shared as a draft and neither landing method
+- [x] An unfinished diff can be shared as a draft and neither landing method
       can land it while it is a draft.
-- [ ] Task-specific automatic retries are bounded, and tasks that wait for a
+- [x] Task-specific automatic retries are bounded, and tasks that wait for a
       person have a reason visible through the configured labels or status.
-- [ ] After retries are spent, the recovery skill tries to continue the task
+- [x] After retries are spent, the recovery skill tries to continue the task
       and calls a person only when it cannot proceed.
-- [ ] An explicit minimal first run starts eligible, unlinked open issues
+- [x] An explicit minimal first run starts eligible, unlinked open issues
       without creating labels or CI; manual merge completes a published task.
-- [ ] Competing transfers of the same claim leave exactly one owner able to
+- [x] Competing transfers of the same claim leave exactly one owner able to
       advance the task.
-- [ ] New work uses the active SDLC version, and already-running work changes
+- [x] New work uses the active SDLC version, and already-running work changes
       rules only on entering its next phase.
 - [ ] A machine without the source code, and without a separate runtime, is set
       up once with the one install command and then follows the releases by
       itself. From an application checkout the same command starts setup for
       that repository.
-- [ ] An upgrade or rollback with a live session preserves its work and
+- [x] An upgrade or rollback with a live session preserves its work and
       reconciles its result without starting a duplicate session.
 - [ ] The [documented end-to-end scenarios](20261223-settings-and-docs-match.md#end-to-end-verification)
       pass for an operator using the released entry points.
 - [ ] The capabilities, commands, artifacts, and defaults in `docs/user/`
       match the released product.
-- [ ] `docs/architecture.md` describes the system as it works.
+- [x] `docs/architecture.md` describes the system as it works.
 
 ## Progress
 
@@ -352,3 +352,60 @@ still owns the retry rule and the `blocked` mark.
   [Fleet commands](../decisions/20261224-fleet-commands.md).
   [Formal model](20261224-formal-model.md) stays `in_progress`. The
   umbrella stays approved.
+- 2026-12-25: Stages 1 and 2 are `done`. Their plans list what was checked
+  only with stand-ins for GitHub and the harness.
+- 2026-12-26: Stages 0 and 9 are `done`. Their plans list what was left out.
+- 2026-12-26: Status of the whole work. The umbrella is `in_progress`; it had
+  stayed `approved` although stages were being built.
+
+  | Stage                       | State                                                               |
+  | --------------------------- | ------------------------------------------------------------------- |
+  | 0, 1, 2                     | `done`                                                              |
+  | 9 Review and landing        | `done`, with the two steps about releases left out                  |
+  | 3 Owned claims              | `in_progress`: built and tried live, waits for the operator's close |
+  | 4 Choosing work             | Not started, waits only for stage 3                                 |
+  | 5 Machine level             | Not started, nothing blocks it                                      |
+  | 8 CLI harness adapters      | Not started, nothing blocks it                                      |
+  | 11 Blocked recovery skill   | Not started, nothing blocks it                                      |
+  | 6 Clean boundaries          | Not started, waits for 4, 5, and 8                                  |
+  | 10 Distribution and updates | Not started, waits for 3, 5, 6, and 8                               |
+  | 7 Settings and docs match   | Not started, comes last                                             |
+
+  Of the detailed plans, [CLI flags and help](20261224-cli-flags-and-help.md),
+  [fedor init](20261224-fedor-init.md), and
+  [Fleet commands](20261224-fleet-commands.md) are `in_progress`.
+  [Prometheus metrics](20261224-prometheus-metrics.md) may start.
+  [One-command install](20261224-one-command-install.md) waits for stages 8
+  and 10.
+
+  The program connects a repository, takes tickets to a merge, and shares a
+  repository between instances. It has no installer, updates, collectors,
+  shared machine limit, metrics, or recovery skill yet.
+
+  The local checks pass at 100% statement coverage. Nothing of this work is
+  committed: it is in the linked worktree of the branch `dispatcher-binary`, and
+  CI on GitHub has not run on it. No instance is installed on a real
+  machine, and `lampa-classes` is out of scope for now.
+- 2026-12-27: Every stage is built. This entry replaces the table of 2026-12-26.
+
+  | Stage or plan                                      | State                                                       |
+  | -------------------------------------------------- | ----------------------------------------------------------- |
+  | 0, 1, 2, 3, 4, 5, 6, 9, 11                         | `done`                                                      |
+  | 7 Settings and docs match                          | Built. Open: a reader who does not know the program         |
+  | 8 CLI harness adapters                             | Built. Open: Codex with a login, BB                         |
+  | 10 Distribution and updates                        | Built. Open: a real release, Linux, a real service manager  |
+  | Prometheus metrics, CLI flags and help, fedor init | `done`                                                      |
+  | One-command install                                | Built. Open: a real release                                 |
+  | Fleet commands                                     | Built. Open: the start at login with a real service manager |
+  | Repository quality gates                           | Built. Open: CI on GitHub, which needs a commit             |
+  | Formal model                                       | Written. Open: longer checks of invariants, and liveness    |
+
+  The ticked acceptance items were checked by tests with stand-ins for GitHub,
+  the harness, and the service manager, and partly on one real repository. What
+  is missing, and what each open item needs, is in [gaps](../gaps.md). Nothing
+  of this work is committed yet: it is in the linked worktree of the branch
+  `dispatcher-binary`.
+- 2026-12-27: A review of the whole change found 17 problems, and all of them are
+  repaired with tests. They were about approved text, runs of forks, work saved
+  at the end of a task, settings that git could not read, undo, several rule
+  sets, and sessions after a crash. The open items of the table did not change.

@@ -1,8 +1,0 @@
-{
-  "uiPathPrefixes": [],
-  "forbiddenPathPrefixes": [],
-  "forbiddenPathExact": [],
-  "forbiddenPathSubstrings": [],
-  "requireShipAutoLabel": true,
-  "dependabotLockfileOnly": true
-}

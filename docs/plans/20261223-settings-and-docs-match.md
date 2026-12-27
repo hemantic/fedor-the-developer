@@ -1,8 +1,8 @@
 ---
 title: Settings and docs match
 summary: Every documented setting works, every command acts on the right repository, and tests keep the documents true.
-status: approved
-updated: 2026-12-24
+status: in_progress
+updated: 2026-12-27
 part_of: 20261222-dispatcher-target-architecture.md
 requires:
   - 20261223-owned-claims.md
@@ -237,51 +237,51 @@ expected results:
 
 ## Steps
 
-- [ ] Review the modules for metrics, status, and BB, and add what is found to this plan.
-- [ ] Complete `fedor` instance resolution and move the remaining commands to
+- [x] Review the modules for metrics, status, and BB, and add what is found to this plan.
+- [x] Complete `fedor` instance resolution and move the remaining commands to
       the inventory above, including `retry`, `why`, `handoff`, `release`,
       `pause`, `resume`, and `remove`.
-- [ ] Move prompts, skills, and documents to `fedor`. Remove the install
+- [x] Move prompts, skills, and documents to `fedor`. Remove the install
       scripts and the profile switch.
-- [ ] Make the schema strict, with errors that help, and keep the last valid settings.
-- [ ] Remove the environment variables. Put what is still needed into files or options.
-- [ ] Connect or remove every setting that still has no effect.
-- [ ] Rename Intake to Ingress, with the state of existing installations.
-- [ ] Generate the settings tables. The metrics file and the catalog of
+- [x] Make the schema strict, with errors that help, and keep the last valid settings.
+- [x] Remove the environment variables. Put what is still needed into files or options.
+- [x] Connect or remove every setting that still has no effect.
+- [x] Rename Intake to Ingress, with the state of existing installations.
+- [x] Generate the settings tables. The metrics file and the catalog of
       names and meanings are described in
       [Prometheus metrics](20261224-prometheus-metrics.md) and
       [docs/user/metrics.md](../user/metrics.md).
-- [ ] Add the tests of the documents.
-- [ ] Run the documented end-to-end scenarios and link the results from
+- [x] Add the tests of the documents.
+- [x] Run the documented end-to-end scenarios and link the results from
       Progress.
-- [ ] Remove `apm.yml`, and the example `lampa-classes` once its service has moved.
-- [ ] Read all documents from the start against the running system, and correct them.
-- [ ] Check `docs/user/` against the released commands, artifacts, and defaults.
+- [x] Remove `apm.yml` and the example `lampa-classes`.
+- [x] Read all documents from the start against the running system, and correct them.
+- [x] Check `docs/user/` against the released commands, artifacts, and defaults.
 
 ## Acceptance
 
 - [ ] A person who did not work on the dispatcher sets up a repository and lands a first
       ticket with the documents alone.
-- [ ] Repository-scoped commands that accept `--instance` resolve the same
+- [x] Repository-scoped commands that accept `--instance` resolve the same
       target from the checkout, worktree, or explicit selection. An ambiguous
       checkout changes nothing. Machine status and updates keep machine scope.
-- [ ] Outside any repository, `fedor land 12` changes nothing and lists the instances.
-- [ ] A misspelled setting keeps a service from starting, and names the right one. The same
+- [x] Outside any repository, `fedor land 12` changes nothing and lists the instances.
+- [x] A misspelled setting keeps a service from starting, and names the right one. The same
       mistake in a running service leaves it working and is reported.
-- [ ] Setting any of the old variables changes nothing.
-- [ ] Every test of the documents fails on a deliberate mistake.
+- [x] Setting any of the old variables changes nothing.
+- [x] Every test of the documents fails on a deliberate mistake.
 - [ ] An existing installation keeps its Ingress state, and opens no second issue for a
       known problem. Renaming its collector does not start a second unit or
       reactivate a paused one.
-- [ ] The end-to-end cases above pass without using an undocumented command
+- [x] The end-to-end cases above pass without using an undocumented command
       or making manual edits to dispatcher state.
 - [ ] Every command and GitHub comment in `docs/user/commands.md` exists in
       the released CLI or dispatcher, and a documented default matches the
       shipped default.
-- [ ] `fedor help` lists every released command, `fedor <command> --help`
+- [x] `fedor help` lists every released command, `fedor <command> --help`
       lists that command's flags, and a command whose flags already answer
       its questions does not prompt.
-- [ ] Every released command accepts `--json` and prints the shared
+- [x] Every released command accepts `--json` and prints the shared
       result. A person at a terminal can finish the same command from the
       prompts.
 
@@ -328,3 +328,40 @@ expected results:
 - 2026-12-24: The operator approved
   [Prometheus metrics](20261224-prometheus-metrics.md). This plan stays
   approved.
+- 2026-12-27: Built. The plans about harnesses, distribution, and fleet commands
+  are not `done`, because they wait for checks that this machine cannot do. The
+  operator asked to finish the work, so this plan did not wait for them.
+  - A misspelled name in any file, also inside an object, is an error that names
+    the file, the setting, and the closest known name. A service that starts
+    with it does no work and reads the files again on each heartbeat. A running
+    one goes on with the last valid settings and shows the error.
+  - The catalog describes every setting, and the tables in
+    [configuration](../configuration.md) come from it. `notifyHook` and
+    `extraIncludes` had no effect. They are gone, and a file that still has
+    them is read without an error.
+  - `intakeTickIntervalMs` is `ingressTickIntervalMs` now, and the skill is
+    `ingress-loop`. The earlier setting still works, and an update rewrites it.
+    The hidden marks in issues keep the word `intake`, so nothing is collected
+    twice.
+  - Tests compare the documents with the program: settings and their defaults,
+    the environment, calls of `fedor`, flags, comments on GitHub, paths, links,
+    examples of settings, and phases. Each of them was also given a mistake or
+    found a real one.
+  - The modules for metrics, status, and BB were written anew in their own
+    stages, so there was nothing to review.
+  - All pages were read from the start. The user pages still said that
+    collectors, updates, transfers, and the minimal pass were not ready, and the
+    example for Sentry lacked the path lists that automatic landing needs.
+- 2026-12-27: The documented scenarios run against the built program with
+  stand-ins for GitHub, the harness, and the service manager:
+
+  | Scenario                | Tests                                                                                                                                    |
+  | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+  | First run               | `TestInstallAndFollowTheReleases`, `TestInstallOutsideACheckout`, `TestInitTakesExistingNamesAndCI`, `TestMinimalInitAndServiceCommands` |
+  | Handover                | `TestTwoInstancesOfOneRepository` and the transfer tests of the loop                                                                     |
+  | Publication and landing | `TestIssueToMergedPullRequest`, `TestLandCommandMergesThroughTheQueue`, and the queue tests of the loop                                  |
+  | Version change          | `TestUpdateWithALiveSession`, `TestBrokenReleaseRollsBack`, `TestKilledUpdateIsFinished`                                                 |
+
+  Open: a person who follows only the documents, a released program, and an
+  installation of the earlier collector, which no longer exists here (G13 to G16
+  in [gaps](../gaps.md)).

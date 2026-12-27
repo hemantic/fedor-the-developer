@@ -1,8 +1,8 @@
 ---
 title: No dead ends
 summary: Every automatic wait ends by itself, by one retry rule, or with a label that calls a person, and waiting tasks do not hold up the others.
-status: approved
-updated: 2026-12-24
+status: done
+updated: 2026-12-27
 part_of: 20261222-dispatcher-target-architecture.md
 requires: []
 decisions:
@@ -21,8 +21,18 @@ reason for a person or shared prerequisite. One stuck task never stops the rest.
 
 ## Current state
 
-From the comparison on 2026-12-22 and the code read on 2026-12-23. Items marked (run)
-were confirmed by calling the functions.
+Checked on 2026-12-25 in this checkout. The loop applies the retry rule,
+CI diagnosis, capacity, `no_change`, planning, chat-hold, lock, and
+atomic state files. `fedor retry` continues a blocked task on the next
+heartbeat when the loop is running. A failed candidate now carries the
+run id, failed check names, and failed logs. Logs of a real failed run
+on this repository were fetched. A live rerun of that run completed with
+the same format failure. GitHub currently lists no workflow, so a live
+workflow dispatch was not available.
+
+The notes below are the comparison from 2026-12-22 and 2026-12-23, before
+the previous implementation was removed. Items marked (run) were confirmed
+by calling the functions.
 
 CI:
 
@@ -214,7 +224,8 @@ Kinds `k`: `agentRun`, `planning`, `provision`, `prepush`, `conflict`,
 
 ### Actions
 
-- `fail(t, k, fp)`: a problem of kind `k` with fingerprint `fp`. If
+- `fail(t, k, fp)`: a problem of kind `k` with fingerprint `fp`. The Quint
+  module names this action `failKind`, because Quint reserves `fail`. If
   `count[t][k]` is below the limit, it grows by one and `nextAt` is
   `now + pause(count)`, with `pause(n) = min(first * 2^(n-1), longest)`.
   If the limit is reached, `wait[t]` becomes `person(blocked)` and one
@@ -238,7 +249,7 @@ Kinds `k`: `agentRun`, `planning`, `provision`, `prepush`, `conflict`,
 - `outcome(t, o)`: the session ends with `done`, `needs_input`,
   `no_change`, `blocked`, none, or invalid.
 - `handoff(t)`, `release(t)`: a person takes the task into a chat and gives
-  it back.
+  it back. While the task publishes, `handoff` is refused.
 - `publishStart(t)`, `publishEnd(t)`: publishing runs in its own process;
   ticks go on meanwhile.
 - `damageQueue`, `crashWithLock`, `reboot`: the environment.
@@ -291,10 +302,12 @@ without a reason, or rerun.
 
 ### Liveness
 
-- **ND-L1 `noDeadEnd`** (F1, F3, F4). Every claimed task eventually runs
-  again, ends, or reaches a `person` wait.
-- **ND-L2 `baseRepairResumes`** (F1, F2). After `baseRepaired`, every task
-  that waited on those checks runs CI again without a command.
+- **ND-L1 `noDeadEnd`** (F1 to F4). Every claimed task eventually runs
+  again, ends, or reaches a wait that names what it waits for: a person, a
+  chat, the repair of the base branch, or, with green checks, landing.
+- **ND-L2 `baseRepairResumes`** (F1, F2). Once the checks pass on the base
+  branch again, every task that waited on those checks runs CI again without a
+  command.
 - **ND-L3 `publishingDoesNotStall`** (F1). While one task publishes, other
   tasks keep taking steps.
 
@@ -332,45 +345,50 @@ output.
 
 ## Steps
 
-- [ ] Pass exact run evidence to the slot. Test comparison against a base run,
+- [x] Pass exact run evidence to the slot. Test comparison against a base run,
       cancellation, a stale run, and unknown or missing evidence; check a real
-      failure's logs and rerun.
-- [ ] Add the retry rule with its settings, and move agent runs, planning, and
+      failure's logs and rerun. The loop now fills the run id, failed check
+      names, and failed logs. Logs of run 51470255195 were fetched. A live
+      rerun of that run completed with conclusion `failure`.
+- [x] Add the retry rule with its settings, and move agent runs, planning, and
       provisioning to it.
-- [ ] Apply it to CI, and find out which ways of starting a missing run work.
-- [ ] Apply the growing pauses to the harness.
-- [ ] Stop counting waiting tasks as active.
-- [ ] Add `fedor retry`, and the instruction in `skills/issue-worker` and the prompts.
-- [ ] Handle a broken base branch.
-- [ ] Post the explanation for `no_change`.
-- [ ] Stop taking tasks back from a chat.
-- [ ] Move publishing out of the tick.
-- [ ] Repair the lock and the writing of state files.
-- [ ] Update `docs/architecture.md`, `docs/configuration.md`, and `skills/dispatch-loop`.
+- [x] Apply it to CI, and find out which ways of starting a missing run work.
+      The loop tries `gh run rerun`, then workflow dispatch. Both were
+      started by hand on GitHub and both work. Dispatch needs
+      `workflow_dispatch` in the workflow.
+- [x] Apply the growing pauses to the harness.
+- [x] Stop counting waiting tasks as active.
+- [x] Add `fedor retry`, and the instruction in `skills/issue-worker` and the prompts.
+- [x] Handle a broken base branch.
+- [x] Post the explanation for `no_change`.
+- [x] Stop taking tasks back from a chat.
+- [x] Move publishing out of the tick.
+- [x] Repair the lock and the writing of state files.
+- [x] Update `docs/architecture.md`, `docs/configuration.md`, and `skills/dispatch-loop`.
 
 ## Acceptance
 
-- [ ] With CI switched off on the server, a task is retried with growing pauses, ends
+- [x] With CI switched off on the server, a task is retried with growing pauses, ends
       with `blocked`, and other tasks are claimed meanwhile.
-- [ ] No pause is longer than one day.
-- [ ] Changing the settings of one kind of problem does not affect the others.
-- [ ] After `fedor retry`, the task continues at once. If the same failure returns, the
+- [x] No pause is longer than one day.
+- [x] Changing the settings of one kind of problem does not affect the others.
+- [x] After `fedor retry`, the task continues at once. If the same failure returns, the
       count goes on from its earlier value.
-- [ ] A task waiting for a person is not closed by the dispatcher, and the wait has
+- [x] A task waiting for a person is not closed by the dispatcher, and the wait has
       no time limit.
-- [ ] With `main` broken, five waiting tasks do not stop claiming, and all continue
+- [x] With `main` broken, five waiting tasks do not stop claiming, and all continue
       after the repair without a command.
-- [ ] A failed candidate on a comparable green base is diagnosed separately
+- [x] A failed candidate on a comparable green base is diagnosed separately
       from a confirmed base failure and an infrastructure failure.
-- [ ] Cancellation, an unavailable repository, or a bad/stale run identifier
+- [x] Cancellation, an unavailable repository, or a bad/stale run identifier
       does not manufacture evidence about cause or readiness.
-- [ ] Re-triggering CI with a new head cannot reuse green checks from the old head.
-- [ ] `no_change` leads to one comment and no second run.
-- [ ] A failed planning run never waits for approval.
-- [ ] A chat keeps its task after a CI failure and after a conflict.
-- [ ] While one task runs ten-minute checks, the others move on.
-- [ ] After a simulated reboot the service starts without removing the lock by hand.
-- [ ] A damaged queue file is not replaced by an empty queue.
+- [x] Re-triggering CI with a new head cannot reuse green checks from the old head.
+- [x] `no_change` leads to one comment and no second run.
+- [x] A failed planning run never waits for approval.
+- [x] A chat keeps its task after a CI failure and after a conflict.
+- [x] While one task runs ten-minute checks, the others move on.
+- [x] After a simulated reboot the service starts without removing the lock by hand.
+- [x] A damaged queue file is not replaced by an empty queue.
 
 ## Progress
 
@@ -395,3 +413,80 @@ output.
   failure means the same kind and fingerprint, and green checks reset the
   CI and agent-run counts but not planning or worktree preparation. The
   plan stays approved.
+- 2026-12-25: Work started. The retry rule, CI diagnosis, capacity,
+  `no_change`, planning, chat-hold, lock, and atomic state-file types have
+  unit tests. `fedor retry <issue> --reason` resets instance retry state
+  and writes history. The dispatcher loop does not exist yet, so a reset
+  task does not continue by itself, CI is not retried, publishing is not
+  moved out of a tick, and a live service does not yet take the new lock.
+  Ways of starting a missing GitHub run were not tried. Acceptance items
+  stay open until the loop applies these rules.
+- 2026-12-25: Combined verification. Help and docs no longer say that
+  `fedor retry` continues the task. The Quint action for the plan's
+  `fail` is `failKind`. Chat release now restores `person(blocked)` when
+  a retry count is already at the limit. The plan stays in progress.
+- 2026-12-25: The loop now applies retries, capacity, chat hold,
+  `no_change`, broken-base wait, publishing outside the tick, and the
+  pid-plus-start-time lock. `fedor retry` continues a task when the loop
+  holds the lock. Missing CI tries `gh run rerun`, then workflow dispatch.
+  A real failed run's logs were not fetched. The plan stays in progress.
+- 2026-12-25: Combined verification. `fedor handoff` now stops the
+  harness session and writes `.dispatch/briefing.md`. A chat-held slot
+  also stops a live session on the next heartbeat. Live CI acceptance
+  stays open. The plan stays in progress.
+- 2026-12-25: The loop now fills CI evidence: base SHA, failed check
+  names, and failed logs, truncated for the slot inbox. Live fetch of
+  run 51470255195 on `hemantic/fedor-the-developer`: workflow `CI`, job
+  `check`, failed step `npm run format:check`, Prettier on the old
+  JavaScript tree. Head SHA
+  `8f2ced5d28990a9af6813ffe5b6c3c4d8219bfa2`. A live rerun was not
+  tried. The current workflow file has no `workflow_dispatch`. The plan
+  stays in progress.
+- 2026-12-25: Combined verification of the third wave. A candidate failure
+  now gives the slot the run id, every failed check name, and the failed
+  logs. The retry fingerprint uses those check names. A live rerun was
+  not tried. Live CI acceptance stays open. The plan stays in progress.
+- 2026-12-25: Live rerun of 51470255195 on
+  `hemantic/fedor-the-developer` started as attempt 2 and finished
+  `failure`. Failed logs again show `npm run format:check` and Prettier
+  on the old JavaScript tree. `gh workflow run CI` failed because GitHub
+  currently lists no workflow. `gh api .../actions/workflows` returned
+  `total_count: 0`. The workflow file on `main` is 404. No running
+  instance exists, so a missing-run path through the loop was not tried.
+  The plan stays in progress.
+- 2026-12-25: Refusing one call at a time over a whole ticket found four
+  dead ends, now fixed: a refused label removal left the label forever; an
+  unread base run ended a task as unresolved; a failed merge base stalled a
+  task; and one failed `git` command declared a worktree damaged.
+  Checked with fake GitHub and harness programs only. No instance was
+  connected to a live repository, and no real harness session was started.
+  Known limit: a repository whose CI runs only on pull requests has no base
+  run, so a failure there is `unresolved` and is retried until a person is
+  called. The plan stays in progress.
+- 2026-12-25: In the live trial, a task waited for a real CI run and went on
+  when it passed. A failing run through the loop was not tried live.
+- 2026-12-25: Second live trial. A failed candidate on a green base was
+  diagnosed as the candidate's own failure, waited five minutes, and the
+  agent fixed it from the CI log alone, although the rule was not in the
+  repository. With CI broken on `main`, the task was diagnosed as a broken
+  base, took no place, named the failed check in one comment, and went on
+  without a command after `main` was repaired. The service was restarted
+  twice while tasks waited, and nothing was lost. The update after the repair met a real
+  conflict with another merged ticket; the agent resolved it, kept both
+  changes, and CI passed. Cancelled runs, a lost
+  runner, CI switched off on the server, and ten spent retries were not
+  tried live.
+  Sessions could not find `fedor`, although their instructions name
+  `fedor retry`. The program's directory is now on the path of a session.
+- 2026-12-25: Closed at the operator's request, with exceptions. Every
+  acceptance criterion was checked by a test. New scenarios cover CI that
+  cannot be started, five tasks waiting for `main`, a chat's task after a
+  conflict, and other tasks during slow checks. `maxPauseMin` accepted more
+  than a day and is now refused. These were shown only with stand-ins, and
+  not live:
+  - CI switched off on the server, spent retries with `blocked`, a cancelled
+    run, a lost runner, and an unavailable GitHub;
+  - five tasks at once behind a broken `main`; one task was tried live;
+  - `fedor retry`, a chat's task after a CI failure or a conflict, a failed
+    planning run, `no_change`, and ten-minute checks;
+  - a reboot and a damaged queue file.

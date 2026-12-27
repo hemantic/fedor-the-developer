@@ -6,8 +6,8 @@ runs each task in a slot through a harness. The dispatcher coordinates; the
 harness is what reads and edits code.
 
 User documentation for operators and small teams:
-[docs/user/README.md](docs/user/README.md). Those pages describe the product
-specified by accepted decisions and approved plans.
+[docs/user/README.md](docs/user/README.md). Those pages describe the program of
+this checkout.
 
 ## How application work is split
 
@@ -48,57 +48,94 @@ machine
         LLM + MCP tools
 ```
 
-On each tick the service:
+When the dispatcher loop runs, on each heartbeat the service:
 
-1. Reads GitHub and local slot state.
-2. Collects Ingress signals and opens or updates issues when configured.
+1. Reads `SDLC.md` and `.fedor/` from the base branch. When that pair
+   changes, the last matched pair stays active until the script check and
+   the agent comparison agree. The heartbeat does not wait for that
+   comparison. When the pair no longer matches, the service may open a
+   pull request that updates `.fedor/` only.
+2. Reads GitHub and local slot state.
 3. Claims ready issues, provisions a worktree, and starts a harness session.
-4. Publishes finished work, waits for CI, reviews, and lands through the
-   repository merge path.
-5. Parks a slot when it needs a person, a retry budget is spent, or setup failed.
+   A claim is a record under `refs/fedor/` in the repository, and it names
+   one instance.
+4. Publishes finished work, waits for CI when that block is on, and parks a
+   slot when a person is needed. A failed CI run gives the slot the run id,
+   failed check names, and failed logs.
+5. Stops claiming when a configured label is missing, and writes that notice
+   to the instance log.
+
+With CI on, finished work is a draft until its checks pass, and until the
+separate review is clear when that block is on. A person then asks to merge
+with `fedor land`, `/land`, or the `land` label, and the service merges the
+exact commit that passed. With CI off, a person merges on GitHub. Ingress
+collectors open issues about problems in Sentry, Grafana, and Aikido, and about
+a broken base branch.
 
 Details: [docs/architecture.md](docs/architecture.md),
 [docs/configuration.md](docs/configuration.md).
 
 ## Install
 
-Install and connect a repository with the product commands on
+Installation and setup for operators are on
 [docs/user/install.md](docs/user/install.md) and
-[docs/user/setup.md](docs/user/setup.md). This checkout can build
-`dist/fedor`. That program currently prints help. It does not yet run the
-dispatcher.
+[docs/user/setup.md](docs/user/setup.md). This checkout builds
+`dist/fedor`. That program connects a repository with `fedor init`,
+changes an instance with `fedor tune`, reports readiness with
+`fedor tune check`, shows `fedor status` and `fedor why`, runs the loop as
+a login service or with `fedor daemon run`, controls it with `pause`,
+`resume`, `start`, `stop`, `enable`, `disable`, and `remove`, passes a task
+to a chat and back with `handoff` and `release`, resets retries with
+`fedor retry`, and merges finished work on `fedor land`. The Ingress collectors
+run as a second service of an instance (`fedor tune --sources`). The
+machine follows the releases by itself (`fedor autoupdate`) or on
+`fedor update`. `install.sh` installs a release with one command. No release is
+published yet.
+
+Until a release exists, build the program and connect a repository from its
+main checkout:
+
+```bash
+make build
+cd ../example-app
+/path/to/fedor-the-developer/dist/fedor init
+```
 
 ## Run a dispatcher
 
-The installed service watches one target repository. Settings come from
-skill defaults, an optional profile under `templates/examples/<name>`, or
-`<repo>/.fedor/`. `FEDOR_CONFIG_DIR` from the launch environment wins over
-`<repo>/.fedor/`. The target repository is not modified by install.
+The installed service watches one target repository. Settings live in files
+only. The dispatcher reads no settings and no keys from the environment.
+Unknown or misplaced settings are errors, and the message names the closest
+known name.
 
-Each instance gets its own service labels: `com.<app>.dispatch`,
-`com.<app>.intake`, and `com.<app>.dispatch-improve`, where `<app>` is the
-checkout directory name.
+Each instance is named `<repo>-<hash>` and keeps its files under
+`~/.fedor/<instance>/`. Two repositories with the same directory name can
+run side by side. Several instances may serve one repository, on one machine
+or on several. `fedor init --take-labels docs` adds another one.
 
 ## Configuration layers
 
-| Layer          | Path                                                |
-| -------------- | --------------------------------------------------- |
-| Skill defaults | `defaults/*.json`                                   |
-| Named profile  | `templates/examples/<name>/` via `FEDOR_CONFIG_DIR` |
-| Repo overlay   | `<repo>/.fedor/*.json`                              |
+| Layer               | Path                   |
+| ------------------- | ---------------------- |
+| Product defaults    | `defaults/`            |
+| Process description | `<repo>/SDLC.md`       |
+| Repository settings | `<repo>/.fedor/`       |
+| Instance settings   | `~/.fedor/<instance>/` |
 
-Copy starter overlays from `templates/.fedor/`. A fuller example lives in
-`templates/examples/example/`. `templates/examples/lampa-classes/` shows a
-Cursor CLI harness adapter.
+`.fedor/process.json` is `SDLC.md` compiled for the algorithm.
+`.fedor/project.json` holds project commands. `.fedor/ingress.json` holds
+Ingress addresses and thresholds. Instance `settings/service.json`,
+`settings/harness.json`, and `settings/ingress.json` hold one service's
+limits, harness, and collector switches. Keys live in `secrets.env`.
 
-Key knobs: SDLC labels, timeouts, CI gate, project commands, harness adapter
-(`cursor-cli` / `bb`), Ingress collectors, ship-gate paths.
-For BB, copy `templates/.fedor/adapters.bb.json` into the process config and
-set `adapters.agent.bb.provider` (for example `codex` or `claude-code`).
+Copy starter files from `templates/`. CI is off by default. The default
+label roles are `go`, `plan-required`, `approved`, `land`, `1. claimed`,
+`2. plan`, `3. review`, `needs-input`, and `blocked`.
 
 ## Skills
 
-Root `SKILL.md` plus `skills/dispatch-loop`, `issue-worker`, `intake-loop`.
+Root `SKILL.md` plus `skills/dispatch-loop`, `issue-worker`, `ingress-loop`,
+`blocked-recovery`.
 These are for the operator. Project process skills such as `ci-gate` and
 `review-changes` stay in the target repository. The dispatcher does not copy
 them into a worktree.
@@ -122,6 +159,7 @@ tool names; this section is where they are named.
 | Formatter          | `dprint` for Go, JSON, Markdown, and YAML                        |
 | Tests and coverage | `go test`, with a statement coverage baseline in CI              |
 | Model traces       | `quint-connect-go`, to be tried on `spec/quint/claims.qnt` first |
+| Model checks       | Quint 0.35.1, and Java 21 for `quint verify`                     |
 
 Go fits because every harness is an outside program, Intel Macs stay
 supported after 2028, and the operating system releases a lock when its

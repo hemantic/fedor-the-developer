@@ -1,0 +1,64 @@
+# A release on a schedule. Copy this file to .github/workflows/release.yml of
+# your repository, and put your own release and deployment into the last step.
+#
+# - At most one release starts per scheduled time, however many changes landed.
+# - A release never overlaps another one. A run that is already deploying is not
+#   cancelled.
+# - The newest commit of the base branch whose checks passed is released.
+# - Nothing is released when that commit already has a release.
+name: Release
+
+on:
+  schedule:
+    - cron: "0 9-18 * * 1-5"
+  workflow_dispatch:
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  actions: read
+
+env:
+  # The workflow that Fedor waits for, the same as ci.workflow in
+  # .fedor/process.json.
+  CI_WORKFLOW: ci.yml
+  BASE_BRANCH: main
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Find the newest commit with green checks
+        id: pick
+        run: |
+          sha="$(gh run list --workflow "$CI_WORKFLOW" --branch "$BASE_BRANCH" --status success --limit 1 --json headSha --jq '.[0].headSha // ""')"
+          released=""
+          if tag="$(gh release view --json tagName --jq .tagName 2>/dev/null)"; then
+            released="$(gh api "repos/$GH_REPO/commits/$tag" --jq .sha)"
+          fi
+          if [ -z "$sha" ] || [ "$sha" = "$released" ]; then
+            echo "Nothing to release."
+            sha=""
+          fi
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+
+      - name: Check out
+        if: steps.pick.outputs.sha != ''
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.pick.outputs.sha }}
+
+      - name: Release and deploy
+        if: steps.pick.outputs.sha != ''
+        env:
+          SHA: ${{ steps.pick.outputs.sha }}
+        run: |
+          # Build and deploy here. The release is recorded last, so a failed
+          # deployment is tried again at the next scheduled time.
+          gh release create "v$(date -u +%Y.%m.%d-%H%M)" --target "$SHA" --generate-notes

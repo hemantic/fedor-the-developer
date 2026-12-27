@@ -1,0 +1,8 @@
+{
+  "maxOpen": 20,
+  "checkEveryMin": 60,
+  "sentry": { "enabled": false },
+  "grafana": { "enabled": false },
+  "aikido": { "enabled": false },
+  "brokenBase": { "enabled": false }
+}

@@ -1,0 +1,28 @@
+{
+  "sentry": {
+    "host": "https://sentry.io",
+    "org": "",
+    "project": "",
+    "minEvents": 1,
+    "start": "manual",
+    "noise": []
+  },
+  "grafana": {
+    "url": "",
+    "app": "",
+    "project": "",
+    "infraAlertNames": [],
+    "appAlertNames": [],
+    "start": "manual",
+    "noise": []
+  },
+  "aikido": {
+    "repoName": "",
+    "severities": ["critical", "high"],
+    "start": "manual",
+    "noise": []
+  },
+  "brokenBase": {
+    "start": "manual"
+  }
+}

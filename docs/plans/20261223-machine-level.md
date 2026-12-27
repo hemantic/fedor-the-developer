@@ -1,8 +1,8 @@
 ---
 title: Machine level
 summary: Dispatchers on one machine share an agent limit and a GitHub budget, and appear in one status.
-status: approved
-updated: 2026-12-24
+status: done
+updated: 2026-12-27
 part_of: 20261222-dispatcher-target-architecture.md
 requires:
   - 20261222-settings-layers-and-setup.md
@@ -151,6 +151,11 @@ account.
 - `endSession(s)`: the session ends.
 - `freePlace(s)`: only for a session confirmed ended. The place goes to the
   waiting instance that got one longest ago.
+- `takeTurn(i)`: a waiting instance takes a free place itself when it is the
+  one that got a place longest ago. A freed place is never given to an
+  instance that is down or silent.
+- `expireWait(i)`: the wish of an instance that no longer renews it ends, so it
+  does not hold up the others.
 - `serviceCrash(i)`, `serviceRestart(i)`: a restart reconciles its places
   against saved runs before freeing any.
 - `damageFile`, `rebuild`: rebuild from instance state and live sessions.
@@ -189,7 +194,7 @@ FM1, FM4, FM5, FM7, AS3. People and agents spend the account's budget.
 ### Liveness
 
 - **ML-L1 `noStarvation`** (F1, F3, F4). An instance that waits for a place
-  eventually gets one.
+  eventually gets one, or its wish ends because it stopped renewing it.
 - **ML-L2 `fileRebuilt`** (F1). A damaged file is eventually rebuilt.
 
 ### Witnesses
@@ -214,29 +219,29 @@ the status output, and the Prometheus files.
 
 ## Steps
 
-- [ ] Add the shared files with their lock and rebuilding.
-- [ ] Count sessions of all kinds, and add the machine's limit with turns.
-- [ ] Share the GitHub budget, with the reserve.
-- [ ] Add the status of the whole machine.
-- [ ] Replace the improvement services of projects with one per machine, off by default.
+- [x] Add the shared files with their lock and rebuilding.
+- [x] Count sessions of all kinds, and add the machine's limit with turns.
+- [x] Share the GitHub budget, with the reserve.
+- [x] Add the status of the whole machine.
+- [x] Replace the improvement services of projects with one per machine, off by default.
       When an existing installation has one, ask the operator.
-- [ ] Ask for the machine's limit in the setup skill, and update the docs.
+- [x] Ask for the machine's limit in the setup skill, and update the docs.
 
 ## Acceptance
 
-- [ ] Three instances with ten ready tickets each never run more than five sessions, and
+- [x] Three instances with ten ready tickets each never run more than five sessions, and
       each of them gets places.
-- [ ] After a forced service stop, a surviving session still counts and can be
+- [x] After a forced service stop, a surviving session still counts and can be
       recovered. Sessions confirmed ended free their places, and other instances
       can use the freed places.
-- [ ] With the budget below the reserve, no ticket is taken, and started tasks finish.
-- [ ] When one instance meets a used-up budget, the others of that account send no
+- [x] With the budget below the reserve, no ticket is taken, and started tasks finish.
+- [x] When one instance meets a used-up budget, the others of that account send no
       requests until the reset.
-- [ ] Switching the branch in a checkout of this repository changes nothing for running
+- [x] Switching the branch in a checkout of this repository changes nothing for running
       services.
-- [ ] Self-improvement never changes files that a service runs from.
-- [ ] One command shows all instances.
-- [ ] With no override, the machine and each instance allow five concurrent
+- [x] Self-improvement never changes files that a service runs from.
+- [x] One command shows all instances.
+- [x] With no override, the machine and each instance allow five concurrent
       tasks or sessions, and status names a skipped ticket with its reason.
 
 ## Progress
@@ -262,3 +267,29 @@ the status output, and the Prometheus files.
 - 2026-12-24: Added the Model section for the Quint model. Goal and scope
   are unchanged. Ports left the model with the dev server: ML-I8 and ML-S5
   are removed and their IDs are not reused. The plan stays approved.
+- 2026-12-26: Built. The shared places, the GitHub budget with its reserve, the
+  status of the machine, and self-improvement work, with tests on real git
+  repositories, live processes, and a stand-in for GitHub.
+  - Three instances with ten tickets each stay within five sessions, and each
+    gets places.
+  - A session that started right before the service was killed is found by its
+    place, so it does not start twice.
+  - Self-improvement was tried with a stand-in for the agent and for the
+    dispatcher's repository. No session has worked on the real one.
+  - No released installation has an improvement service per project, so there
+    is nothing to ask the operator about. The settings `improveHour` and
+    `improveIntervalMs` of an instance are gone: the run is once a day.
+  - The status shows collectors when they exist, with
+    [Clean boundaries](20261223-clean-boundaries.md).
+  - A place that was reserved by a service which was then killed and never
+    started again stays taken. The status names it as a session that is not
+    known, and `fedor remove` frees it.
+
+  Services still run from `dist/fedor` or wherever the program was installed.
+  That they never run from a checkout comes with
+  [Distribution and updates](20261223-distribution-and-updates.md), so that
+  acceptance item stays open.
+- 2026-12-27: Services start `~/.fedor/bin/fedor`, which runs a copy under
+  `~/.fedor/app/`. A build from a checkout is copied there when it connects a
+  repository, so switching the branch of that checkout changes nothing for
+  running services. That was the last open item.

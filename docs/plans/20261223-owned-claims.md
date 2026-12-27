@@ -1,8 +1,8 @@
 ---
 title: Owned claims
 summary: Every task belongs to one named instance, so several dispatchers can serve one repository without taking the same ticket or landing against each other.
-status: approved
-updated: 2026-12-24
+status: done
+updated: 2026-12-27
 part_of: 20261222-dispatcher-target-architecture.md
 requires:
   - 20261222-settings-layers-and-setup.md
@@ -113,6 +113,8 @@ notice names the silent instance and the time of its last update, which
 together identify one silence period. The notice stays on the claim when the claim ends and when a new claim updates the
 `ended` record, so one silence period gets one comment per task even if the
 task is released and claimed again. A paused service still updates its record.
+An instance that returns from silence updates its record before it takes a new
+ticket. When that update fails, it takes none.
 
 A repository user with write access can leave the task waiting or transfer it:
 
@@ -142,8 +144,9 @@ A repository user with write access can leave the task waiting or transfer it:
    expected claim version or head, so it can no longer take effect. A
    plain write without an answer from a silent owner keeps the handover
    pending, and the operator decides.
-3. If reachable, the old instance stops its run and records the last safe
-   GitHub checkpoint. If silent, use the last confirmed checkpoint only
+3. If reachable, the old instance stops its run, sends unsent work to a
+   branch of its own, and records that branch with the last safe GitHub
+   checkpoint, so that the next agent can read it. If silent, use the last confirmed checkpoint only
    when no remote operation is unresolved. Preserve the current phase and
    its SDLC version with the checkpoint. A chat-held task is not launched
    in the new instance until the person releases it.
@@ -224,8 +227,10 @@ instances on two machines, three tasks, one writer and one triage user.
 
 ### Actions
 
-- `claim(i, t)`: `i` is up, `t` is ready and fits `i`, `i` is under its
-  limit. Creates `claim[t]` with owner `i`, generation 0, and attempt 1
+- `claim(i, t)`: `i` is up, its own record is not silent, `t` is ready and
+  fits `i`, `i` is under its limit. An instance that returns from silence
+  therefore writes its record first: the others have reported this silence
+  already, so nobody would hear of a new task if it stopped again. Creates `claim[t]` with owner `i`, generation 0, and attempt 1
   (AS1), or updates an `ended` record to the next attempt (AS2). Fails when
   another instance created or updated it first.
 - `announce(i, t)`: owner only. Sets the claim label, removes the start
@@ -254,8 +259,9 @@ instances on two machines, three tasks, one writer and one triage user.
 - `commitHandover(x, t)`: `ops` is empty, a checkpoint is confirmed, and
   the handover is still the one recorded. Updates `claim[t]` with AS2 to
   owner `to`, generation plus one, no handover.
-- `abortHandover(x, t)`: only if no commit happened and `ops` is empty.
-  Restores the old owner at the same generation.
+- `abortHandover(x, t)`: only if no commit happened. Restores the old owner
+  at the same generation. Its registered `ops` stay as they are. A person asks
+  for it with `/transfer` and the name of the owner.
 - `receiverStart(to, t)`: reads a committed record that names `to`, and the
   task is not chat-held.
 - `staleOwnerReturns(i, t)`: `i` reads a generation newer than its own.
@@ -320,7 +326,7 @@ FM1 to FM7, AS1, AS2. People act only through comments, labels, and
   instance with free capacity is eventually claimed.
 - **OC-L2 `handoverResolves`** (F1, F2). A handover whose old owner is up
   eventually commits or aborts. With a silent owner it resolves when no op
-  is unsettled.
+  is unsettled. While the receiver is silent, the handover waits.
 - **OC-L3 `silentTasksMarked`** (F1, F2). The open tasks of an instance
   silent for a day eventually have `needs-input`, when another instance is
   up.
@@ -354,63 +360,66 @@ FM1 to FM7, AS1, AS2. People act only through comments, labels, and
 
 ### Not modeled
 
-Refs or branches as the storage (AS1 and AS2 stand for both), whether refs
+The unsent work that a running owner sends before the commit: `staleReturn`
+stands for it. Refs or branches as the storage (AS1 and AS2 stand for both), whether refs
 start CI or appear in branch lists, what records contain, setup and
-`fedor tune check`.
+`fedor tune check`. Also a repeated `/transfer` for the same handover. With it
+a person accepts that a write without an answer may still arrive, and
+`commitHandover` then no longer waits for `ops` to be empty.
 
 ## Steps
 
-- [ ] Try the refs on GitHub: creation by two clients at once, conflicting updates,
+- [x] Try the refs on GitHub: creation by two clients at once, conflicting updates,
       repository rules, and whether CI starts. Choose refs or branches.
-- [ ] Add the shared records and the instance's announcement.
-- [ ] Claim before creating the worktree, and show the name in the comment.
-- [ ] Continue only own claims after a start, within the limit.
-- [ ] Give running installations claims for the tasks in their own registry. For other
+- [x] Add the shared records and the instance's announcement.
+- [x] Claim before creating the worktree, and show the name in the comment.
+- [x] Continue only own claims after a start, within the limit.
+- [x] Give running installations claims for the tasks in their own registry. For other
       issues with `1. claimed`, ask the operator.
-- [ ] Divide tickets by labels.
-- [ ] Implement conditional write registration and reconciliation for
+- [x] Divide tickets by labels.
+- [x] Implement conditional write registration and reconciliation for
       publishing, landing, and cleanup, then the conditional handover.
       Recover an interrupted transfer with the same claim, checkpoint, and
       phase policy.
-- [ ] Pass finished tasks to the landing instance.
-- [ ] Run collectors only in the instance with the role.
-- [ ] Let setup add a second instance, and show all instances in the status.
-- [ ] Update `docs/architecture.md`, `docs/configuration.md`, and the skills.
+- [x] Pass finished tasks to the landing instance.
+- [x] Run collectors only in the instance with the role.
+- [x] Let setup add a second instance, and show all instances in the status.
+- [x] Update `docs/architecture.md`, `docs/configuration.md`, and the skills.
 
 ## Acceptance
 
-- [ ] Two instances that see 20 ready tickets at the same moment claim each of them
+- [x] Two instances that see 20 ready tickets at the same moment claim each of them
       exactly once.
-- [ ] The comment on every task names its instance. Claiming removes the start
+- [x] The comment on every task names its instance. Claiming removes the start
       label.
-- [ ] An instance with an empty registry does not adopt another one's tasks.
-- [ ] A ticket with a specialist's label goes to the specialist, and one without any
+- [x] An instance with an empty registry does not adopt another one's tasks.
+- [x] A ticket with a specialist's label goes to the specialist, and one without any
       such label goes to the general instance.
-- [ ] After a day of silence the tasks have `needs-input`, and no other instance has
+- [x] After a day of silence the tasks have `needs-input`, and no other instance has
       started them.
-- [ ] After `/transfer` the new instance continues from the branch. The old one, when it
+- [x] After `/transfer` the new instance continues from the branch. The old one, when it
       returns, starts nothing and its unpushed work is in a branch.
-- [ ] Concurrent transfers of the same generation produce one owner, with no
+- [x] Concurrent transfers of the same generation produce one owner, with no
       unclaimed interval. The loser cannot start or mutate the task.
-- [ ] Interrupt a transfer before and after commitment. Resuming it neither
+- [x] Interrupt a transfer before and after commitment. Resuming it neither
       duplicates the transfer nor allows a stale worker to publish or land.
-- [ ] An unresolved old write keeps the handover pending. A silent owner
+- [x] An unresolved old write keeps the handover pending. A silent owner
       without outstanding writes transfers from the last confirmed checkpoint.
-- [ ] A task released and claimed again during one silence period of its
+- [x] A task released and claimed again during one silence period of its
       owner gets one silence comment, not two.
-- [ ] A handover to an instance that runs but has not updated its record for
+- [x] A handover to an instance that runs but has not updated its record for
       a day stays pending until that instance updates its record.
-- [ ] If a member changes claim generation before all batch reservations are
+- [x] If a member changes claim generation before all batch reservations are
       recorded, no landing write is sent.
-- [ ] Transferring a task in a running phase while the SDLC changes preserves
+- [x] Transferring a task in a running phase while the SDLC changes preserves
       that phase's policy on the new machine and uses the active policy only
       at its next phase boundary.
-- [ ] A writer who did not start or own the task can transfer it and give new
+- [x] A writer who did not start or own the task can transfer it and give new
       instructions after transfer. A triage user can do neither, and only the
       current owner acts on the authorized instructions.
-- [ ] Tasks of both instances land through one queue, and a failed one returns to its
+- [x] Tasks of both instances land through one queue, and a failed one returns to its
       owner.
-- [ ] An installation with one instance works as before.
+- [x] An installation with one instance works as before.
 
 ## Progress
 
@@ -432,3 +441,71 @@ start CI or appear in branch lists, what records contain, setup and
   one to a silent instance waits; an ended claim stays as an `ended` record
   with its last attempt; and one conditional update decides who posts the
   silence notice. The plan stays approved.
+- 2026-12-26: Tried the refs on GitHub in a private trial repository. Of two
+  clients that create a ref at once, one wins, and so does one of two updates
+  from the same value. One push changes several refs or none. The refs started no CI
+  and stood in no list of branches. The repository had no rules, so rules
+  about these refs were not tried. Refs are the storage. They are read and written with git and
+  cost no request of the GitHub API. The trial refs are deleted.
+- 2026-12-26: Built the plan except the step about collectors, because no
+  collector exists yet. The role `ingress` is assigned and moves like the
+  others. OC-I13 has nothing to run against until then. Every other scenario of the Model section has a test on real git repositories
+  with a stand-in for GitHub, and one test runs the built program: a second
+  instance through `fedor init`, a division by labels, a transfer, and
+  `fedor remove` with the roles passed on.
+  Choices made on the way:
+  - Commands: `--take-labels` and `--roles` in `fedor init` and `fedor tune`,
+    `--roles-to` in `fedor remove`. `takeLabels` is a setting of the instance.
+  - `/transfer` with the name of the owner cancels a transfer that waits. The
+    same `/transfer` once more goes on without the answer to an old write.
+    This is how the operator decides in step 3 of the handover.
+  - Only the instance with the role `general` repairs `.fedor/`.
+  - A label that GitHub refused no longer cancels a claim. The announcement is
+    repeated, and the agent starts after it.
+  - When the records cannot be read, the heartbeat changes nothing on GitHub.
+  - In the model, `abort` no longer asks for empty `ops`, as the Model section
+    now says. The invariants hold in random runs.
+- 2026-12-26: Ran two instances with a real agent and real CI against GitHub, in
+  a private trial repository. Both ran on one machine, from two checkouts. Seven
+  tickets, each done once:
+  - Labels divided three tickets between a general instance and a specialist.
+  - Both then took the same label and started together. For each of four
+    tickets both tried, GitHub took one claim, and each instance got two.
+  - Two running tasks were transferred, and the receiver finished them.
+  - The queue landed tasks of both owners in one tested batch, and after the
+    role moved, the other instance landed the last task.
+
+  Two defects showed up and are fixed, and a test covers each. The landing
+  instance did not record that a task of another owner had landed, so it could
+  join the task again; the claim now carries that answer. The unsent work was
+  sent only after the new owner had the task, so its agent did not know the
+  branch; the record now names it. A warning of `fedor init` called an instance
+  of the same repository another repository's.
+
+  Not tried on GitHub: a day of silence, two machines, and a transfer with an
+  unanswered write.
+- 2026-12-26: Status. Fifteen of the sixteen acceptance items are checked by
+  tests on real git repositories with a stand-in for GitHub. That concurrent
+  transfers leave one owner is also an invariant of the model (OC-I5).
+  Still open:
+  - The step about collectors, which waits for stage 6.
+  - The acceptance item about directing a transferred task. The tests cover
+    who may transfer. No test gives the new owner an instruction after the
+    transfer.
+  - What the live run above did not try.
+
+  The plan stays `in_progress` until the operator closes it. Until then
+  [Choosing work](20261223-choosing-work.md) does not start.
+- 2026-12-26: The missing test is written: after a transfer only the new owner
+  follows a writer's instruction, and a triage user can neither transfer nor
+  instruct. Every acceptance item is checked. One step is open, the one about
+  collectors. It waits for stage 6, which itself waits for this plan, so
+  [Choosing work](20261223-choosing-work.md) starts without it. See G1 in
+  [gaps](../gaps.md).
+- 2026-12-26: The last step is done with
+  [Clean boundaries](20261223-clean-boundaries.md): only the instance with the
+  role `ingress` runs collectors. The plan is closed. Two machines, a day of
+  silence, and a transfer with an unanswered write were not tried on GitHub.
+- 2026-12-27: The liveness check of the model found that an instance back from
+  silence could claim a ticket before its own record was renewed. Now it takes
+  none until then, in the model and in the program.

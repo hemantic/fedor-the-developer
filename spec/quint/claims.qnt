@@ -4,8 +4,8 @@
 // Each action is `all { canX(s, ...), s' = ... }`, so tests can check that an
 // action is refused with `expect(not(canX(s, ...)))` and go on.
 //
-// Landing batches (OC-I9, OC-I10, OC-W2), the ingress role (OC-I13), and
-// liveness (OC-L1 to OC-L3) are not in this module yet.
+// Liveness OC-L1 to OC-L3 is named here; checking it needs fairness and
+// `quint verify --temporal`.
 module claims {
   const INSTANCES: Set[str]
   const GENERAL: str
@@ -14,6 +14,9 @@ module claims {
   const TASKS: Set[int]
   // Instance label of each ticket; "" when it has none.
   const LABEL: int -> str
+  const USERS: Set[str]
+  // Access of each user: Write, Triage, Read, or None.
+  const ACCESS: str -> str
   const LIMIT: int
   const DAY: int
   const MAX_TIME: int
@@ -22,6 +25,20 @@ module claims {
   // Broken variants that the tests expect to violate an invariant.
   const SETTLE_BY_OBSERVATION: bool
   const NOTICE_WITHOUT_CAS: bool
+  const LAND_WITHOUT_FULL_RESERVE: bool
+  const LAND_WITHOUT_ROLE: bool
+  const COLLECT_WITHOUT_ROLE: bool
+  const ADOPT_WRONG_OWNER: bool
+  const PROVISION_BEFORE_COMMIT: bool
+  const RELEASE_TO_ABSENT: bool
+  const COMMIT_SKIPS_GEN: bool
+  const REGISTER_WITHOUT_OWNER: bool
+  const SILENCE_STEALS: bool
+  const COMMIT_DROPS_UNPUSHED: bool
+  const COMMIT_RESELECTS_POLICY: bool
+  const PROVISION_CHAT_HELD: bool
+  const CLAIM_UNFIT: bool
+  const RECLAIM_SAME_ATTEMPT: bool
 
   type Status = Absent | Active | Ended
 
@@ -48,6 +65,10 @@ module claims {
     ops: Set[int],
     // The silence period last announced: the instance and its last activity.
     notice: (str, int),
+    // Exact commit the owner marked ready to land; 0 when none.
+    readySha: int,
+    readyGen: int,
+    readyAttempt: int,
   }
 
   // A registered dispatcher write. `conditional` writes carry the claim
@@ -60,6 +81,8 @@ module claims {
     conditional: bool,
     applied: bool,
     answered: bool,
+    // publish, land, cleanup, or labels.
+    kind: str,
   }
 
   type Held = { inst: str, task: int, attempt: int, gen: int }
@@ -109,6 +132,18 @@ module claims {
     pending: bool,
   }
 
+  type QueueEntry = { task: int, sha: int, gen: int, owner: str }
+
+  type LandSend = {
+    lander: str,
+    roleHolder: str,
+    members: Set[int],
+    owners: Set[str],
+    allReserved: bool,
+  }
+
+  type LandOk = { members: Set[int], owners: Set[str] }
+
   type State = {
     now: int,
     up: str -> bool,
@@ -136,6 +171,21 @@ module claims {
     commits: List[Commit],
     claimLog: List[ClaimEvent],
     regs: List[Registration],
+    // Holders of landing, general, and ingress.
+    roles: str -> str,
+    head: int -> int,
+    draft: int -> bool,
+    queued: Set[QueueEntry],
+    batch: Set[int],
+    batchSent: bool,
+    // Task to the generation reserved for the current batch.
+    reserved: int -> int,
+    landSends: List[LandSend],
+    landOks: List[LandOk],
+    collectors: List[str],
+    landed: Set[int],
+    returned: Set[int],
+    cmds: Set[int],
   }
 
   var s: State
@@ -152,6 +202,9 @@ module claims {
     handover: NoHandover,
     ops: Set(),
     notice: ("", -1),
+    readySha: 0,
+    readyGen: -1,
+    readyAttempt: -1,
   }
 
   pure val noHandover: HandoverRec = {
@@ -171,6 +224,7 @@ module claims {
     conditional: false,
     applied: true,
     answered: true,
+    kind: "publish",
   }
 
   pure def isPending(c: Claim): bool = c.handover != NoHandover
@@ -225,6 +279,65 @@ module claims {
     isUp(st, i) and holdsCurrent(st, i, t) and allowsWrite(c, i, c.attempt, c.gen)
   }
 
+  pure def holdsRole(st: State, r: str, i: str): bool =
+    st.roles.keys().contains(r) and st.roles.get(r) == i
+
+  pure def hasWrite(u: str): bool =
+    USERS.contains(u) and ACCESS.keys().contains(u) and ACCESS.get(u) == "Write"
+
+  // A landing reservation is valid while the claim stays at that attempt
+  // and generation and no handover is pending. The lander need not own it.
+  pure def allowsLand(c: Claim, attempt: int, gen: int): bool = and {
+    c.status == Active,
+    c.attempt == attempt,
+    c.gen == gen,
+    not(isPending(c)),
+  }
+
+  pure def readyCurrent(st: State, t: int): bool = {
+    val c = claimOf(st, t)
+    and {
+      c.status == Active,
+      c.readySha > 0,
+      c.readySha == st.head.get(t),
+      c.readyGen == c.gen,
+      c.readyAttempt == c.attempt,
+      not(st.draft.get(t)),
+    }
+  }
+
+  pure def reservedAtCurrent(st: State, t: int): bool = {
+    val c = claimOf(st, t)
+    and {
+      st.reserved.keys().contains(t),
+      st.reserved.get(t) == c.gen,
+      allowsLand(c, c.attempt, c.gen),
+      c.readySha == st.head.get(t),
+      c.readyGen == c.gen,
+    }
+  }
+
+  pure def batchReserved(st: State): bool =
+    st.batch.size() > 0 and st.batch.forall(t => reservedAtCurrent(st, t))
+
+  pure def batchOwners(st: State): Set[str] =
+    st.batch.map(t => claimOf(st, t).owner)
+
+  pure def landOpIds(st: State, t: int): Set[int] =
+    claimOf(st, t).ops.filter(n => opOf(st, n).kind == "land")
+
+  pure def clearLandOps(st: State, members: Set[int]): State = {
+    val ids = members.fold(Set(), (acc, t) => acc.union(landOpIds(st, t)))
+    val claims1 = members.fold(st.claims, (m, t) => {
+      val c = if (m.keys().contains(t)) m.get(t) else emptyClaim
+      m.set(t, c.with("ops", c.ops.exclude(landOpIds(st, t))))
+    })
+    val ops1 = ids.fold(st.ops, (m, n) =>
+      if (m.keys().contains(n)) m.set(n, m.get(n).with("answered", true)) else m
+    )
+    st.with("claims", claims1).with("ops", ops1)
+  }
+
   pure def staleHolds(st: State, i: str, t: int): Set[Held] = {
     val c = claimOf(st, t)
     st.held.filter(h => h.inst == i and h.task == t and (h.attempt != c.attempt or h.gen != c.gen))
@@ -270,24 +383,40 @@ module claims {
     commits: List(),
     claimLog: List(),
     regs: List(),
+    roles: Map("landing" -> GENERAL, "general" -> GENERAL, "ingress" -> GENERAL),
+    head: TASKS.mapBy(_ => 0),
+    draft: TASKS.mapBy(_ => true),
+    queued: Set(),
+    batch: Set(),
+    batchSent: false,
+    reserved: Map(),
+    landSends: List(),
+    landOks: List(),
+    collectors: List(),
+    landed: Set(),
+    returned: Set(),
+    cmds: Set(),
   }
 
   // ---- Claiming ----
 
   // Claim step 2: create the ref (AS1), or update an `ended` record (AS2).
   // The update keeps the silence notice, so a release and a new claim within
-  // one silence period do not produce a second notice.
+  // one silence period do not produce a second notice. An instance whose own
+  // record says it is silent writes its record first: otherwise a task claimed
+  // again in that silence period would get no notice.
   pure def canClaim(st: State, i: str, t: int): bool = and {
     isUp(st, i),
+    not(silent(st, i)),
     st.ready.contains(t),
     claimOf(st, t).status != Active,
-    fits(st, i, t),
+    CLAIM_UNFIT or fits(st, i, t),
     st.held.filter(h => h.inst == i).size() < LIMIT,
   }
 
   action claim(i: str, t: int): bool = {
     val c = claimOf(s, t)
-    val attempt = c.attempt + 1
+    val attempt = if (RECLAIM_SAME_ATTEMPT) c.attempt else c.attempt + 1
     all {
       canClaim(s, i, t),
       s' = setClaim(s, t, emptyClaim
@@ -297,7 +426,11 @@ module claims {
           .with("policy", s.policy)
           .with("notice", c.notice))
         .with("held", s.held.union(Set({ inst: i, task: t, attempt: attempt, gen: 0 })))
-        .with("claimLog", s.claimLog.append({ task: t, inst: i, attempt: attempt, fits: fits(s, i, t) })),
+        .with("claimLog", s.claimLog.append({ task: t, inst: i, attempt: attempt, fits: fits(s, i, t) }))
+        .with("head", s.head.set(t, 1))
+        .with("draft", s.draft.set(t, true))
+        .with("landed", s.landed.exclude(Set(t)))
+        .with("returned", s.returned.exclude(Set(t))),
     }
   }
 
@@ -316,9 +449,9 @@ module claims {
   pure def canProvision(st: State, i: str, t: int): bool = {
     val c = claimOf(st, t)
     and {
-      ownerMayWrite(st, i, t),
-      c.gen > 0 or st.announced.contains((t, i, c.attempt)),
-      not(st.chatHeld.contains(t)),
+      PROVISION_BEFORE_COMMIT or ownerMayWrite(st, i, t),
+      PROVISION_BEFORE_COMMIT or c.gen > 0 or st.announced.contains((t, i, c.attempt)),
+      PROVISION_CHAT_HELD or not(st.chatHeld.contains(t)),
       not(st.sessions.contains((i, t))),
     }
   }
@@ -336,7 +469,7 @@ module claims {
     and {
       isUp(st, i),
       c.status == Active,
-      c.owner == i,
+      ADOPT_WRONG_OWNER or c.owner == i,
       not(isPending(c)),
       not(holdsCurrent(st, i, t)),
     }
@@ -371,7 +504,7 @@ module claims {
 
   action release(i: str, t: int): bool = all {
     canRelease(s, i, t),
-    s' = setClaim(s, t, claimOf(s, t).with("status", Ended))
+    s' = setClaim(s, t, claimOf(s, t).with("status", if (RELEASE_TO_ABSENT) Absent else Ended))
       .with("held", s.held.exclude(currentHold(s, i, t)))
       .with("needsInput", s.needsInput.exclude(Set(t))),
   }
@@ -404,7 +537,7 @@ module claims {
 
   // Atomic handover step 2: register a write against the held generation.
   pure def canRegister(st: State, i: str, t: int): bool =
-    st.ops.keys().size() < MAX_OPS and ownerMayWrite(st, i, t)
+    st.ops.keys().size() < MAX_OPS and (REGISTER_WITHOUT_OWNER or ownerMayWrite(st, i, t))
 
   action register(i: str, t: int, conditional: bool): bool = {
     val c = claimOf(s, t)
@@ -420,6 +553,7 @@ module claims {
           conditional: conditional,
           applied: false,
           answered: false,
+          kind: "publish",
         }))
         .with("regs", s.regs.append({
           task: t,
@@ -443,7 +577,8 @@ module claims {
       st.ops.keys().contains(n),
       not(op.applied),
       not(op.answered),
-      not(op.conditional) or allowsWrite(claimOf(st, op.task), op.owner, op.attempt, op.gen),
+      if (op.kind == "land") allowsLand(claimOf(st, op.task), op.attempt, op.gen)
+      else (not(op.conditional) or allowsWrite(claimOf(st, op.task), op.owner, op.attempt, op.gen)),
     }
   }
 
@@ -455,6 +590,7 @@ module claims {
       s' = s
         .with("ops", s.ops.set(n, op.with("applied", true)))
         .with("unpushed", s.unpushed.exclude(Set((op.owner, op.task))))
+        .with("head", if (op.kind == "publish") s.head.set(op.task, s.head.get(op.task) + 1) else s.head)
         .with("applied", s.applied.append({
           task: op.task,
           owner: op.owner,
@@ -482,7 +618,10 @@ module claims {
   pure def canSettle(st: State, i: str, n: int): bool = {
     val op = opOf(st, n)
     val c = claimOf(st, op.task)
-    val cannotApply = op.conditional and not(allowsWrite(c, op.owner, op.attempt, op.gen))
+    val cannotApply = op.conditional and (
+      if (op.kind == "land") not(allowsLand(c, op.attempt, op.gen))
+      else not(allowsWrite(c, op.owner, op.attempt, op.gen))
+    )
     val observedAbsent = SETTLE_BY_OBSERVATION and not(op.applied)
     and {
       isUp(st, i),
@@ -504,9 +643,11 @@ module claims {
   // ---- Handover ----
 
   // Atomic handover step 1. A receiver without an instance record is refused.
-  pure def canRequestTransfer(st: State, t: int, receiver: str): bool = {
+  pure def canRequestTransfer(st: State, u: str, t: int, receiver: str, cmd: int): bool = {
     val c = claimOf(st, t)
     and {
+      hasWrite(u),
+      not(st.cmds.contains(cmd)),
       INSTANCES.contains(receiver),
       c.status == Active,
       not(isPending(c)),
@@ -514,10 +655,10 @@ module claims {
     }
   }
 
-  action requestTransfer(t: int, receiver: str): bool = {
+  action requestTransfer(u: str, t: int, receiver: str, cmd: int): bool = {
     val c = claimOf(s, t)
     all {
-      canRequestTransfer(s, t, receiver),
+      canRequestTransfer(s, u, t, receiver, cmd),
       s' = setClaim(s, t, c.with("handover", Pending({
         from: c.owner,
         to: receiver,
@@ -525,7 +666,7 @@ module claims {
         phase: c.phase,
         policy: c.policy,
         checkpointed: false,
-      }))),
+      }))).with("cmds", s.cmds.union(Set(cmd))),
     }
   }
 
@@ -588,28 +729,28 @@ module claims {
       canCommit(s, t),
       s' = setClaim(s, t, c
           .with("owner", h.to)
-          .with("gen", c.gen + 1)
+          .with("gen", if (COMMIT_SKIPS_GEN) c.gen + 2 else c.gen + 1)
+          .with("policy", if (COMMIT_RESELECTS_POLICY) s.policy else c.policy)
           .with("handover", NoHandover))
+        .with("held", if (COMMIT_DROPS_UNPUSHED) s.held.exclude(s.held.filter(x => x.inst == h.from and x.task == t)) else s.held)
         .with("commits", s.commits.append({
           task: t,
           attempt: c.attempt,
           fromGen: c.gen,
-          toGen: c.gen + 1,
+          toGen: if (COMMIT_SKIPS_GEN) c.gen + 2 else c.gen + 1,
           requested: true,
           phase: c.phase,
-          policy: c.policy,
+          policy: if (COMMIT_RESELECTS_POLICY) s.policy else c.policy,
           snapPhase: h.phase,
           snapPolicy: h.policy,
         })),
     }
   }
 
-  // An interrupted handover restores the old owner only before a commit and
-  // with every write settled.
-  pure def canAbort(st: State, t: int): bool = {
-    val c = claimOf(st, t)
-    isPending(c) and c.ops.size() == 0
-  }
+  // A handover restores the old owner only before a commit. Its registered
+  // writes stay as they are.
+  pure def canAbort(st: State, t: int): bool =
+    isPending(claimOf(st, t))
 
   action abort(t: int): bool = all {
     canAbort(s, t),
@@ -631,6 +772,253 @@ module claims {
         .with("unpushed", s.unpushed.exclude(Set((i, t))))
         .with("rescued", if (hasWork) s.rescued.union(Set((i, t))) else s.rescued),
     }
+  }
+
+  // ---- Landing ----
+
+  // The owner finished the landing checks and records the exact commit.
+  pure def canPromote(st: State, i: str, t: int): bool =
+    ownerMayWrite(st, i, t) and st.draft.get(t) and st.head.get(t) > 0
+
+  action promote(i: str, t: int): bool = all {
+    canPromote(s, i, t),
+    s' = s.with("draft", s.draft.set(t, false)),
+  }
+
+  pure def canMarkReadyToLand(st: State, i: str, t: int, sha: int): bool =
+    ownerMayWrite(st, i, t) and sha > 0 and sha == st.head.get(t) and claimOf(st, t).ops.size() == 0
+
+  action markReadyToLand(i: str, t: int, sha: int): bool = {
+    val c = claimOf(s, t)
+    all {
+      canMarkReadyToLand(s, i, t, sha),
+      s' = setClaim(s, t, c.with("readySha", sha).with("readyGen", c.gen).with("readyAttempt", c.attempt))
+        .with("draft", s.draft.set(t, false))
+        .with("returned", s.returned.exclude(Set(t))),
+    }
+  }
+
+  // The landing instance takes a current, non-draft ready claim into the queue.
+  pure def canEnqueue(st: State, l: str, t: int): bool = and {
+    isUp(st, l),
+    LAND_WITHOUT_ROLE or holdsRole(st, "landing", l),
+    readyCurrent(st, t),
+    not(st.queued.exists(e => e.task == t)),
+    not(st.batch.contains(t)),
+    not(st.batchSent),
+    not(st.landed.contains(t)),
+  }
+
+  action enqueue(l: str, t: int): bool = {
+    val c = claimOf(s, t)
+    all {
+      canEnqueue(s, l, t),
+      s' = s
+        .with("queued", s.queued.union(Set({
+          task: t,
+          sha: c.readySha,
+          gen: c.gen,
+          owner: c.owner,
+        })))
+        .with("batch", s.batch.union(Set(t))),
+    }
+  }
+
+  // One landing tick takes every current ready claim into the queue.
+  pure def canEnqueueReady(st: State, l: str): bool =
+    TASKS.exists(t => canEnqueue(st, l, t))
+
+  action enqueueReady(l: str): bool = {
+    val add = TASKS.filter(t => canEnqueue(s, l, t))
+    all {
+      canEnqueueReady(s, l),
+      s' = s
+        .with("queued", s.queued.union(add.map(t => {
+          val c = claimOf(s, t)
+          { task: t, sha: c.readySha, gen: c.gen, owner: c.owner }
+        })))
+        .with("batch", s.batch.union(add)),
+    }
+  }
+
+  pure def canFormBatch(st: State, l: str): bool = and {
+    isUp(st, l),
+    LAND_WITHOUT_ROLE or holdsRole(st, "landing", l),
+    st.batch.size() == 0,
+    st.queued.size() > 0,
+  }
+
+  action formBatch(l: str): bool = all {
+    canFormBatch(s, l),
+    s' = s
+      .with("batch", s.queued.map(e => e.task))
+      .with("reserved", Map())
+      .with("batchSent", false),
+  }
+
+  // One AS2 update per member: register a land op at the current generation.
+  pure def canReserve(st: State, l: str, t: int): bool = {
+    val c = claimOf(st, t)
+    and {
+      isUp(st, l),
+      LAND_WITHOUT_ROLE or holdsRole(st, "landing", l),
+      st.batch.contains(t),
+      not(st.batchSent),
+      not(st.reserved.keys().contains(t)),
+      st.ops.keys().size() < MAX_OPS,
+      allowsLand(c, c.attempt, c.gen),
+      st.queued.exists(e => e.task == t and e.gen == c.gen and e.sha == c.readySha),
+      c.readyGen == c.gen,
+      c.readyAttempt == c.attempt,
+      c.readySha == st.head.get(t),
+    }
+  }
+
+  action reserve(l: str, t: int): bool = {
+    val c = claimOf(s, t)
+    val n = s.ops.keys().size()
+    all {
+      canReserve(s, l, t),
+      s' = setClaim(s, t, c.with("ops", c.ops.union(Set(n))))
+        .with("ops", s.ops.put(n, {
+          task: t,
+          owner: l,
+          attempt: c.attempt,
+          gen: c.gen,
+          conditional: true,
+          applied: false,
+          answered: false,
+          kind: "land",
+        }))
+        .with("reserved", s.reserved.put(t, c.gen)),
+    }
+  }
+
+  pure def canLandWrite(st: State, l: str): bool = and {
+    isUp(st, l),
+    LAND_WITHOUT_ROLE or holdsRole(st, "landing", l),
+    st.batch.size() > 0,
+    not(st.batchSent),
+    LAND_WITHOUT_FULL_RESERVE or batchReserved(st),
+  }
+
+  action landWrite(l: str): bool = {
+    val members = s.batch
+    val owners = batchOwners(s)
+    val cleared = clearLandOps(s, members)
+    all {
+      canLandWrite(s, l),
+      s' = cleared
+        .with("batchSent", false)
+        .with("landSends", s.landSends.append({
+          lander: l,
+          roleHolder: s.roles.get("landing"),
+          members: members,
+          owners: owners,
+          allReserved: batchReserved(s),
+        }))
+        .with("landOks", s.landOks.append({ members: members, owners: owners }))
+        .with("landed", s.landed.union(members))
+        .with("queued", s.queued.filter(e => not(members.contains(e.task))))
+        .with("batch", Set())
+        .with("reserved", Map()),
+    }
+  }
+
+  pure def canLandSucceed(st: State, l: str): bool = and {
+    isUp(st, l),
+    LAND_WITHOUT_ROLE or holdsRole(st, "landing", l),
+    st.batchSent,
+    st.batch.size() > 0,
+  }
+
+  action landSucceed(l: str): bool = {
+    val members = s.batch
+    val cleared = clearLandOps(s, members)
+    all {
+      canLandSucceed(s, l),
+      s' = cleared
+        .with("landOks", s.landOks.append({ members: members, owners: batchOwners(s) }))
+        .with("landed", s.landed.union(members))
+        .with("queued", s.queued.filter(e => not(members.contains(e.task))))
+        .with("batch", Set())
+        .with("reserved", Map())
+        .with("batchSent", false),
+    }
+  }
+
+  // A failed landing writes the reason on the current claim; the owner
+  // gives the task back to its agent.
+  pure def canLandFail(st: State, l: str, t: int): bool = and {
+    isUp(st, l),
+    LAND_WITHOUT_ROLE or holdsRole(st, "landing", l),
+    st.batch.contains(t) or st.queued.exists(e => e.task == t),
+  }
+
+  action landFail(l: str, t: int): bool = {
+    val c = claimOf(s, t)
+    val members = if (s.batch.contains(t)) Set(t) else Set()
+    val cleared = if (members.size() > 0) clearLandOps(s, members) else s
+    all {
+      canLandFail(s, l, t),
+      s' = setClaim(cleared, t, claimOf(cleared, t)
+          .with("readySha", 0)
+          .with("readyGen", -1)
+          .with("readyAttempt", -1))
+        .with("queued", s.queued.filter(e => e.task != t))
+        .with("batch", s.batch.exclude(Set(t)))
+        .with("reserved", s.reserved.keys().exclude(Set(t)).mapBy(k => s.reserved.get(k)))
+        .with("returned", s.returned.union(Set(t)))
+        .with("needsInput", s.needsInput.union(Set(t)))
+        .with("batchSent", if (s.batch.exclude(Set(t)).size() == 0) false else s.batchSent),
+    }
+  }
+
+  // After a partial reservation, drop land ops that have not executed.
+  pure def canClearBatch(st: State, l: str): bool = and {
+    isUp(st, l),
+    LAND_WITHOUT_ROLE or holdsRole(st, "landing", l),
+    st.batch.size() > 0,
+    not(st.batchSent),
+  }
+
+  action clearBatch(l: str): bool = {
+    val cleared = clearLandOps(s, s.batch)
+    all {
+      canClearBatch(s, l),
+      s' = cleared
+        .with("batch", Set())
+        .with("reserved", Map())
+        .with("batchSent", false),
+    }
+  }
+
+  // If the landing instance has been silent for a day, ready tasks get
+  // needs-input. Nobody takes the role automatically.
+  pure def canMarkLandingSilent(st: State, j: str, t: int): bool = {
+    val lander = st.roles.get("landing")
+    and {
+      isUp(st, j),
+      j != lander,
+      silent(st, lander),
+      readyCurrent(st, t) or claimOf(st, t).readySha > 0,
+      claimOf(st, t).status == Active,
+    }
+  }
+
+  action markLandingSilent(j: str, t: int): bool = all {
+    canMarkLandingSilent(s, j, t),
+    s' = s.with("needsInput", s.needsInput.union(Set(t))),
+  }
+
+  // ---- Ingress ----
+
+  pure def canCollect(st: State, i: str): bool =
+    isUp(st, i) and (COLLECT_WITHOUT_ROLE or holdsRole(st, "ingress", i))
+
+  action collect(i: str): bool = all {
+    canCollect(s, i),
+    s' = s.with("collectors", s.collectors.append(i)),
   }
 
   // ---- Silence ----
@@ -666,7 +1054,18 @@ module claims {
       canMarkSilent(s, j, t),
       s' = setClaim(s, t, c.with("notice", period))
         .with("needsInput", s.needsInput.union(Set(t)))
-        .with("notices", s.notices.append((t, period._1, period._2))),
+        .with("notices", s.notices.append((t, period._1, period._2)))
+        .with("commits", if (SILENCE_STEALS) s.commits.append({
+          task: t,
+          attempt: c.attempt,
+          fromGen: c.gen,
+          toGen: c.gen,
+          requested: false,
+          phase: c.phase,
+          policy: c.policy,
+          snapPhase: c.phase,
+          snapPolicy: c.policy,
+        }) else s.commits),
     }
   }
 
@@ -703,6 +1102,8 @@ module claims {
     nondet t = TASKS.oneOf()
     nondet n = 0.to(MAX_OPS - 1).oneOf()
     nondet conditional = Set(true, false).oneOf()
+    nondet u = USERS.oneOf()
+    nondet cmd = 0.to(7).oneOf()
     any {
       claim(i, t),
       announce(i, t),
@@ -718,7 +1119,7 @@ module claims {
       apply(n),
       answer(n),
       settle(i, n),
-      requestTransfer(t, j),
+      requestTransfer(u, t, j, cmd),
       checkpoint(t),
       checkpointSilent(i, t),
       commit(t),
@@ -726,6 +1127,17 @@ module claims {
       staleReturn(i, t),
       heartbeat(i),
       markSilent(j, t),
+      promote(i, t),
+      markReadyToLand(i, t, s.head.get(t)),
+      enqueue(i, t),
+      enqueueReady(i),
+      formBatch(i),
+      reserve(i, t),
+      landWrite(i),
+      landFail(i, t),
+      clearBatch(i),
+      markLandingSilent(j, t),
+      collect(i),
       advance,
       crash(i),
       restart(i),
@@ -811,6 +1223,16 @@ module claims {
     s.notices.indices().forall(y => x == y or s.notices[x] != s.notices[y])
   )
 
+  /// OC-I9: a landing write is sent only when every member holds a
+  /// reservation at its current generation.
+  val batchAllOrNothing = s.landSends.indices().forall(k => s.landSends[k].allReserved)
+
+  /// OC-I10: only the holder of landing sends landing writes.
+  val oneLander = s.landSends.indices().forall(k => s.landSends[k].lander == s.landSends[k].roleHolder)
+
+  /// OC-I13: only the holder of ingress runs collectors.
+  val oneIngress = s.collectors.indices().forall(k => s.collectors[k] == s.roles.get("ingress"))
+
   val allInvariants = and {
     ownerMatchesClaim,
     noStaleWrite,
@@ -825,6 +1247,9 @@ module claims {
     ticketsGoWhereTheyFit,
     attemptsGrow,
     oneSilenceNotice,
+    batchAllOrNothing,
+    oneLander,
+    oneIngress,
   }
 
   // ---- Witnesses ----
@@ -834,4 +1259,111 @@ module claims {
   val transferCompletes = s.applied.indices().exists(x => s.applied[x].opGen > 0)
 
   val transferCompletesNever = not(transferCompletes)
+
+  /// OC-W2: a batch with members of two owners lands.
+  val batchLands = s.landOks.indices().exists(k => s.landOks[k].owners.size() >= 2)
+
+  val batchLandsNever = not(batchLands)
+
+  // ---- Liveness ----
+  // Checked by `tests/claims_live.qnt`. F1 and F2 are fairness of the actions
+  // that must get their turn, also in a service that crashes again and again.
+  // A person's `/transfer` back to the owner, which is `abort`, is never fair.
+
+  /// Some instance that is up may claim `t`, once its own record is current.
+  def claimable(t: int): bool = INSTANCES.exists(i =>
+    canClaim(s.with("lastActive", s.lastActive.set(i, s.now)), i, t)
+  )
+
+  /// OC-L1 (F1, F2): a ready ticket that fits an up instance with free
+  /// capacity is eventually claimed, unless no such instance is left.
+  temporal readyTicketClaimed = and {
+    INSTANCES.forall(i => heartbeat(i).strongFair(Set(s))),
+    TASKS.forall(t => { nondet i = INSTANCES.oneOf() claim(i, t) }.strongFair(Set(s))),
+  }.implies(TASKS.forall(t =>
+    claimable(t) leadsTo (claimOf(s, t).status == Active or not(claimable(t)))
+  ))
+
+  /// The handover of `t` can go on: the receiver is there, and the old owner
+  /// is up or left no registered write.
+  def handoverCanGoOn(t: int): bool = {
+    val c = claimOf(s, t)
+    val h = handoverOf(c)
+    and {
+      isPending(c),
+      isUp(s, h.to),
+      not(silent(s, h.to)),
+      isUp(s, h.from) or c.ops.size() == 0,
+    }
+  }
+
+  /// OC-L2 (F1, F2): a handover whose old owner is up, or left no unsettled
+  /// write, eventually commits or aborts. It waits while the receiver is
+  /// silent or down.
+  temporal handoverResolves = and {
+    0.to(MAX_OPS - 1).forall(n => answer(n).weakFair(Set(s))),
+    0.to(MAX_OPS - 1).forall(n => { nondet i = INSTANCES.oneOf() settle(i, n) }.weakFair(Set(s))),
+    TASKS.forall(t => {
+      nondet i = INSTANCES.oneOf()
+      any { checkpoint(t), checkpointSilent(i, t) }
+    }.weakFair(Set(s))),
+    TASKS.forall(t => commit(t).weakFair(Set(s))),
+  }.implies(TASKS.forall(t => handoverCanGoOn(t) leadsTo not(handoverCanGoOn(t))))
+
+  /// The owner of `t` is silent, and an instance that may say so is up.
+  def silenceCanBeMarked(t: int): bool = {
+    val c = claimOf(s, t)
+    and {
+      c.status == Active,
+      silent(s, c.owner),
+      INSTANCES.exists(j => and {
+        isUp(s, j),
+        j != c.owner,
+        j == GENERAL or silent(s, GENERAL),
+      }),
+    }
+  }
+
+  /// OC-L3 (F1, F2): the open tasks of an instance silent for a day
+  /// eventually have needs-input, while an instance that may mark them is up.
+  temporal silentTasksMarked = and {
+    INSTANCES.forall(i => heartbeat(i).strongFair(Set(s))),
+    TASKS.forall(t => { nondet j = INSTANCES.oneOf() markSilent(j, t) }.strongFair(Set(s))),
+  }.implies(TASKS.forall(t =>
+    silenceCanBeMarked(t) leadsTo (s.needsInput.contains(t) or not(silenceCanBeMarked(t)))
+  ))
+}
+
+// Bounds from the plan, broken flags off. Used by `quint run` and `quint verify`.
+module claimsMain {
+  import claims(
+    INSTANCES = Set("a", "b", "c"),
+    GENERAL = "a",
+    TAKES = Map("a" -> Set(), "b" -> Set("ui"), "c" -> Set("ui")),
+    TASKS = Set(1, 2, 3),
+    LABEL = Map(1 -> "", 2 -> "ui", 3 -> ""),
+    USERS = Set("w", "r"),
+    ACCESS = Map("w" -> "Write", "r" -> "Triage"),
+    LIMIT = 2,
+    DAY = 3,
+    MAX_TIME = 8,
+    MAX_OPS = 6,
+    MAX_POLICY = 3,
+    SETTLE_BY_OBSERVATION = false,
+    NOTICE_WITHOUT_CAS = false,
+    LAND_WITHOUT_FULL_RESERVE = false,
+    LAND_WITHOUT_ROLE = false,
+    COLLECT_WITHOUT_ROLE = false,
+    ADOPT_WRONG_OWNER = false,
+    PROVISION_BEFORE_COMMIT = false,
+    RELEASE_TO_ABSENT = false,
+    COMMIT_SKIPS_GEN = false,
+    REGISTER_WITHOUT_OWNER = false,
+    SILENCE_STEALS = false,
+    COMMIT_DROPS_UNPUSHED = false,
+    COMMIT_RESELECTS_POLICY = false,
+    PROVISION_CHAT_HELD = false,
+    CLAIM_UNFIT = false,
+    RECLAIM_SAME_ATTEMPT = false,
+  ).*
 }

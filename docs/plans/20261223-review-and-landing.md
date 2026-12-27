@@ -1,8 +1,8 @@
 ---
 title: Review and landing
 summary: Make the path from a finished pull request to the base branch configurable, safe, and free of dead ends, with the merge queue as the default.
-status: approved
-updated: 2026-12-24
+status: done
+updated: 2026-12-27
 part_of: 20261222-dispatcher-target-architecture.md
 requires:
   - 20261222-settings-layers-and-setup.md
@@ -227,6 +227,11 @@ closing the issue, or removing its worktree.
   or to the operator, and the operator is told. The queue continues.
 - **No CI on `merge-queue`.** After a time limit the batch is dissolved, and the
   operator is told what to check.
+- **After a stop.** When a person has to look, because a push was refused, CI
+  does not run on `merge-queue`, or attempts are used up, the request stays
+  recorded, but the task does not enter landing again by itself. `/land`,
+  `/retry`, or a new run of the agent lets it go on. A merge that only waits for
+  a condition, such as an approval, goes on without a command.
 - **After landing.** The dispatcher waits for GitHub to mark the pull request as
   merged. If the result is uncertain, reconcile the candidate and the PR
   state. Any fallback close requires proof that this attempt landed; a
@@ -289,11 +294,19 @@ batch size up to three, two review rounds, attempts in the queue 2.
   native queue rule, and a land request in `command` mode or
   `gateAllows[t]` in `auto` mode.
 - `buildBatch`, `batchCiReport`, `splitBatch`, `dissolveBatch`,
-  `ciTimeout`: the queue.
+  `ciTimeout`: the queue. A split returns the tasks that failed alone, and
+  the ones that passed alone wait in the queue again.
+- `returnUnfit(t)`: a task that waits to land and no longer meets the
+  admission leaves the queue and returns to its owner. The rest of its batch
+  is built again.
+- `refusedPush`: GitHub does not take the push of a candidate, and the base
+  did not move. The operator is told, and the queue goes on.
 - `pushCandidate`: rechecks admission for every member, then pushes the
   candidate to the base (AS5).
 - `prMerge(t)`: rechecks admission, then merges with the expected head
   (AS4).
+- `resolveUnmerged(t)`: GitHub shows that a merge with no clear answer did
+  not happen, so it may be tried again.
 - `observeMerged(t)`: reads GitHub and sets `done[t]` when the PR is merged
   or the candidate is on the base.
 
@@ -344,7 +357,8 @@ the holder of `landing` (OC-I10).
 
 - **RL-L1 `queueNeverStuck`** (F1, F2, F4). Every admitted entry eventually
   lands, returns to its owner, or is reported to the operator, and the
-  queue goes on to the next entry.
+  queue goes on to the next entry. While the checks of the base branch
+  fail, nothing lands.
 - **RL-L2 `personMergeCompletes`** (F1, F2). A PR that a person merged
   eventually makes its task done.
 - **RL-L3 `uncertainMergeResolves`** (F1, F2). An unknown merge answer is
@@ -389,82 +403,82 @@ release because the model has no release action.
 
 ## Steps
 
-- [ ] Add the settings with their defaults, the three path lists for `auto`,
+- [x] Add the settings with their defaults, the three path lists for `auto`,
       and describe the path in the default `SDLC.md`.
-- [ ] Accept `fedor land`, `/land`, and the `land` label as the same request,
+- [x] Accept `fedor land`, `/land`, and the `land` label as the same request,
       and remove `land` after merge.
-- [ ] Stop pausing claiming after an outside change to the base branch.
-- [ ] Land the exact checked commit, and keep the command to land after a fix.
-- [ ] Promote drafts only from readiness evidence for the current head.
+- [x] Stop pausing claiming after an outside change to the base branch.
+- [x] Land the exact checked commit, and keep the command to land after a fix.
+- [x] Promote drafts only from readiness evidence for the current head.
       Reject drafts at queue admission and again before landing by either method.
-- [ ] Return failed and conflicting tasks to their agents, with a limit on attempts.
-- [ ] Add time limits, and dissolve batches that cannot be repaired.
-- [ ] Land by the base branch rules saved in stage 0. Recheck only the
+- [x] Return failed and conflicting tasks to their agents, with a limit on attempts.
+- [x] Add time limits, and dissolve batches that cannot be repaired.
+- [x] Land by the base branch rules saved in stage 0. Recheck only the
       native queue rule before the write, and refuse it in both methods.
       Replace `ALLOW_MAIN_PUSH` with `pushEnvironment`.
-- [ ] Classify a GitHub refusal caused by a branch rule, set `needs-input`,
+- [x] Classify a GitHub refusal caused by a branch rule, set `needs-input`,
       and comment with the rule and its source.
-- [ ] Record and compare batch evidence, including same-cause base failures,
+- [x] Record and compare batch evidence, including same-cause base failures,
       failed subsets with a green base, and failures that need a combination.
-- [ ] Make the reviewer read-only, with a structured result, rounds, and a notice when
+- [x] Make the reviewer read-only, with a structured result, rounds, and a notice when
       the review could not run.
-- [ ] Make landing wait for the review when it is on.
-- [ ] Add the `pull-request` method with an expected head, explicit native
+- [x] Make landing wait for the review when it is on.
+- [x] Add the `pull-request` method with an expected head, explicit native
       queue refusal, and recovery of an uncertain merge result.
-- [ ] Connect automatic landing to `landing.mode`, and move the ship gate settings
+- [x] Connect automatic landing to `landing.mode`, and move the ship gate settings
       into use.
-- [ ] Land nothing when CI is off, and answer `/land` with the reason.
+- [x] Land nothing when CI is off, and answer `/land` with the reason.
 - [ ] Add a template of a release workflow that starts on a schedule and does not overlap,
       as [the decision](../decisions/20261223-tools-and-deployment-belong-to-the-repository.md)
       describes. Offer it to connected repositories that rely on the release request.
 - [ ] Remove the release request and its state from the queue. First check that each
       connected repository starts its release by itself.
-- [ ] Have setup warn when the base branch requires an approval that the `gh` account
+- [x] Have setup warn when the base branch requires an approval that the `gh` account
       cannot give to its own pull requests.
-- [ ] Add the queue and rule checks to `fedor tune check`, and update the docs.
+- [x] Add the queue and rule checks to `fedor tune check`, and update the docs.
 
 ## Acceptance
 
-- [ ] With default settings and CI on, nothing lands without a command.
+- [x] With default settings and CI on, nothing lands without a command.
       `review.enabled` is off, `landing.method` is `queue`, and `landing.mode`
       is `command`.
-- [ ] `fedor land 12`, `/land`, and the `land` label from a person with write
+- [x] `fedor land 12`, `/land`, and the `land` label from a person with write
       access are the same request. After merge, `land` is gone.
-- [ ] A draft never enters or advances through either landing method, even
+- [x] A draft never enters or advances through either landing method, even
       with `/land` or `auto`. A queued PR switched to draft does not land.
-- [ ] A draft can run enabled CI and review and be promoted for the same head.
+- [x] A draft can run enabled CI and review and be promoted for the same head.
       A repository whose workflow skips drafts gets an explanation, not an
       automatic promotion. Required approvals are still checked before landing.
-- [ ] A person merges a pull request while a batch is running. The batch is rebuilt,
+- [x] A person merges a pull request while a batch is running. The batch is rebuilt,
       claiming continues, and all tasks finish.
-- [ ] A commit pushed after the checks does not land without passing them.
-- [ ] If the target base changes during ordinary PR landing and the selected
+- [x] A commit pushed after the checks does not land without passing them.
+- [x] If the target base changes during ordinary PR landing and the selected
       gate requires the current base, stale validation does not permit the
       merge. Losing the response to a successful merge does not cause a
       second attempt or premature cleanup.
-- [ ] A failure in the queue ends with a landed task or a notice to the operator.
-- [ ] On a repository that requires GitHub's native queue, neither method
+- [x] A failure in the queue ends with a landed task or a notice to the operator.
+- [x] On a repository that requires GitHub's native queue, neither method
       writes a merge or enqueue request, including if the rule changes after
       setup. A manual GitHub merge still completes the task.
-- [ ] A green base with red subsets is not classified as broken base.
+- [x] A green base with red subsets is not classified as broken base.
       A failing combination with passing singletons is reported as such,
       and the red candidate does not land.
-- [ ] A new SDLC requirement at the entry to landing forces revalidation
+- [x] A new SDLC requirement at the entry to landing forces revalidation
       rather than reusing incompatible checks or silently changing the base.
-- [ ] Stopping CI on `merge-queue` produces a notice, and the queue is not stuck.
-- [ ] A review leaves no commits, and a blocking finding prevents landing.
-- [ ] With review off, no separate review starts and landing does not wait for one.
-- [ ] With CI off, `/land` merges nothing and says why, and a merge by a person
+- [x] Stopping CI on `merge-queue` produces a notice, and the queue is not stuck.
+- [x] A review leaves no commits, and a blocking finding prevents landing.
+- [x] With review off, no separate review starts and landing does not wait for one.
+- [x] With CI off, `/land` merges nothing and says why, and a merge by a person
       completes the task.
-- [ ] Landing starts no release workflow by itself.
+- [x] Landing starts no release workflow by itself.
 - [ ] With the template, ten landings within an hour lead to at most one release per
       scheduled time, releases never overlap, and each takes the newest green commit.
-- [ ] A pull request without a required approval does not land, and says why.
-- [ ] The same task lands through `pull-request` in a repository that forbids direct
+- [x] A pull request without a required approval does not land, and says why.
+- [x] The same task lands through `pull-request` in a repository that forbids direct
       pushes.
-- [ ] When `SDLC.md` allows a direct push that GitHub restricts, GitHub
+- [x] When `SDLC.md` allows a direct push that GitHub restricts, GitHub
       refuses it, and the task gets `needs-input` and a comment naming the rule.
-- [ ] A repository whose hook needs `ALLOW_MAIN_PUSH` lands only after
+- [x] A repository whose hook needs `ALLOW_MAIN_PUSH` lands only after
       `SDLC.md` names it, and the dispatcher code no longer contains that name.
 
 ## Progress
@@ -492,3 +506,51 @@ release because the model has no release action.
   are unchanged. The operator settled how a request is withdrawn: by
   removing the `land` label or with `fedor land <issue> --cancel`. The plan
   stays approved.
+- 2026-12-26: Built the plan except the two release steps left open above. The requirements were checked on real git
+  repositories with a stand-in for GitHub: every scenario RL-S1 to RL-S17 has a
+  test, and one runs the built program from a ticket to a merge with
+  `fedor land`. The loop reads the review texts of people too; before, only
+  comments reached the agent.
+  Choices made on the way:
+  - `reviewRounds` is a setting of the instance, three by default. The queue
+    joins up to five tasks, takes apart three failed batches in a row, starts
+    lost CI again twice, and sends one task back at most three times.
+  - `ship.requireShipAutoLabel` is gone. Collected issues get no `ship:auto`
+    label, and `auto` needs no command. A `process.json` that still has the key
+    is now a settings error. `ship.testPathPrefixes` and `ship.dependencyFiles`
+    are new.
+  - A pull request without a task, such as one of Dependabot, a person, or a
+    fork, is refused by `fedor land` with an explanation, and `/land` on it is
+    not read. Taking such pull requests belongs to
+    [Choosing work](20261223-choosing-work.md).
+  - The release template is written, and this program has no release request.
+    Open in those two steps: offering the template to connected repositories,
+    and checking how each of them starts its release.
+    Defects of earlier stages that this work found and fixed: required checks of
+    a ruleset were read in a wrong form, which lost every rule of that ruleset; a
+    rule against force pushes counted as a ban on pushes; the rules were combined
+    with the previous `process.json`, and a failed read was not repeated; a green
+    run whose job was skipped counted as green.
+    Not checked: the release template in a repository. The behavior of the Model section did not change: the stop after a
+    refusal is a case of `dissolveBatch`, which tells the operator.
+- 2026-12-26: Landed three tasks on GitHub in a private trial repository with a
+  real agent and real CI. Through the queue: the first task was tested on
+  `merge-queue`, and the tested commit became `main`. The second one then
+  conflicted, its agent resolved the conflict, the checks ran again, and it
+  landed without a new command. Both changes are on `main`. Through
+  `pull-request`: one task, after the repository changed its process. The
+  requests were `fedor land`, `/land` in a pull request, and the `land` label.
+  GitHub showed each pull request as merged, and the labels were gone.
+  Three defects showed up and are fixed: `fedor init` did not say why it could
+  not use the configuration that a repository has, `3. review` stayed on a task
+  during the pause before its agent got it back, and `fedor remove` left the
+  worktree of the queue registered in the checkout.
+  Not tried on GitHub: a batch of several tasks, a failed batch, the separate
+  review, automatic landing, and a refusal by a branch rule. The repository has
+  no branch rules.
+- 2026-12-26: The operator closed this plan with exceptions. Left out, and
+  unchecked above: offering the release template to connected repositories,
+  checking how each of them starts its release, and proving the template with
+  ten landings in an hour. Checked only with a stand-in for GitHub: a batch of
+  several tasks, a failed batch, the separate review, automatic landing, and a
+  refusal by a branch rule.
