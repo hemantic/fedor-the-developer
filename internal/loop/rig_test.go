@@ -71,7 +71,9 @@ if grep -q 'You are the reviewer' "$prompt"; then
   . "$here/review"
   exit 0
 fi
-n=$(($(grep -c task "$here/launches" 2>/dev/null) + 1))
+n=1
+# Two sessions that start together must not get the same number.
+while ! mkdir "$here/run-$n" 2>/dev/null; do n=$((n + 1)); done
 cp "$prompt" "$here/prompt-$n.md"
 echo "task $n" >> "$here/launches"
 grep -q 'outcome.json' "$prompt" || exit 0
