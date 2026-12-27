@@ -313,7 +313,10 @@ pull request that updates `.fedor/` only.
 
 <!-- end of settings -->
 
-`fedor tune --sources` writes the four switches. With `auto` in `start` the
+`fedor tune --sources` writes the four switches. The collectors read through
+the harness of the instance, so `fedor tune --harness` with another kind first
+reads the sources that are on through it, and changes nothing when one does
+not answer. With `auto` in `start` the
 issue gets the start label, or the start command where no label is used.
 
 `brokenBase` works only with CI on.

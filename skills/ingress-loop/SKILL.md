@@ -29,6 +29,8 @@ Settings: [docs/configuration.md](../../docs/configuration.md#collectors).
    and keeps no key of an outside system.
 3. `fedor tune --sources sentry,broken-base`. `none` turns all of them off.
    Fedor reads each new source once before it writes the setting.
+   `fedor tune --harness` with another kind reads the sources that are on
+   through it first, and changes nothing when one does not answer.
 
 This installs one more service, `<instance>.ingress`. `fedor start`, `stop`,
 `enable`, `disable`, and `remove` handle both services. Only the instance with

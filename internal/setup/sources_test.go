@@ -221,3 +221,64 @@ func TestSourceKeepsItsDirectory(t *testing.T) {
 		t.Fatal("the state of the collectors is damaged")
 	}
 }
+
+// asking counts the sources that are read, and through which harness.
+type asking struct {
+	silent bool
+	asked  []string
+}
+
+func (a *asking) look(_ context.Context, _ string, settings config.Harness, source string, _ config.RepoIngress) error {
+	a.asked = append(a.asked, settings.Kind+" "+source)
+	if a.silent {
+		return ferr.New(ferr.KindProcess, "the login is needed")
+	}
+	return nil
+}
+
+// The collectors read through the harness of the instance, so another harness
+// must be able to read what is on.
+func TestAnotherHarnessReadsTheSources(t *testing.T) {
+	t.Parallel()
+	w, m, dir := collecting(t, "sentry,broken-base")
+	delete(w.fail, "codex login")
+	a := &asking{silent: true}
+	m.Look = a.look
+	before, _ := os.ReadFile(dir.HarnessJSON())
+	_, err := m.Tune(bg, dir, Settings{Harness: "codex"})
+	if stop := stopOf(t, err); !strings.Contains(stop.Message, "Sentry did not answer through codex") || !strings.Contains(stop.Next, "or --sources none") {
+		t.Fatal(stop)
+	}
+	if after, _ := os.ReadFile(dir.HarnessJSON()); string(after) != string(before) {
+		t.Fatalf("%s", after)
+	}
+	if _, err := m.Tune(bg, dir, Settings{Harness: "cursor-cli", Model: "m1"}); err != nil || len(a.asked) != 1 {
+		t.Fatal("the same harness is not asked again", a.asked, err)
+	}
+	a.silent = false
+	changed, err := m.Tune(bg, dir, Settings{Harness: "codex"})
+	if err != nil || !slices.Equal(changed, []string{"kind"}) || !slices.Equal(a.asked, []string{"codex sentry", "codex sentry"}) {
+		t.Fatal(changed, a.asked, err)
+	}
+}
+
+// Together with a new list, the new harness is the one that is asked.
+func TestAnotherHarnessWithAnotherList(t *testing.T) {
+	t.Parallel()
+	w, m, dir := collecting(t, "sentry")
+	delete(w.fail, "codex login")
+	a := &asking{silent: true}
+	m.Look = a.look
+	if _, err := m.Tune(bg, dir, Settings{Harness: "codex", Sources: "sentry"}); err == nil || !slices.Equal(a.asked, []string{"codex sentry"}) {
+		t.Fatal(a.asked, err)
+	}
+	for _, in := range []Settings{{Harness: "codex", Sources: None}, {Harness: "cursor-cli"}} {
+		if _, err := m.Tune(bg, dir, in); err != nil || len(a.asked) != 1 {
+			t.Fatal("nothing is on", a.asked, err)
+		}
+	}
+	must(t, os.WriteFile(dir.IngressJSON(), []byte("{"), 0o644))
+	if _, err := m.Tune(bg, dir, Settings{MaxSlots: "2"}); err == nil {
+		t.Fatal("damaged settings of the sources")
+	}
+}

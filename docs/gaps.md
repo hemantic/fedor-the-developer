@@ -51,14 +51,15 @@ in [decisions](decisions/README.md) and close the entry here.
 
 ### G31. Another harness stops the reading of a source
 
-- Kind: gap. State: open.
+- Kind: gap. State: closed.
 - The collectors read through the harness of the instance. After
   `fedor tune --harness`, the new one may have no login to the outside system.
-  Fedor accepts the change without a word about it, and the next read fails.
+  Fedor accepted the change without a word about it, and the next read failed.
 - Seen on 2026-12-27 after a change from Cursor CLI to Claude Code. `fedor status`
   named the reason, and no false issue was opened.
-- Needed: `fedor tune --harness` checks the sources that are on, as
-  `fedor tune --sources` does, or the collectors get a harness of their own.
+- Now `fedor tune --harness` reads the sources that are on through the new
+  harness first. When one does not answer, nothing changes, and the message says
+  how to connect it or to change the harness without it.
 
 ### G30. An agent commits a lock file that only changed its name
 

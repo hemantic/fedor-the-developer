@@ -393,11 +393,11 @@ func (m Machine) Tune(ctx context.Context, dir instance.Dir, in Settings) ([]str
 	if err != nil {
 		return nil, err
 	}
-	harness, err := m.tuneHarness(ctx, dir, rec, in)
+	harness, next, err := m.tuneHarness(ctx, dir, rec, in)
 	if err != nil {
 		return nil, err
 	}
-	sources, err := m.tuneSources(ctx, dir, rec, in.Sources)
+	sources, err := m.tuneSources(ctx, dir, rec, next, in.Sources)
 	if err != nil {
 		return nil, err
 	}
@@ -448,17 +448,17 @@ func (in Settings) service() (map[string]any, []string, error) {
 	return values, changed, nil
 }
 
-// tuneHarness returns the new values of the harness settings, after a trial run
-// with them. Another harness starts without the command, the arguments, and the
-// models of the earlier one.
-func (m Machine) tuneHarness(ctx context.Context, dir instance.Dir, rec instance.Record, in Settings) (map[string]any, error) {
+// tuneHarness returns the new values of the harness settings, and the harness
+// that they give, after a trial run with it. Another harness starts without the
+// command, the arguments, and the models of the earlier one.
+func (m Machine) tuneHarness(ctx context.Context, dir instance.Dir, rec instance.Record, in Settings) (map[string]any, config.Harness, error) {
 	values := map[string]any{}
 	if in.Harness == "" && in.Model == "" && in.Permissions == "" {
-		return values, nil
+		return values, config.Harness{}, nil
 	}
 	layers, err := config.Load(config.Source{Checkout: rec.Checkout, Instance: dir})
 	if err != nil {
-		return nil, err
+		return nil, config.Harness{}, err
 	}
 	next := layers.Harness
 	if in.Harness != "" && in.Harness != next.Kind {
@@ -480,7 +480,7 @@ func (m Machine) tuneHarness(ctx context.Context, dir instance.Dir, rec instance
 		}
 		*item.dest, values[item.key] = item.value, item.value
 	}
-	return values, m.TryHarness(ctx, next)
+	return values, next, m.TryHarness(ctx, next)
 }
 
 // Shared are the settings of the whole machine that fedor can change. An empty

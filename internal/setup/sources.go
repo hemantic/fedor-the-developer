@@ -2,6 +2,7 @@ package setup
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"slices"
@@ -128,10 +129,22 @@ func sourceSwitches(names []string) map[string]any {
 }
 
 // tuneSources checks the sources that an instance is to collect, and returns
-// their settings.
-func (m Machine) tuneSources(ctx context.Context, dir instance.Dir, rec instance.Record, text string) (map[string]any, error) {
+// their settings. Without a new list it checks the ones that are on, but only
+// when next is another harness than before.
+func (m Machine) tuneSources(ctx context.Context, dir instance.Dir, rec instance.Record, next config.Harness, text string) (map[string]any, error) {
+	own, err := config.Load(config.Source{Instance: dir})
+	if err != nil {
+		return nil, err
+	}
+	names, values := words(text), sourceSwitches(words(text))
 	if text == "" {
-		return map[string]any{}, nil
+		names, values = switched(own.InstanceIngress), map[string]any{}
+		if next.Kind == "" || next.Kind == own.Harness.Kind || len(names) == 0 {
+			return values, nil
+		}
+	}
+	if next.Kind == "" {
+		next = own.Harness
 	}
 	state, err := registry.LoadSetup(dir.Setup())
 	if err != nil {
@@ -143,7 +156,6 @@ func (m Machine) tuneSources(ctx context.Context, dir instance.Dir, rec instance
 	if err != nil {
 		return nil, err
 	}
-	names := words(text)
 	known, err := ingress.Load(dir.Ingress())
 	if err != nil {
 		return nil, err
@@ -152,7 +164,25 @@ func (m Machine) tuneSources(ctx context.Context, dir instance.Dir, rec instance
 	if run := known.Run; !harness.Attach(run.PID, run.Start, dir.SourceDir(run.Source)).Ended() {
 		return nil, &Stop{Reason: ReasonFailed, Flag: flagSources, Message: "the collectors are reading " + ingress.Titles[run.Source] + " now", Next: "Run the same command again in a few minutes"}
 	}
-	return sourceSwitches(names), m.checkSources(ctx, &dir, layers.Harness, layers.RepoIngress, names)
+	err = m.checkSources(ctx, &dir, next, layers.RepoIngress, names)
+	if stop := (*Stop)(nil); text == "" && errors.As(err, &stop) {
+		stop.Next += ". To change the harness without this source, add " + flagSources + " with the others, or " + flagSources + " " + None
+	}
+	return values, err
+}
+
+// switched lists the sources that are on.
+func switched(on config.InstanceIngress) []string {
+	var out []string
+	for _, item := range []struct {
+		name string
+		on   bool
+	}{{ingress.BrokenBase, on.BrokenBase.Enabled}, {ingress.Sentry, on.Sentry.Enabled}, {ingress.Grafana, on.Grafana.Enabled}, {ingress.Aikido, on.Aikido.Enabled}} {
+		if item.on {
+			out = append(out, item.name)
+		}
+	}
+	return out
 }
 
 // Collectors makes the second service of an instance match its settings: it
