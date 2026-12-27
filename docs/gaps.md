@@ -260,15 +260,14 @@ in [decisions](decisions/README.md) and close the entry here.
 - Now an instance whose own record is silent or missing takes no ticket until it
   has written the record.
 
-### G26. The rules of a private repository on the free plan stay unknown
+### G26. The rules of a private repository on the free plan stayed unknown
 
-- Kind: gap. State: open.
+- Kind: gap. State: closed.
 - GitHub answers 403 with "Upgrade to GitHub Pro" for the branch rules of such a
-  repository. No rule can exist there. Fedor treats the rules as unknown, so it
-  merges nothing until `.fedor/process.json` names
+  repository. No rule can be in force there, but Fedor treated the rules as
+  unknown and merged nothing until `.fedor/process.json` named
   `baseBranchRules.nativeMergeQueue`.
-- Worked around: the connected repository names the value `false`.
-- Needed: read this answer as "there are no rules".
+- Now this answer means that there are no rules. Any other 403 stays unknown.
 
 ### G27. An update that is older than the workflow has no checks
 

@@ -122,6 +122,11 @@ func api(ctx context.Context, runner proc.Runner, gh, path string) (string, Stat
 	if strings.Contains(text, "404") || strings.Contains(text, "Not Found") || strings.Contains(text, "Branch not protected") {
 		return text, StateAbsent
 	}
+	// The plan of this account has no rules for a private repository, so none
+	// is in force.
+	if strings.Contains(text, "Upgrade to GitHub") && strings.Contains(text, "to enable this feature") {
+		return text, StateAbsent
+	}
 	return text, StateUnknown
 }
 

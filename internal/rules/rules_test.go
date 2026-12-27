@@ -361,3 +361,17 @@ func TestAllRuleSetsApplyTogether(t *testing.T) {
 		t.Fatalf("%+v", report)
 	}
 }
+
+func TestPlanWithoutRulesHasNone(t *testing.T) {
+	t.Parallel()
+	for text, want := range map[string]State{
+		`{"message":"Upgrade to GitHub Pro or make this repository public to enable this feature.","status":"403"}`: StateAbsent,
+		`{"message":"Resource not accessible by integration","status":"403"}`:                                       StateUnknown,
+	} {
+		call := fakeCall{stdout: text, code: 1, err: ferr.New(ferr.KindProcess, "gh failed")}
+		runner := fakeRunner{calls: map[string]fakeCall{"gh api repos/owner/example-app/rules/branches/main": call}}
+		if got := RequiresQueue(t.Context(), runner, "gh", "owner", "example-app", "main"); got != want {
+			t.Fatalf("%s: %s", text, got)
+		}
+	}
+}
