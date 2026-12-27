@@ -3,6 +3,7 @@
 package e2e
 
 import (
+	"context"
 	"encoding/json"
 	"os"
 	"os/exec"
@@ -172,13 +173,13 @@ func TestBrokenReleaseRollsBack(t *testing.T) {
 	w.until("a live session", func() bool { return strings.Contains(w.read(filepath.Join(w.tools, "launches")), "task 2") })
 	w.publish("1.1.0", 48*time.Hour, broken)
 	// The stand-in for the service manager starts nothing again by itself.
-	stop := make(chan struct{})
-	done := make(chan struct{})
+	ctx, stop := context.WithCancel(t.Context())
+	done := make(chan bool)
 	go func() {
-		defer close(done)
 		for {
 			select {
-			case <-stop:
+			case <-ctx.Done():
+				done <- false
 				return
 			case <-time.After(100 * time.Millisecond):
 			}
@@ -188,15 +189,21 @@ func TestBrokenReleaseRollsBack(t *testing.T) {
 				w.editGH(func(st ghState) {
 					st.list("pulls")[1]["state"], st.list("pulls")[1]["mergedAt"] = "MERGED", "2026-01-01T00:00:00Z"
 				})
-				cmd := exec.Command(w.bin, "daemon", "run", "--instance", filepath.Base(w.instance))
+				cmd := exec.CommandContext(ctx, w.bin, "daemon", "run", "--instance", filepath.Base(w.instance))
 				cmd.Env = w.env()
-				_ = cmd.Run()
+				if _ = cmd.Run(); ctx.Err() != nil {
+					// It started so late that it already was the old version.
+					done <- true
+					return
+				}
 			}
 		}
 	}()
 	out, code := w.fedor("update")
-	close(stop)
-	<-done
+	stop()
+	if <-done {
+		w.fedor("start")
+	}
 	if code == 0 || !strings.Contains(out, "started 3 times") || w.current() != "1.0.0" {
 		t.Fatal(code, w.current(), out)
 	}
@@ -234,7 +241,8 @@ func TestKilledUpdateIsFinished(t *testing.T) {
 	})
 	_ = syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
 	_ = cmd.Wait()
-	if out, code := w.fedor("pause"); code == 0 || !strings.Contains(out, "switches from 1.0.0 to 1.1.0") {
+	// The service may have finished it already.
+	if out, code := w.fedor("pause"); code != 0 && !strings.Contains(out, "switches from 1.0.0 to 1.1.0") {
 		t.Fatal(code, out)
 	}
 	// The next start through the starter finishes it.

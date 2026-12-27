@@ -182,9 +182,29 @@ func read(path string) string {
 	return string(data)
 }
 
+// tempRoot is a directory that a helper session may still write to for a
+// moment after its test ended.
+func tempRoot(t *testing.T) string {
+	t.Helper()
+	root, err := os.MkdirTemp("", "rig")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		for range 100 {
+			if err = os.RemoveAll(root); err == nil {
+				return
+			}
+			time.Sleep(50 * time.Millisecond)
+		}
+		t.Error(err)
+	})
+	return root
+}
+
 func newRig(t *testing.T, behaviour string) *rig {
 	t.Helper()
-	root := resolvePath(t.TempDir())
+	root := resolvePath(tempRoot(t))
 	r := &rig{t: t, runner: &faults{fail: map[string]bool{}}, tools: filepath.Join(root, "tools"), origin: filepath.Join(root, "origin.git"), checkout: filepath.Join(root, "example-app"), clock: time.Now(), name: "example-app-abc123"}
 	put(t, filepath.Join(r.tools, "agent"), agentScript)
 	put(t, filepath.Join(r.tools, "behaviour"), behaviour)
