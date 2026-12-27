@@ -1,7 +1,7 @@
 ---
 title: Repository quality gates
 summary: This repository keeps DRY, KISS, typed sources, tests, lint, format, hooks, and CI as enforceable gates, without imposing those tools on consumer repositories.
-status: in_progress
+status: done
 updated: 2026-12-27
 requires: []
 decisions:
@@ -134,18 +134,18 @@ the previous one.
 
 ## Acceptance
 
-- [ ] Format check, lint, typecheck, build, unit tests, and end-to-end tests
+- [x] Format check, lint, typecheck, build, unit tests, and end-to-end tests
       pass on `main`.
-- [ ] CI on push and on pull request runs those checks, and fails when
+- [x] CI on push and on pull request runs those checks, and fails when
       coverage falls.
 - [x] A commit that skips the formatter, linter, typecheck, build, or unit
       tests is stopped by the pre-commit hook after install.
 - [x] One tool formats every current format target. Another tool lints.
 - [x] Sources are typed. Typecheck uses strict checking. The runtime runs
       the build.
-- [ ] CI fails if statement coverage falls below the baseline. The
+- [x] CI fails if statement coverage falls below the baseline. The
       pre-commit hook does not run coverage.
-- [ ] CI runs end-to-end tests against the artifact that a release ships.
+- [x] CI runs end-to-end tests against the artifact that a release ships.
 - [x] Lint fails a function whose cyclomatic complexity is over 15,
       except functions still on a documented shrinking list.
 - [x] Command entry points print `--help` for the program and for each
@@ -226,3 +226,10 @@ the previous one.
 - 2026-12-27: Every command prints help. All checks pass locally at 100%
   statement coverage. The open items need the work on `main` and a run of CI on
   GitHub: nothing of it is committed yet.
+- 2026-12-27: The work is on `main`, and the whole workflow passed on GitHub in
+  run 52130342524: every gate at 100% statement coverage, and the end-to-end
+  tests against the built program. A baseline above the measured coverage makes
+  the check fail. The trigger for pull requests is configured, but this
+  repository had no pull request since. The end-to-end tests start the program
+  built in the same run, from the sources that the release builds. The plan is
+  done.

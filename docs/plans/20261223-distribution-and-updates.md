@@ -466,3 +466,7 @@ units, settings renames, skill files, and the release workflow.
   is now told apart from one of an earlier start of the machine, because Linux
   counts the start of a process from the start of the machine. systemd stays
   open.
+- 2026-12-27: Release 0.1.0 was published. The install command confirmed its
+  attestation on a Mac, connected a repository, and started its service in the
+  real launchd. Open: a clean account, Linux with systemd, an update between two
+  real releases, a session during it, and a withdrawn release.

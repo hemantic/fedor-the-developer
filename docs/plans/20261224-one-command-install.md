@@ -296,3 +296,7 @@ the stop messages exist on the released install path.
   account, and an agent that has only the address of the page.
 - 2026-12-27: The script was tried in an Alpine container, with a stand-in for
   GitHub. A clean account and a real release stay open.
+- 2026-12-27: The published command installed release 0.1.0 from an application
+  checkout on a Mac that is not clean, and `fedor init` opened the setup pull
+  request. Open: clean accounts on both systems, and an agent that has only the
+  page.
