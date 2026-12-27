@@ -52,6 +52,16 @@ type Abilities struct {
 	// ServerList are the arguments that list the MCP servers, one line for each
 	// with its name first. It costs no model call.
 	ServerList []string
+	// ServerLogin are the arguments, before the name of a server, that log in to
+	// an MCP server for the current directory only. It is empty when a login
+	// holds everywhere.
+	ServerLogin []string
+}
+
+// readerFile is what an adapter also has when its harness takes the limits of a
+// reading session from a file in the directory of the session.
+type readerFile interface {
+	ReaderFile(servers []string) (name string, text []byte)
 }
 
 // Adapter is one harness. Everything that differs between harnesses is here.

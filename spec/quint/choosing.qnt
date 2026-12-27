@@ -971,11 +971,12 @@ module choosing {
     not(prOf(st, t).exists) or prOf(st, t).draft,
   }
 
+  // A task is published as a draft. Its promotion belongs to landing.qnt.
   action publishPr(t: int): bool = all {
     canPublishPr(s, t),
     s' = setPr(s, t, {
         exists: true,
-        draft: not(s.ciEnabled),
+        draft: true,
         merged: false,
         closed: false,
         ciGreen: s.ciEnabled and prOf(s, t).ciGreen,

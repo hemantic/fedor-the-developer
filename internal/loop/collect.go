@@ -5,7 +5,6 @@ import (
 	"context"
 	"fmt"
 	"os"
-	"path/filepath"
 	"slices"
 	"strings"
 	"time"
@@ -203,10 +202,6 @@ func (s *Service) say(ctx context.Context, in stepInput, state *ingress.State, k
 	state.Known[key] = known
 }
 
-func (s *Service) sourceDir(source string) string {
-	return filepath.Join(s.Dir.State(), "ingress", source)
-}
-
 // startCheck looks at one source that is due. Only one session runs at a time.
 func (s *Service) startCheck(ctx context.Context, in stepInput, state *ingress.State, enabled []string) {
 	for _, name := range enabled {
@@ -234,7 +229,7 @@ func (s *Service) startRead(ctx context.Context, in stepInput, state *ingress.St
 		s.sourceFailed(ctx, in, state, name, err.Error())
 		return
 	}
-	dir := s.sourceDir(name)
+	dir := s.Dir.SourceDir(name)
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		s.logFailure(err)
 		return
@@ -257,7 +252,7 @@ func (s *Service) startRead(ctx context.Context, in stepInput, state *ingress.St
 // the session runs.
 func (s *Service) collectRun(ctx context.Context, in stepInput, state *ingress.State) bool {
 	run := state.Run
-	session := harness.Attach(run.PID, run.Start, s.sourceDir(run.Source))
+	session := harness.Attach(run.PID, run.Start, s.Dir.SourceDir(run.Source))
 	if !session.Ended() {
 		if s.now().Sub(run.At) >= readLimit {
 			_ = stopSession(session)
@@ -295,7 +290,7 @@ func (s *Service) sourceFailed(ctx context.Context, in stepInput, state *ingress
 		if !source.Reported && !state.Known[key].Open {
 			s.open(ctx, in, state, ingress.Action{Key: key, Title: "Fedor cannot read " + ingress.Titles[name], Text: "The collector of " + ingress.Titles[name] +
 				" got no answer " + fmt.Sprint(source.Failed) + " times. Until this is repaired, its problems do not become issues.\n\nThe last reason: " + why +
-				"\n\nThe development application of this instance reaches the system through its own MCP server. Check there that the server is connected and logged in. The collector tries again once a day, and closes this issue when the system answers.\n\n" + ingress.Marker(key)})
+				"\n\nThe development application of this instance reaches the system through its own MCP server. Check there that the server is connected and logged in. On its machine, `fedor tune --sources " + name + "` names the command when the login belongs to one directory. The collector tries again once a day, and closes this issue when the system answers.\n\n" + ingress.Marker(key)})
 		}
 		source.Reported = state.Known[key].Open
 	}

@@ -38,6 +38,17 @@ func Servers(ctx context.Context, runner proc.Runner, settings config.Harness, s
 	return out, nil
 }
 
+// LoginByFolder returns the command that logs in to an MCP server for one
+// directory. It returns nothing when the harness has one login for all.
+func LoginByFolder(settings config.Harness, server string) string {
+	adapter := For(settings)
+	login := adapter.Abilities().ServerLogin
+	if login == nil {
+		return ""
+	}
+	return strings.Join(append(append([]string{program(adapter, settings)}, login...), server), " ")
+}
+
 // Ask runs one session that only reads, waits for it, and returns its last
 // message.
 func Ask(ctx context.Context, runner proc.Runner, settings config.Harness, dir, prompt string, servers []string) (string, error) {

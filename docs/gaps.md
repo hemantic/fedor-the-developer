@@ -270,6 +270,23 @@ in [decisions](decisions/README.md) and close the entry here.
   `baseBranchRules.nativeMergeQueue`.
 - Now this answer means that there are no rules. Any other 403 stays unknown.
 
+### G28. A source could not be read for the first time through Cursor CLI
+
+- Kind: gap. State: open.
+- Cursor CLI keeps the login of an MCP server for one directory. Fedor made its
+  first check in a new temporary directory, so it could never succeed for a
+  server that needs a login.
+- Now the check and the collectors use the same directory of the instance, and
+  the message names the command that logs in there. During `fedor init` this
+  directory does not exist yet, so such a source is connected afterwards with
+  `fedor tune --sources`.
+- Its mode for questions, which Fedor used, refuses every MCP server. Now a
+  file in that directory allows the tools of the server that find, get, list,
+  query, read, or search, and forbids commands, writing, and web pages. A
+  source whose reading tool has another name does not answer yet.
+- On 2026-12-27 the check read the errors of a real Sentry project this way.
+- Not seen yet: the hourly read by the service, which needs the next release.
+
 ### G27. An update that is older than the workflow has no checks
 
 - Kind: gap. State: closed.

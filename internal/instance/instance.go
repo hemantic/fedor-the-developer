@@ -198,6 +198,10 @@ func (d Dir) ServiceState() string { return filepath.Join(d.State(), serviceStat
 // Ingress is state/ingress.json, which the collectors' service writes.
 func (d Dir) Ingress() string { return filepath.Join(d.State(), ingressFile) }
 
+// SourceDir is where the sessions that read an outside source run. It stays
+// the same, because a harness may keep the login of an MCP server by directory.
+func (d Dir) SourceDir(source string) string { return filepath.Join(d.State(), "ingress", source) }
+
 // IngressHold is state/ingress.hold, the flock file of the collectors' service.
 func (d Dir) IngressHold() string { return filepath.Join(d.State(), ingressHold) }
 

@@ -319,7 +319,7 @@ section can name other bounds.
       within its bounds under its fairness conditions.
 - [x] Every invariant has a broken variant that produces a counterexample.
 - [x] CI runs the model on a change to `spec/` or `docs/plans/`.
-- [ ] No state or action in the model is taken from the code without a plan
+- [x] No state or action in the model is taken from the code without a plan
       that states it.
 
 ## Progress
@@ -440,3 +440,12 @@ section can name other bounds.
   too large for this check; the properties it combines hold in their modules.
   CI has a step for liveness, which has not run on GitHub yet. The plan stays
   open for X-L1, for a reader of the last acceptance item, and for CI.
+- 2026-12-27: Read every action that no plan names, about 225 of 455, beside the
+  plan of its module. They are the outside world, single steps of an action that
+  the plan describes as one, choices that join other actions, or the broken
+  variants. One contradicted its plan: `publishPr` of `choosing` opened a pull
+  request that was ready at once when CI was on. A task is published as a draft
+  and promoted later, so the model now does the same. One is wider than its plan:
+  `checkpointSilent` accepts an owner that is down before it counts as silent.
+  The invariants hold there too, so the narrower case is covered. The reader was
+  an agent. Liveness passed on GitHub in run 52130342524. Open: X-L1 only.

@@ -79,7 +79,8 @@ type Machine struct {
 	// Trial runs one short session in a directory. Tests replace the real one.
 	Trial func(ctx context.Context, settings config.Harness, dir string) error
 	// Look reads an outside system once. Tests replace the real reading.
-	Look func(ctx context.Context, settings config.Harness, source string, scope config.RepoIngress) error
+	// folder is where the session runs, or empty before the instance exists.
+	Look func(ctx context.Context, folder string, settings config.Harness, source string, scope config.RepoIngress) error
 	// Another allows one more instance next to the ones that the repository has.
 	Another bool
 }

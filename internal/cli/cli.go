@@ -55,7 +55,7 @@ type Options struct {
 	// Trial replaces the trial run of a harness.
 	Trial func(ctx context.Context, settings config.Harness, dir string) error
 	// Look replaces the first reading of an outside system.
-	Look func(ctx context.Context, settings config.Harness, source string, scope config.RepoIngress) error
+	Look func(ctx context.Context, folder string, settings config.Harness, source string, scope config.RepoIngress) error
 }
 
 var (

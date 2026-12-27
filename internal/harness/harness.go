@@ -130,6 +130,9 @@ func Start(req Request) (*Session, error) {
 	if !launch.Continue && adapter.Abilities().NamesSession {
 		launch.Session = newName()
 	}
+	if err := writeReaderFile(adapter, req); err != nil {
+		return nil, err
+	}
 	name, args := adapter.Command(launch)
 	program, err := exec.LookPath(name)
 	if err != nil {
@@ -304,4 +307,21 @@ func ReadOutcome(worktree string) *safety.Outcome {
 	default:
 		return &safety.Outcome{Valid: false}
 	}
+}
+
+// writeReaderFile gives a reading session its limits before it starts.
+func writeReaderFile(adapter Adapter, req Request) error {
+	reader, ok := adapter.(readerFile)
+	if !ok || !req.ReadOnly {
+		return nil
+	}
+	name, text := reader.ReaderFile(req.Servers)
+	path := filepath.Join(req.Worktree, name)
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return ferr.Wrap(ferr.KindIO, "limits of the session", err)
+	}
+	if err := os.WriteFile(path, text, 0o644); err != nil {
+		return ferr.Wrap(ferr.KindIO, "limits of the session", err)
+	}
+	return nil
 }

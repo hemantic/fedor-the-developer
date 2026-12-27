@@ -119,7 +119,7 @@ func (w *world) launchCollectors(dir instance.Dir, verb string) bool {
 	return true
 }
 
-func (w *world) look(_ context.Context, _ config.Harness, source string, _ config.RepoIngress) error {
+func (w *world) look(_ context.Context, _ string, _ config.Harness, source string, _ config.RepoIngress) error {
 	if w.fail["look "+source] {
 		return ferr.New(ferr.KindProcess, "the login has expired")
 	}

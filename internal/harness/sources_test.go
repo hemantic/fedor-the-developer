@@ -2,6 +2,7 @@ package harness
 
 import (
 	"context"
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -15,7 +16,7 @@ import (
 func TestReadOnlyCommands(t *testing.T) {
 	t.Parallel()
 	for kind, want := range map[string]string{
-		"cursor-cli":  "--trust --mode ask --sandbox enabled",
+		"cursor-cli":  "--trust --sandbox enabled",
 		"claude-code": "--tools ToolSearch --permission-mode dontAsk --allowedTools mcp__my_co_-sentry,mcp__b",
 		"codex":       "--sandbox read-only",
 	} {
@@ -73,5 +74,67 @@ func TestAsk(t *testing.T) {
 	}
 	if _, err := Ask(ctx, proc.OS{}, f.settings, filepath.Join(f.dir, "mode", "x"), "read", nil); err == nil {
 		t.Fatal("no directory")
+	}
+}
+
+func TestLoginByFolder(t *testing.T) {
+	t.Parallel()
+	if got := LoginByFolder(config.Harness{Kind: "cursor-cli"}, "sentry"); got != "agent mcp login sentry" {
+		t.Fatal(got)
+	}
+	if got := LoginByFolder(config.Harness{Kind: "claude-code"}, "sentry"); got != "" {
+		t.Fatal(got)
+	}
+}
+
+func TestReadingSessionHasItsLimits(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	request := Request{Worktree: dir, Servers: []string{"sentry"}}
+	if err := writeReaderFile(cursor{}, request); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(dir, ".cursor", "cli.json")
+	if _, err := os.Stat(path); err == nil {
+		t.Fatal("a session that works has no such limits")
+	}
+	request.ReadOnly = true
+	if err := writeReaderFile(cursor{}, request); err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{`"Mcp(sentry:search_*)"`, `"deny":["Shell(*)","Write(**)","WebFetch(*)"]`} {
+		if !strings.Contains(string(data), want) {
+			t.Fatalf("no %s in %s", want, data)
+		}
+	}
+	if strings.Contains(string(data), "sentry:*") {
+		t.Fatal("tools that write are allowed")
+	}
+	if writeReaderFile(claude{}, request) != nil {
+		t.Fatal("this harness takes its limits as arguments")
+	}
+	taken := t.TempDir()
+	request.Worktree = taken
+	if err := os.WriteFile(filepath.Join(taken, ".cursor"), nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if writeReaderFile(cursor{}, request) == nil {
+		t.Fatal("the directory cannot be made")
+	}
+	request.Worktree = t.TempDir()
+	if err := os.MkdirAll(filepath.Join(request.Worktree, ".cursor", "cli.json"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if writeReaderFile(cursor{}, request) == nil {
+		t.Fatal("the file cannot be written")
+	}
+	request.Settings = config.Harness{Kind: "cursor-cli", Command: "/bin/echo"}
+	request.Runner = proc.OS{}
+	if _, err := Start(request); err == nil {
+		t.Fatal("a session without its limits started")
 	}
 }

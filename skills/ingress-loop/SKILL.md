@@ -23,7 +23,9 @@ Settings: [docs/configuration.md](../../docs/configuration.md#collectors).
    `repoName`. A broken base branch needs only CI.
 2. The harness of the instance has an MCP server with the name of the system in
    its own name, such as `sentry`, and is logged in to it. Cursor also wants the
-   server approved: `agent mcp enable <name>`. Fedor never approves a server
+   server approved: `agent mcp enable <name>`. It keeps the login for one directory, so a login
+   elsewhere does not count: when the check fails, Fedor prints the command for
+   the right directory. Fedor never approves a server
    and keeps no key of an outside system.
 3. `fedor tune --sources sentry,broken-base`. `none` turns all of them off.
    Fedor reads each new source once before it writes the setting.

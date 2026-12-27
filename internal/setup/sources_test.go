@@ -10,6 +10,7 @@ import (
 
 	"github.com/hemantic/fedor-the-developer/internal/config"
 	"github.com/hemantic/fedor-the-developer/internal/ferr"
+	"github.com/hemantic/fedor-the-developer/internal/ingress"
 	"github.com/hemantic/fedor-the-developer/internal/instance"
 	"github.com/hemantic/fedor-the-developer/internal/machine"
 	"github.com/hemantic/fedor-the-developer/internal/proc"
@@ -22,7 +23,7 @@ func collecting(t *testing.T, sources string) (*world, Machine, instance.Dir) {
 	t.Helper()
 	w, m := newWorld(t)
 	w.files[".fedor/ingress.json"] = sentryScope
-	m.Look = func(_ context.Context, settings config.Harness, source string, scope config.RepoIngress) error {
+	m.Look = func(_ context.Context, _ string, settings config.Harness, source string, scope config.RepoIngress) error {
 		if settings.Kind != "cursor-cli" || source != "sentry" || scope.Sentry.Org != "example" {
 			t.Error(settings, source, scope)
 		}
@@ -110,7 +111,7 @@ func TestSourcesThatCannotBeRead(t *testing.T) {
 		t.Fatal("init does not connect a source that is silent")
 	}
 	m.DryRun = true
-	if err := m.checkSources(bg, config.Harness{}, config.RepoIngress{Sentry: config.RepoSentry{Org: "a", Project: "b"}}, []string{"sentry"}); err != nil {
+	if err := m.checkSources(bg, nil, config.Harness{}, config.RepoIngress{Sentry: config.RepoSentry{Org: "a", Project: "b"}}, []string{"sentry"}); err != nil {
 		t.Fatal("a dry run starts no session")
 	}
 	m.DryRun = false
@@ -138,14 +139,14 @@ func TestLook(t *testing.T) {
 	must(t, os.WriteFile(program, []byte("#!/bin/sh\n[ \"$1\" = mcp ] && { cat \""+tools+"/servers\"; exit; }\necho '{\"type\":\"assistant\",\"message\":{\"content\":[{\"type\":\"text\",\"text\":\""+text+"\"}]}}'\necho '{\"type\":\"result\",\"is_error\":false}'\n"), 0o755))
 	settings := config.Harness{Kind: "cursor-cli", Command: program}
 	scope := config.RepoIngress{Sentry: config.RepoSentry{Org: "a", Project: "b", Host: "https://sentry.io"}}
-	if m.checkSources(bg, settings, scope, []string{"sentry"}) == nil {
+	if m.checkSources(bg, nil, settings, scope, []string{"sentry"}) == nil {
 		t.Fatal("no server")
 	}
 	must(t, os.WriteFile(filepath.Join(tools, "servers"), []byte("sentry: ready\n"), 0o644))
-	must(t, m.checkSources(bg, settings, scope, []string{"broken-base", "sentry"}))
+	must(t, m.checkSources(bg, nil, settings, scope, []string{"broken-base", "sentry"}))
 	ended, cancel := context.WithCancel(bg)
 	cancel()
-	if m.look(ended, settings, "sentry", scope) == nil {
+	if m.look(ended, "", settings, "sentry", scope) == nil {
 		t.Fatal("the check was cancelled")
 	}
 }
@@ -163,11 +164,11 @@ func TestSourcesNeedAPlace(t *testing.T) {
 	w, m, dir := collecting(t, None)
 	w.answers["mcp list"] = "sentry: ready\n"
 	t.Setenv("TMPDIR", filepath.Join(t.TempDir(), "none"))
-	if m.look(bg, config.Harness{Kind: "cursor-cli"}, "sentry", config.RepoIngress{}) == nil {
+	if m.look(bg, "", config.Harness{Kind: "cursor-cli"}, "sentry", config.RepoIngress{}) == nil {
 		t.Fatal("no temporary directory")
 	}
 	t.Setenv("TMPDIR", t.TempDir())
-	if m.look(bg, config.Harness{Kind: "cursor-cli", Command: filepath.Join(w.checkout, "none")}, "sentry", config.RepoIngress{}) == nil {
+	if m.look(bg, "", config.Harness{Kind: "cursor-cli", Command: filepath.Join(w.checkout, "none")}, "sentry", config.RepoIngress{}) == nil {
 		t.Fatal("no program")
 	}
 	offer := Offer{Harnesses: []string{"cursor-cli"}, Checkout: w.checkout, BaseBranch: "main", remote: &remoteBase{files: map[string]*string{}}}
@@ -183,5 +184,40 @@ func TestSourcesNeedAPlace(t *testing.T) {
 	must(t, os.WriteFile(dir.IngressJSON(), []byte("{"), 0o644))
 	if m.Collectors(bg, dir, instance.Record{Name: dir.Name}, false) == nil {
 		t.Fatal("damaged settings")
+	}
+}
+
+// Cursor CLI keeps the login of a server for one directory, so the check and the
+// collectors read in the same one, and the message names it.
+func TestSourceKeepsItsDirectory(t *testing.T) {
+	t.Parallel()
+	w, m, dir := collecting(t, None)
+	w.answers["mcp list"] = "sentry: ready\n"
+	folder := ""
+	m.Look = func(_ context.Context, in string, _ config.Harness, _ string, _ config.RepoIngress) error {
+		folder = in
+		return ferr.New(ferr.KindProcess, "the login is needed")
+	}
+	_, err := m.Tune(bg, dir, Settings{Sources: "sentry"})
+	if stop := stopOf(t, err); folder != dir.SourceDir("sentry") || !strings.Contains(stop.Next, "cd '"+folder+"' && agent mcp login sentry") {
+		t.Fatal(folder, stop.Next)
+	}
+	if next := m.connect(bg, "", config.Harness{Kind: "cursor-cli"}, "sentry"); !strings.Contains(next, "without --sources, then run fedor tune --sources sentry") {
+		t.Fatal(next)
+	}
+	if next := m.connect(bg, folder, config.Harness{Kind: "claude-code"}, "sentry"); !strings.HasPrefix(next, "Connect the MCP server") {
+		t.Fatal(next)
+	}
+	if m.look(bg, filepath.Join(dir.Setup(), "none"), config.Harness{Kind: "cursor-cli"}, "sentry", config.RepoIngress{}) == nil {
+		t.Fatal("the directory cannot be made")
+	}
+	must(t, ingress.Save(dir.Ingress(), ingress.State{Run: ingress.Run{Source: "sentry", PID: os.Getpid()}}))
+	_, err = m.Tune(bg, dir, Settings{Sources: "sentry"})
+	if stop := stopOf(t, err); !strings.Contains(stop.Message, "are reading Sentry now") {
+		t.Fatal(stop)
+	}
+	must(t, os.WriteFile(dir.Ingress(), []byte("{"), 0o644))
+	if _, err := m.Tune(bg, dir, Settings{Sources: "sentry"}); err == nil {
+		t.Fatal("the state of the collectors is damaged")
 	}
 }

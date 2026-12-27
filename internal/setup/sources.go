@@ -40,8 +40,9 @@ func usable(scope config.RepoIngress) []string {
 }
 
 // checkSources reads each source once. A source that does not answer now would
-// only fail later without anybody at the keyboard.
-func (m Machine) checkSources(ctx context.Context, settings config.Harness, scope config.RepoIngress, names []string) error {
+// only fail later without anybody at the keyboard. dir is nil before the
+// instance exists.
+func (m Machine) checkSources(ctx context.Context, dir *instance.Dir, settings config.Harness, scope config.RepoIngress, names []string) error {
 	for _, name := range names {
 		if !slices.Contains(ingress.Sources, name) {
 			return &Stop{Reason: ReasonUsage, Flag: flagSources, Message: "no source is called " + name + "; the sources are " + strings.Join(ingress.Sources, ", ")}
@@ -64,29 +65,50 @@ func (m Machine) checkSources(ctx context.Context, settings config.Harness, scop
 		if name == ingress.BrokenBase {
 			continue
 		}
-		if err := look(ctx, settings, name, scope); err != nil {
+		folder := ""
+		if dir != nil {
+			folder = dir.SourceDir(name)
+		}
+		if err := look(ctx, folder, settings, name, scope); err != nil {
 			return &Stop{
 				Reason: ReasonFailed, Flag: flagSources, Message: ingress.Titles[name] + " did not answer through " + settings.Kind + ": " + err.Error(),
-				Next: "Connect the MCP server of " + ingress.Titles[name] + " in " + settings.Kind + ", log in to it there, and try again",
+				Next: m.connect(ctx, folder, settings, name),
 			}
 		}
 	}
 	return nil
 }
 
-func (m Machine) look(ctx context.Context, settings config.Harness, name string, scope config.RepoIngress) error {
+// connect says what makes a source answer. Some harnesses keep the login of a
+// server for one directory, so a login elsewhere does not count.
+func (m Machine) connect(ctx context.Context, folder string, settings config.Harness, name string) string {
+	next := "Connect the MCP server of " + ingress.Titles[name] + " in " + settings.Kind + ", log in to it there, and try again"
+	servers, err := harness.Servers(ctx, m.Runner, settings, name)
+	if err != nil || len(servers) == 0 || harness.LoginByFolder(settings, servers[0]) == "" {
+		return next
+	}
+	if folder == "" {
+		return settings.Kind + " keeps this login for one directory, and the instance has none yet. Finish fedor init without " + flagSources + ", then run fedor tune " + flagSources + " " + name
+	}
+	return settings.Kind + " keeps this login for one directory. Run: cd '" + folder + "' && " + harness.LoginByFolder(settings, servers[0]) + ", and try again"
+}
+
+func (m Machine) look(ctx context.Context, folder string, settings config.Harness, name string, scope config.RepoIngress) error {
 	servers, err := harness.Servers(ctx, m.Runner, settings, name)
 	if err != nil {
 		return err
 	}
-	dir, err := os.MkdirTemp("", "fedor-source-")
-	if err != nil {
+	if folder == "" {
+		if folder, err = os.MkdirTemp("", "fedor-source-"); err != nil {
+			return ferr.Wrap(ferr.KindIO, "check of a source", err)
+		}
+		defer func() { _ = os.RemoveAll(folder) }()
+	} else if err := os.MkdirAll(folder, 0o755); err != nil {
 		return ferr.Wrap(ferr.KindIO, "check of a source", err)
 	}
-	defer func() { _ = os.RemoveAll(dir) }()
 	limited, cancel := context.WithTimeout(ctx, lookLimit)
 	defer cancel()
-	text, err := harness.Ask(limited, m.Runner, settings, dir, ingress.Prompt(name, scope, time.Now().Add(-24*time.Hour)), servers)
+	text, err := harness.Ask(limited, m.Runner, settings, folder, ingress.Prompt(name, scope, time.Now().Add(-24*time.Hour)), servers)
 	if err != nil {
 		return err
 	}
@@ -122,7 +144,15 @@ func (m Machine) tuneSources(ctx context.Context, dir instance.Dir, rec instance
 		return nil, err
 	}
 	names := words(text)
-	return sourceSwitches(names), m.checkSources(ctx, layers.Harness, layers.RepoIngress, names)
+	known, err := ingress.Load(dir.Ingress())
+	if err != nil {
+		return nil, err
+	}
+	// Both sessions would write into the same directory.
+	if run := known.Run; !harness.Attach(run.PID, run.Start, dir.SourceDir(run.Source)).Ended() {
+		return nil, &Stop{Reason: ReasonFailed, Flag: flagSources, Message: "the collectors are reading " + ingress.Titles[run.Source] + " now", Next: "Run the same command again in a few minutes"}
+	}
+	return sourceSwitches(names), m.checkSources(ctx, &dir, layers.Harness, layers.RepoIngress, names)
 }
 
 // Collectors makes the second service of an instance match its settings: it

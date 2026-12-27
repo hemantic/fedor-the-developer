@@ -80,7 +80,7 @@ func (m Machine) Decide(ctx context.Context, offer Offer, choice Choice) (Plan, 
 			return plan, err
 		}
 		plan.Sources = words(choice.Sources)
-		if err := m.checkSources(ctx, config.Harness{Kind: plan.Harness}, found, plan.Sources); err != nil {
+		if err := m.checkSources(ctx, nil, config.Harness{Kind: plan.Harness}, found, plan.Sources); err != nil {
 			return plan, err
 		}
 	}
