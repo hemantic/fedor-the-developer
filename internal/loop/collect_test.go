@@ -242,7 +242,7 @@ func TestCollectorsWait(t *testing.T) {
 	stopped("refused")
 	r.runner.fail = map[string]bool{}
 	r.set("remaining", map[string]int{"core": 0})
-	r.clock = r.clock.Add(time.Hour)
+	r.clock = r.clock.Add(time.Minute)
 	stopped("budget")
 	r.set("remaining", map[string]int{})
 	r.clock = r.clock.Add(2 * time.Hour)

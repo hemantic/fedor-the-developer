@@ -548,6 +548,12 @@ func TestQueueWithoutCI(t *testing.T) {
 	if r.batch().State != "" {
 		t.Fatal("the queue is stuck")
 	}
+	// A retry in the same second builds the same commit, whose run has not ended.
+	r.editGH(func(st ghState) {
+		for _, run := range st.list("runs") {
+			run["status"], run["conclusion"] = "completed", "success"
+		}
+	})
 	r.comment(12, "writer", "/retry")
 	r.green("it lands", r.gone)
 }
