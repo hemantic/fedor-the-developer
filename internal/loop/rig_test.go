@@ -73,7 +73,10 @@ if grep -q 'You are the reviewer' "$prompt"; then
 fi
 n=1
 # Two sessions that start together must not get the same number.
-while ! (set -C; : > "$here/run-$n") 2>/dev/null; do n=$((n + 1)); done
+while ! (set -C; : > "$here/run-$n") 2>/dev/null; do
+  [ -d "$here" ] || exit 1 # The test is over.
+  n=$((n + 1))
+done
 cp "$prompt" "$here/prompt-$n.md"
 echo "task $n" >> "$here/launches"
 grep -q 'outcome.json' "$prompt" || exit 0
@@ -468,7 +471,8 @@ func (r *rig) tick() {
 // until ticks until ok holds.
 func (r *rig) until(what string, ok func() bool) {
 	r.t.Helper()
-	deadline := time.Now().Add(30 * time.Second)
+	// A batch that splits needs most of half a minute on a busy machine.
+	deadline := time.Now().Add(2 * time.Minute)
 	for time.Now().Before(deadline) {
 		r.tick()
 		if ok() {

@@ -222,6 +222,23 @@ func TestLearn(t *testing.T) {
 	}
 }
 
+func TestSameTitlesNameTheirPlace(t *testing.T) {
+	t.Parallel()
+	actions, _ := State{Known: map[string]Known{}}.Plan(Sentry, layers(t), []Problem{
+		{ID: "a", Title: "Slow query", Place: "/orders", Events: 4},
+		{ID: "b", Title: "Slow query", Place: "/users", Events: 3},
+		{ID: "c", Title: "Slow query", Events: 2},
+		{ID: "d", Title: "Crash", Place: "/users", Events: 1},
+	}, time.Now())
+	titles := []string{}
+	for _, action := range actions {
+		titles = append(titles, action.Title)
+	}
+	if got := strings.Join(titles, "; "); got != "Sentry: Slow query in /orders; Sentry: Slow query in /users; Sentry: Slow query; Sentry: Crash" {
+		t.Fatal(got)
+	}
+}
+
 func TestPlanLimits(t *testing.T) {
 	t.Parallel()
 	got := layers(t)

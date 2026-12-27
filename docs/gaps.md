@@ -292,13 +292,13 @@ in [decisions](decisions/README.md) and close the entry here.
 - With release 0.1.1 the service read the same project and opened an issue for
   each of its 12 errors.
 
-### G29. Collected issues with the same title look alike
+### G29. Collected issues with the same title looked alike
 
-- Kind: gap. State: open.
-- Sentry calls every slow query "N+1 Query". Fedor uses that name as the title of
-  the issue, so six open issues of one repository cannot be told apart in a
-  list. The place is only in the text.
-- Needed: name the place in the title when the title alone says too little.
+- Kind: gap. State: closed.
+- Sentry calls every slow query "N+1 Query". Fedor used that name as the title of
+  the issue, so six open issues of one repository could not be told apart.
+- Now problems that share a title also name their place in it. Issues that are
+  open already keep their old titles.
 
 ### G27. An update that is older than the workflow has no checks
 

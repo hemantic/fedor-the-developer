@@ -369,3 +369,8 @@ expected results:
   0.1.0. The tests that compare commands, flags, defaults, and GitHub comments
   with the code passed on the commit of that release. Open: a person with the
   documents alone, and an existing installation that keeps its Ingress state.
+- 2026-12-27: In a connected private repository, release 0.1.1 took an error from
+  Sentry to a merged fix: it opened the issue, a person wrote `/go`, one session
+  of Cursor CLI fixed the code, and the change landed after green checks without
+  another step of a person. The operator did not work from the documents alone,
+  so that item stays open.

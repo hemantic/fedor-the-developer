@@ -219,9 +219,19 @@ func (s State) Plan(source string, layers config.Layers, problems []Problem, now
 			continue
 		}
 		room--
-		actions = append(actions, Action{Key: key, Title: Titles[source] + ": " + item.Title, Text: s.body(source, key, item), Start: Auto(source, scope, item.Title)})
+		actions = append(actions, Action{Key: key, Title: Titles[source] + ": " + named(item, problems), Text: s.body(source, key, item), Start: Auto(source, scope, item.Title)})
 	}
 	return actions, held
+}
+
+// named is the title of a problem. Several problems with one title also name
+// their place, so that people can tell their issues apart.
+func named(item Problem, all []Problem) string {
+	same := func(other Problem) bool { return other.ID != item.ID && other.Title == item.Title }
+	if item.Place == "" || !slices.ContainsFunc(all, same) {
+		return item.Title
+	}
+	return item.Title + " in " + item.Place
 }
 
 // again reports that a problem outlived its fix.
