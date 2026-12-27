@@ -259,6 +259,22 @@ func TestDependabotThatFails(t *testing.T) {
 	r.until("it does", func() bool { return r.tasks() == 1 })
 }
 
+// A pull request that is older than the workflow has no run at all.
+func TestDependabotWithoutARun(t *testing.T) {
+	t.Parallel()
+	r := dependabot(t, "command")
+	r.comment(31, "writer", "/land")
+	r.until("its checks", func() bool { return r.slotOf("31").Wait == retry.WaitCI })
+	r.until("the way on is named", func() bool {
+		r.clock = r.clock.Add(time.Minute)
+		return strings.Contains(r.said(), "The checks of the update did not run")
+	})
+	r.contains(r.said(), "older than the workflow", "`Update branch`")
+	if strings.Contains(r.said(), "Run 0") {
+		t.Fatal(r.said())
+	}
+}
+
 func TestDependabotFailsInTheQueue(t *testing.T) {
 	t.Parallel()
 	r := dependabot(t, "command")

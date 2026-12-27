@@ -89,8 +89,7 @@ to a chat and back with `handoff` and `release`, resets retries with
 `fedor retry`, and merges finished work on `fedor land`. The Ingress collectors
 run as a second service of an instance (`fedor tune --sources`). The
 machine follows the releases by itself (`fedor autoupdate`) or on
-`fedor update`. `install.sh` installs a release with one command. No release is
-published yet.
+`fedor update`. `install.sh` installs a release with one command.
 
 Until a release exists, build the program and connect a repository from its
 main checkout:

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"path/filepath"
 
+	"github.com/hemantic/fedor-the-developer/internal/diagnose"
 	"github.com/hemantic/fedor-the-developer/internal/github"
 	"github.com/hemantic/fedor-the-developer/internal/registry"
 	"github.com/hemantic/fedor-the-developer/internal/retry"
@@ -238,6 +239,11 @@ func (s *Service) updateStopped(ctx context.Context, in stepInput, item registry
 
 // watchUpdate reads the checks of a dependency update.
 func (s *Service) watchUpdate(ctx context.Context, in stepInput, item registry.Slot, view ciView) registry.Slot {
+	if view.diagnosis == diagnose.DiagnosisMissing {
+		detail := fmt.Sprintf("The workflow `%s` has no finished run for %s.", in.layers.Process.CI.Workflow, short(item.HeadSHA))
+		return s.updateStopped(ctx, in, item, "The checks of the update did not run",
+			detail+" That happens when the pull request is older than the workflow. A new commit starts the checks: press `Update branch` on GitHub.")
+	}
 	return s.updateStopped(ctx, in, item, "The checks of the update did not pass",
 		fmt.Sprintf("CI answered `%s` for %s.\n\n%s", view.diagnosis, short(item.HeadSHA), s.ciEvidence(ctx, in, view.run)))
 }

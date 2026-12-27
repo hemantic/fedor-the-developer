@@ -14,8 +14,7 @@ continues an unfinished setup or changes an instance. Read `ok`, `error`,
 flag, and code 3 needs a person.
 
 [The install page](../../docs/user/install.md) installs Fedor with one command
-and then runs `fedor init`. Until the first release is published, build the
-program with `make build` and use `dist/fedor`.
+and then runs `fedor init`.
 
 ## Connect a repository
 

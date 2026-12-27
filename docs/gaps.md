@@ -104,14 +104,14 @@ in [decisions](decisions/README.md) and close the entry here.
 - Done instead: nothing is taken, and no comment appears. After the pull
   request is opened again, a new `/take` works.
 
-### G10. The real Dependabot was not tried
+### G10. Little was seen of the real Dependabot
 
 - Kind: gap. State: open.
-- The queue, the gate, and the refusals are tested with pull requests that have
-  the author `dependabot[bot]` in the stand-in. How soon Dependabot makes an
-  update again after a merge, and whether it closes one that the queue landed,
-  was not seen.
-- Needed: one real update on a test repository.
+- On 2026-12-27 Fedor took two real updates in a connected repository. One that
+  changes only a lock file passed CI and the merge queue and landed without a
+  person. The other changes a manifest and waits for `/land`, as it should.
+- Not seen: how soon Dependabot makes an update again after a merge, and an
+  update that conflicts.
 
 ### G11. Live sources were not read
 
@@ -151,26 +151,22 @@ in [decisions](decisions/README.md) and close the entry here.
 - Needed: when such a repository is connected again, its operator writes its
   commands, ship lists, and noise patterns into its own `.fedor/`.
 
-### G14. No release was published
+### G14. A withdrawn release was not tried
 
-- Kind: blocker. State: open.
-- [Distribution and updates](plans/20261223-distribution-and-updates.md) asks to
-  try the attestation, the archives, and a withdrawn release. Publishing a
-  release is the operator's decision, and this work is not on `main`.
-- Done instead: the archives for all four platforms build locally, the choice of
-  commit and number has unit tests, and the end-to-end tests use a stand-in that
-  refuses an archive without an attestation.
-- Needed: merge, run the workflow "Release" by button, install on a clean
-  account, and mark one release as a pre-release.
+- Kind: gap. State: open.
+- Release 0.1.0 was published on 2026-12-27 by the workflow "Release". The one
+  command installed it on a Mac, after GitHub confirmed the attestation, and
+  connected a repository.
+- Not seen: an install on a clean account and on Linux, an update from one real
+  release to the next, and a release that is marked as a pre-release.
 
 ### G15. A real service manager was not tried
 
 - Kind: blocker. State: open.
 - On Linux, the program ran in a container without a network, and the install
-  script was tried on Alpine. A container has no systemd. On macOS, no service
-  was registered with the real launchd, because that would change the operator's
-  login services.
-- Not seen: a service of systemd or launchd that becomes another version, a
+  script was tried on Alpine. A container has no systemd. On macOS, the service of
+  one instance runs in the real launchd since 2026-12-27.
+- Not seen: systemd, a service that becomes another version, a
   session that lives through a restart of the real service, and the start after
   a reboot.
 - Done instead: the units say that sessions outlive the service, the switch
@@ -188,12 +184,16 @@ in [decisions](decisions/README.md) and close the entry here.
   in the documents with the program.
 - Needed: one such person, after the first release.
 
-### G17. CI on GitHub has not run on this work
+### G17. CI on GitHub had never run on this work
 
-- Kind: blocker. State: open.
-- The work is in the local `main` and is not pushed. The quality gates pass
-  locally on one Mac.
-- Needed: the operator's decision to push.
+- Kind: blocker. State: closed.
+- The first runs failed. One failure was a bug of the product: a machine with
+  an x64 processor looked for an archive named `amd64`, which no release has.
+  The others were tests that depended on the speed of the machine.
+- Since 2026-12-27 the gates and all checks of the model pass on GitHub.
+- One rare failure is left without an explanation:
+  `TestStopEndsTheWholeGroupAndAttachFindsIt` failed once in about 25 runs on
+  the servers of GitHub.
 
 ### G18. No connected repository releases on a schedule
 
@@ -259,3 +259,21 @@ in [decisions](decisions/README.md) and close the entry here.
   again, its silence had been reported already, so nobody heard of the new task.
 - Now an instance whose own record is silent or missing takes no ticket until it
   has written the record.
+
+### G26. The rules of a private repository on the free plan stay unknown
+
+- Kind: gap. State: open.
+- GitHub answers 403 with "Upgrade to GitHub Pro" for the branch rules of such a
+  repository. No rule can exist there. Fedor treats the rules as unknown, so it
+  merges nothing until `.fedor/process.json` names
+  `baseBranchRules.nativeMergeQueue`.
+- Worked around: the connected repository names the value `false`.
+- Needed: read this answer as "there are no rules".
+
+### G27. An update that is older than the workflow has no checks
+
+- Kind: gap. State: closed.
+- A repository gets its first CI workflow during setup, and the open Dependabot
+  pull requests have no run of it. Fedor said "Run 0 failed on .", which told
+  nobody what to do. `@dependabot rebase` got no answer within ten minutes.
+- Now the comment says that the checks did not run and names `Update branch`.
