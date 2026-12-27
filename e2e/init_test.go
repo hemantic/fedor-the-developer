@@ -64,8 +64,9 @@ type status struct {
 func (w *world) status() status {
 	w.t.Helper()
 	var got status
-	if err := json.Unmarshal(w.json("status").Result, &got); err != nil {
-		w.t.Fatal(err)
+	answer := w.json("status")
+	if err := json.Unmarshal(answer.Result, &got); err != nil || !answer.OK {
+		w.t.Fatalf("status: %v %+v", err, answer.Error)
 	}
 	return got
 }

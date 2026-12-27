@@ -73,7 +73,7 @@ if grep -q 'You are the reviewer' "$prompt"; then
 fi
 n=1
 # Two sessions that start together must not get the same number.
-while ! mkdir "$here/run-$n" 2>/dev/null; do n=$((n + 1)); done
+while ! (set -C; : > "$here/run-$n") 2>/dev/null; do n=$((n + 1)); done
 cp "$prompt" "$here/prompt-$n.md"
 echo "task $n" >> "$here/launches"
 grep -q 'outcome.json' "$prompt" || exit 0
@@ -257,6 +257,8 @@ func (r *rig) create(service string) {
 	r.settings(service)
 	r.open()
 	r.t.Cleanup(func() {
+		// A job may still be starting a session.
+		r.svc.jobs.wait.Wait()
 		for _, session := range r.svc.Sessions {
 			_ = session.Stop(context.Background())
 		}

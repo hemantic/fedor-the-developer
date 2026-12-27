@@ -64,7 +64,7 @@ func TestRepairOfTheBaseBranch(t *testing.T) {
 	r.ci(base, "main", "completed", "failure")
 	r.issue("go")
 	r.setIssue("body", "Red.\n\n<!-- intake:broken-base:abc -->")
-	r.until("a pull request", func() bool { return r.pull()["head"] != nil })
+	r.until("a pull request", func() bool { return r.pull()["head"] != nil && r.slot().HeadSHA != "" })
 	r.ci(r.slot().HeadSHA, r.slot().Branch, "completed", "failure")
 	r.until("the agent repairs it", func() bool {
 		r.clock = r.clock.Add(time.Minute)
@@ -80,7 +80,7 @@ func TestWaitingTaskNamesTheIssue(t *testing.T) {
 	r := ciRig(t, doneWork)
 	r.ci(r.baseSHA(), "main", "completed", "failure")
 	r.issue("go")
-	r.until("a pull request", func() bool { return r.pull()["head"] != nil })
+	r.until("a pull request", func() bool { return r.pull()["head"] != nil && r.slot().HeadSHA != "" })
 	r.editGH(func(st ghState) {
 		st.add("issues", map[string]any{"number": 40, "title": "The checks fail on main", "body": "<!-- intake:broken-base:abc -->", "state": "OPEN", "author": "operator", "updated": time.Now()})
 	})
