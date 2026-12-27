@@ -144,7 +144,9 @@ func TestTakenWorkWaitsForAPlaceAndEndsWithThePullRequest(t *testing.T) {
 	r.until("it waits", func() bool { return r.skips() == "30 claiming is paused false" })
 	put(t, r.svc.Dir.Claiming(), `{}`)
 	r.until("the conflict goes to the agent", func() bool { r.clock = r.clock.Add(time.Minute); return r.tasks() == 1 })
-	r.contains(read(filepath.Join(r.tools, "last")), "stopped with a conflict")
+	r.until("its prompt is there", func() bool {
+		return strings.Contains(read(filepath.Join(r.tools, "last")), "stopped with a conflict")
+	})
 	r.until("the agent writes", func() bool { return read(filepath.Join(r.slotOf("30").Worktree, "work.txt")) != "" })
 	r.setPull("state", "CLOSED")
 	r.until("the task ends", func() bool { return len(r.slots()) == 0 })
