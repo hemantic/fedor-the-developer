@@ -115,7 +115,7 @@ in [decisions](decisions/README.md) and close the entry here.
 
 ### G11. Live sources were not read
 
-- Kind: blocker. State: open.
+- Kind: blocker. State: open for the other sources.
 - [Clean boundaries](plans/20261223-clean-boundaries.md) asks for a trial with
   each source in each harness. On this machine the login of the one Sentry
   server in Claude Code has expired. The session said so, with
@@ -130,6 +130,8 @@ in [decisions](decisions/README.md) and close the entry here.
   `fedor tune --sources` reads a new source once before it is turned on.
 - Needed: a login to Sentry, Grafana, or Aikido in the harness, and
   `fedor tune --sources <name>` on a test repository.
+- On 2026-12-27 a real Sentry project was read through Cursor CLI, see G28.
+  Grafana, Aikido, and the other harnesses were not tried.
 
 ### G12. Automatic start is not asked about in setup
 
@@ -167,7 +169,9 @@ in [decisions](decisions/README.md) and close the entry here.
   script was tried on Alpine. A container has no systemd. On macOS, the service of
   one instance runs in the real launchd since 2026-12-27. There `disable`,
   `enable`, `stop`, and `start` do what they say.
-- Not seen: systemd, a service that becomes another version, a
+- On 2026-12-27 `fedor update` moved the running service from release 0.1.0 to
+  0.1.1. No session was running.
+- Not seen: systemd, a
   session that lives through a restart of the real service, and the start after
   a reboot.
 - Done instead: the units say that sessions outlive the service, the switch
@@ -272,7 +276,7 @@ in [decisions](decisions/README.md) and close the entry here.
 
 ### G28. A source could not be read for the first time through Cursor CLI
 
-- Kind: gap. State: open.
+- Kind: gap. State: closed.
 - Cursor CLI keeps the login of an MCP server for one directory. Fedor made its
   first check in a new temporary directory, so it could never succeed for a
   server that needs a login.
@@ -285,7 +289,16 @@ in [decisions](decisions/README.md) and close the entry here.
   query, read, or search, and forbids commands, writing, and web pages. A
   source whose reading tool has another name does not answer yet.
 - On 2026-12-27 the check read the errors of a real Sentry project this way.
-- Not seen yet: the hourly read by the service, which needs the next release.
+- With release 0.1.1 the service read the same project and opened an issue for
+  each of its 12 errors.
+
+### G29. Collected issues with the same title look alike
+
+- Kind: gap. State: open.
+- Sentry calls every slow query "N+1 Query". Fedor uses that name as the title of
+  the issue, so six open issues of one repository cannot be told apart in a
+  list. The place is only in the text.
+- Needed: name the place in the title when the title alone says too little.
 
 ### G27. An update that is older than the workflow has no checks
 

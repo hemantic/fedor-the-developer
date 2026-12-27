@@ -470,3 +470,7 @@ units, settings renames, skill files, and the release workflow.
   attestation on a Mac, connected a repository, and started its service in the
   real launchd. Open: a clean account, Linux with systemd, an update between two
   real releases, a session during it, and a withdrawn release.
+- 2026-12-27: `fedor update` moved a Mac from release 0.1.0 to 0.1.1. The service
+  kept its process and went on with its work. No session and no collector ran
+  during the switch, so the items about them stay open, as do a clean account,
+  Linux, and a withdrawn release.
