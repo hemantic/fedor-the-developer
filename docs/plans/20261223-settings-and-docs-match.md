@@ -275,7 +275,7 @@ expected results:
       reactivate a paused one.
 - [x] The end-to-end cases above pass without using an undocumented command
       or making manual edits to dispatcher state.
-- [ ] Every command and GitHub comment in `docs/user/commands.md` exists in
+- [x] Every command and GitHub comment in `docs/user/commands.md` exists in
       the released CLI or dispatcher, and a documented default matches the
       shipped default.
 - [x] `fedor help` lists every released command, `fedor <command> --help`
@@ -365,3 +365,7 @@ expected results:
   Open: a person who follows only the documents, a released program, and an
   installation of the earlier collector, which no longer exists here (G13 to G16
   in [gaps](../gaps.md)).
+- 2026-12-27: Every command of the user page answers in the installed release
+  0.1.0. The tests that compare commands, flags, defaults, and GitHub comments
+  with the code passed on the commit of that release. Open: a person with the
+  documents alone, and an existing installation that keeps its Ingress state.

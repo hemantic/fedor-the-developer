@@ -165,7 +165,8 @@ in [decisions](decisions/README.md) and close the entry here.
 - Kind: blocker. State: open.
 - On Linux, the program ran in a container without a network, and the install
   script was tried on Alpine. A container has no systemd. On macOS, the service of
-  one instance runs in the real launchd since 2026-12-27.
+  one instance runs in the real launchd since 2026-12-27. There `disable`,
+  `enable`, `stop`, and `start` do what they say.
 - Not seen: systemd, a service that becomes another version, a
   session that lives through a restart of the real service, and the start after
   a reboot.

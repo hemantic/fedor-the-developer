@@ -1,7 +1,7 @@
 ---
 title: Fleet commands
 summary: An operator or an agent can see every instance on the machine and turn claiming, services, and login start on or off for one instance or for all of them.
-status: in_progress
+status: done
 updated: 2026-12-27
 part_of: 20261222-dispatcher-target-architecture.md
 requires:
@@ -157,7 +157,7 @@ not add a separate command for either.
       turning claiming on.
 - [x] `fedor resume` on a stopped instance changes nothing and names
       `fedor start`.
-- [ ] `fedor disable --instance <name>` keeps the services from starting
+- [x] `fedor disable --instance <name>` keeps the services from starting
       at login. `fedor enable` restores that.
 - [x] `--all` without a terminal and without `--yes` changes nothing and
       exits 3.
@@ -188,3 +188,8 @@ not add a separate command for either.
 - 2026-12-27: Checked the acceptance items with a stand-in for the service
   manager. The start at login needs a real one, see G15 in [gaps](../gaps.md).
   The plan stays in progress for that item only.
+- 2026-12-27: Checked with the real launchd and the installed release 0.1.0.
+  After `fedor disable`, launchd lists the service as disabled and refuses to
+  load it, as it would at login. After `fedor enable` it loads and runs. `stop`
+  and `start` worked too. Nobody logged out for this check, and systemd was not
+  tried, see G15 in [gaps](../gaps.md). The plan is done.
