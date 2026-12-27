@@ -75,7 +75,7 @@ func Available(runner proc.Runner, settings config.Harness) bool {
 	if runner == nil {
 		return false
 	}
-	return proc.Available(runner, program(For(settings), settings))
+	return proc.Available(runner, locate(runner, For(settings), settings))
 }
 
 // Prepare makes .dispatch/ in a worktree. The directory ignores itself, so

@@ -161,3 +161,8 @@ not the adapter.
   ([G2, G3, and G4](../gaps.md)).
 - 2026-12-26: The trial run of the finished adapters passed with the real
   Cursor CLI and the real Claude Code.
+- 2026-12-27: In a connected private repository, the real BB and then the real
+  Claude Code each took a ticket to a pull request with green checks. With
+  Claude Code, a comment on the pull request continued the same session, and the
+  change landed. Codex is still without a login on this machine
+  ([G2 and G3](../gaps.md)).

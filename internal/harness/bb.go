@@ -29,7 +29,7 @@ func (bb) Program() string { return "bb" }
 
 func (bb) Login() []string { return []string{"status"} }
 
-func (bb) Abilities() Abilities { return Abilities{} }
+func (bb) Abilities() Abilities { return Abilities{Place: ".bb/bin/bb"} }
 
 func (bb) Command(launch Launch) (string, []string) {
 	settings, _ := json.Marshal(launch.Settings)
@@ -113,7 +113,7 @@ func (w Watcher) follow(ctx context.Context, worktree, promptFile, session strin
 			w.say(map[string]any{"text": result.Stdout, "done": true})
 			return nil
 		case "error", "cancelled", "canceled":
-			return errors.New(cmp.Or(now.FailedTurn.Message, now.FailedTurn.Reason, "the BB thread ended as "+now.Status))
+			return errors.New(cmp.Or(now.FailedTurn.Message, now.FailedTurn.Reason, "the BB thread ended as "+now.Status+", see: bb thread log "+thread))
 		}
 		w.pause(ctx, w.Poll)
 	}
@@ -199,7 +199,7 @@ func (w Watcher) thread(ctx context.Context, verb string, args ...string) (bbThr
 }
 
 func (w Watcher) bb(ctx context.Context, args ...string) (proc.Result, error) {
-	return w.Runner.Run(ctx, "", cmp.Or(w.settings.Command, "bb"), args...)
+	return w.Runner.Run(ctx, "", locate(w.Runner, bb{}, w.settings), args...)
 }
 
 func (w Watcher) say(line map[string]any) {

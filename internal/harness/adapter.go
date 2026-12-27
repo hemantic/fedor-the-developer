@@ -1,9 +1,12 @@
 package harness
 
 import (
+	"os"
+	"path/filepath"
 	"slices"
 
 	"github.com/hemantic/fedor-the-developer/internal/config"
+	"github.com/hemantic/fedor-the-developer/internal/proc"
 )
 
 // Launch is what an adapter needs to start or continue one session.
@@ -56,6 +59,9 @@ type Abilities struct {
 	// an MCP server for the current directory only. It is empty when a login
 	// holds everywhere.
 	ServerLogin []string
+	// Place is where the application of the harness puts its program, inside the
+	// home directory. It counts when the program is not on PATH.
+	Place string
 }
 
 // readerFile is what an adapter also has when its harness takes the limits of a
@@ -103,6 +109,24 @@ func program(adapter Adapter, settings config.Harness) string {
 		return settings.Command
 	}
 	return adapter.Program()
+}
+
+// locate is program, or the place where the application of the harness put it.
+func locate(runner proc.Runner, adapter Adapter, settings config.Harness) string {
+	name, place := program(adapter, settings), adapter.Abilities().Place
+	if place == "" || settings.Command != "" || proc.Available(runner, name) {
+		return name
+	}
+	home, _ := os.UserHomeDir()
+	if path := filepath.Join(home, place); isFile(path) {
+		return path
+	}
+	return name
+}
+
+func isFile(path string) bool {
+	info, err := os.Stat(path)
+	return err == nil && info.Mode().IsRegular()
 }
 
 func modelArgs(model string) []string {

@@ -29,7 +29,7 @@ func LoggedIn(ctx context.Context, runner proc.Runner, settings config.Harness) 
 	adapter := For(settings)
 	limited, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
-	_, err := runner.Run(limited, "", program(adapter, settings), adapter.Login()...)
+	_, err := runner.Run(limited, "", locate(runner, adapter, settings), adapter.Login()...)
 	return err == nil
 }
 

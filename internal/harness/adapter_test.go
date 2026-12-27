@@ -2,6 +2,7 @@ package harness
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"fmt"
 	"os"
@@ -375,5 +376,29 @@ func TestNamesAreUnique(t *testing.T) {
 	t.Parallel()
 	if a, b := newName(), newName(); a == b || len(a) != 36 {
 		t.Fatal(a, b)
+	}
+}
+
+func TestTheProgramThatAnApplicationInstalled(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("PATH", t.TempDir())
+	settings := config.Harness{Kind: "bb"}
+	if got := locate(proc.OS{}, bb{}, settings); got != "bb" {
+		t.Fatal(got)
+	}
+	path := filepath.Join(home, ".bb", "bin", "bb")
+	if err := cmp.Or(os.MkdirAll(filepath.Dir(path), 0o755), os.WriteFile(path, nil, 0o755)); err != nil {
+		t.Fatal(err)
+	}
+	if got := locate(proc.OS{}, bb{}, settings); got != path {
+		t.Fatal(got)
+	}
+	settings.Command = "/other/bb"
+	if got := locate(proc.OS{}, bb{}, settings); got != "/other/bb" {
+		t.Fatal(got)
+	}
+	if got := locate(proc.OS{}, claude{}, config.Harness{Kind: "claude-code"}); got != "claude" {
+		t.Fatal(got)
 	}
 }

@@ -38,11 +38,39 @@ in [decisions](decisions/README.md) and close the entry here.
 
 ### G3. BB is not installed here
 
-- Kind: blocker. State: open.
+- Kind: blocker. State: closed.
 - Done instead: the adapter was written from the public source of BB and is
   tested with a fake program. It never talked to a BB server.
-- Needed: one trial run on a machine with BB. The trial run makes a BB project
-  for its temporary directory, which has to be removed by hand.
+- The trial run makes a BB project for its temporary directory, which has to be
+  removed by hand. An instance with `bb.projectId` uses that project instead.
+- On 2026-12-27 a real BB 0.52.0 passed the trial run and took a ticket to a
+  pull request with green checks. Two things stood in the way. The BB
+  application puts its program in `~/.bb/bin`, where Fedor did not look; now it
+  does. And without `bb.provider` BB used a provider that nobody was logged in
+  to, which the message did not say; now it names the command that shows why.
+
+### G31. Another harness stops the reading of a source
+
+- Kind: gap. State: open.
+- The collectors read through the harness of the instance. After
+  `fedor tune --harness`, the new one may have no login to the outside system.
+  Fedor accepts the change without a word about it, and the next read fails.
+- Seen on 2026-12-27 after a change from Cursor CLI to Claude Code. `fedor status`
+  named the reason, and no false issue was opened.
+- Needed: `fedor tune --harness` checks the sources that are on, as
+  `fedor tune --sources` does, or the collectors get a harness of their own.
+
+### G30. An agent commits a lock file that only changed its name
+
+- Kind: gap. State: open.
+- A `package.json` without a name takes the name of its directory. When an agent
+  runs `npm` in a worktree, `package-lock.json` gets the name of the worktree,
+  and the change reaches the pull request. It also keeps the pull request from
+  landing by itself, because it touches dependencies.
+- Done instead: a comment on the pull request asked the agent to restore the
+  file, and it did so in the same session.
+- Needed: a name in the `package.json` of the repository, or a rule for agents
+  in its own instructions.
 
 ### G4. No harness showed a real usage limit
 
