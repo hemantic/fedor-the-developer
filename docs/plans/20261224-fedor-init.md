@@ -2,7 +2,7 @@
 title: fedor init
 summary: After Fedor is installed, fedor init connects a repository: it checks gh, harness, and the checkout, warns about running dispatchers, adopts existing SDLC and CI, and lets the person refuse a new configuration.
 status: done
-updated: 2026-12-27
+updated: 2026-12-28
 part_of: 20261222-dispatcher-target-architecture.md
 requires:
   - 20261222-settings-layers-and-setup.md
@@ -327,3 +327,9 @@ The page also contains an instruction block for an agent:
 - 2026-12-27: Done. The installer calls `fedor init` in an application checkout,
   checked end to end with a stand-in for the release. Not tried: a person or an
   agent who has only the address of the setup page.
+- 2026-12-28: After a first real setup, the operator asked for a clearer
+  dialogue. The command now greets, names each step, uses color in a terminal,
+  explains each answer, groups the plan by place, and prints the link of the
+  setup pull request with what to do there. The question about the
+  configuration offers `from-repository` or `base`, whichever fits, and not
+  both: they write the same files.

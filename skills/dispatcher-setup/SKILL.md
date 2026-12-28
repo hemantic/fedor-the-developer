@@ -48,8 +48,9 @@ and then runs `fedor init`.
 | `minimal`         | No labels, no CI, no files; `/go` starts each ticket     |
 | `refuse`          | Record the refusal and create nothing                    |
 
-6. Tell the person to merge the setup pull request. Claiming turns on after
-   the merge. Do not write `SDLC.md` or `.fedor/` by hand.
+6. Give the person the link from `result.setup.pullRequestUrl`. Ask them to
+   check the files, add missing rules to `SDLC.md` and the commands to
+   `.fedor/project.json`, and merge it. Claiming turns on after the merge. Do not write `SDLC.md` or `.fedor/` by hand.
 
 An interrupted setup continues with `fedor tune` and creates nothing twice.
 

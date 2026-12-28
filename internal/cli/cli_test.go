@@ -127,7 +127,7 @@ func TestInitWithFlags(t *testing.T) {
 	if list, _ := instance.List(w.home); len(list) != 0 {
 		t.Fatal(list)
 	}
-	has(t, w.fedor(ExitOK, "init", "--config", "base", "--no-ci"), "after pull request 7 is merged", "Next: merge pull request 7")
+	has(t, w.fedor(ExitOK, "init", "--config", "base", "--no-ci"), "https://github.com/owner/example-app/pull/7", "Add your own rules to SDLC.md", "no tickets before that")
 	has(t, w.fedor(ExitOK, "status"), "waits for the merge of pull request 7", "paused", "declined ci")
 	made, err := instance.List(w.home)
 	must(t, err)
@@ -161,15 +161,17 @@ func TestInitAsksOnlyOpenQuestions(t *testing.T) {
 	w := newWorld(t)
 	w.fail["codex login"] = false
 	has(t, w.answer("q\n", ExitOK, "init"), "Which harness", "Cancelled")
-	has(t, w.answer("1\nq\n", ExitOK, "init"), "no process that Fedor can read", "Cancelled")
+	has(t, w.answer("1\nq\n", ExitOK, "init"), "does not describe its process yet", "1. base ", "It creates nothing before you confirm", "Cancelled")
 	has(t, w.answer("1\n\n\n\nno\n", ExitOK, "init"), "Continue?", "Cancelled")
 	if list, _ := instance.List(w.home); len(list) != 0 {
 		t.Fatal(list)
 	}
 	has(t, w.answer("codex\n3\noff\nno\n", ExitOK, "init", "--config", "minimal"), "configuration minimal", "Cancelled")
 	w.files["AGENTS.md"] = "x"
-	w.withCI("test")
-	has(t, w.answer("both\ncodex\n\n3\noff\nyes\n", ExitOK, "init"), "Choose one of the answers", "already has AGENTS.md, the workflow Tests", "job test", "for all its repositories?", "pull request 7")
+	w.labels = []string{"go"}
+	w.withCI("test", "lint")
+	has(t, w.answer("codex\n\n\n\nno\n", ExitOK, "init"), "warning: CI counts as passed when the job test passes")
+	has(t, w.answer("both\ncodex\n\n3\noff\nyes\n", ExitOK, "init"), "Choose one of the answers", "Found in the repository: AGENTS.md, the workflow Tests, labels that fit (1).", "1. from-repository", "job test", "for all its repositories?", "/pull/7")
 	has(t, w.answer("codex\n", ExitOK, "init", "--config", "minimal"), "already has")
 	if got, err := machine.LoadSettings(w.home); err != nil || got.MaxSessions != 3 || got.Update.Auto {
 		t.Fatal(got, err)
@@ -187,7 +189,7 @@ func TestInterruptedInitContinuesWithTune(t *testing.T) {
 	has(t, w.fedor(ExitFail, "init", "--config", "base"), "refused", "Next: fedor tune --instance")
 	has(t, w.fedor(ExitOK, "status"), "setup unfinished")
 	w.fail["gh pr create"] = false
-	has(t, w.fedor(ExitOK, "tune"), "after pull request 7 is merged")
+	has(t, w.fedor(ExitOK, "tune"), "/pull/7", "Merge the pull request")
 }
 
 func TestTune(t *testing.T) {
@@ -455,7 +457,7 @@ func TestTerminal(t *testing.T) {
 
 func TestReadyPlanNamesItsOwnCI(t *testing.T) {
 	t.Parallel()
-	has(t, planText(setup.Offer{}, setup.Plan{Config: setup.ConfigReady, CI: true}), "CI that .fedor/process.json names")
+	has(t, planText(false, setup.Offer{}, setup.Plan{Config: setup.ConfigReady, CI: true}), "CI that .fedor/process.json names")
 }
 
 func TestTuneUndo(t *testing.T) {

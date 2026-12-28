@@ -82,7 +82,9 @@ type outcome struct {
 	Warnings []string
 	Next     string
 	Text     string
-	Err      *problem
+	// told means that Text already explains Next to a person.
+	told bool
+	Err  *problem
 }
 
 type jsonResult struct {
@@ -103,6 +105,9 @@ type call struct {
 	paths  home.Paths
 	in     *bufio.Reader
 	stderr io.Writer
+	// tint is for stderr and shade for stdout.
+	tint, shade paint
+	steps       *progress
 }
 
 func (c *call) dry() bool { return c.has(flagDryRun) }
@@ -147,7 +152,10 @@ func RunWith(args []string, stdout, stderr io.Writer, opt Options) int {
 	if flags.has(flagHelp) {
 		return write(cmd, asJSON, outcome{Result: cmd, Text: cmd.help()}, stdout, stderr)
 	}
-	c := &call{parsed: flags, cmd: cmd, opt: opt, stderr: stderr}
+	c := &call{parsed: flags, cmd: cmd, opt: opt, stderr: stderr, tint: painted(stderr), shade: painted(stdout)}
+	if !asJSON {
+		c.steps = &progress{w: stderr, paint: c.tint}
+	}
 	out := c.prepare()
 	if out.Err == nil {
 		out = c.whileSwitching()
@@ -155,6 +163,7 @@ func RunWith(args []string, stdout, stderr io.Writer, opt Options) int {
 	if out.Err == nil {
 		out = cmd.run(c)
 	}
+	c.steps.end(out.Err == nil)
 	return write(cmd, asJSON, out, stdout, stderr)
 }
 
@@ -216,7 +225,7 @@ func (c *call) prepare() outcome {
 func (c *call) machine() setup.Machine {
 	return setup.Machine{
 		Home: c.paths, Runner: c.opt.Runner, Services: *c.opt.Services,
-		Program: c.opt.Program, Version: Version, Path: os.Getenv("PATH"), Wait: c.opt.Wait, DryRun: c.dry(), Trial: c.opt.Trial, Look: c.opt.Look,
+		Program: c.opt.Program, Version: Version, Path: os.Getenv("PATH"), Wait: c.opt.Wait, DryRun: c.dry(), Trial: c.opt.Trial, Look: c.opt.Look, Step: c.steps.start,
 	}
 }
 
@@ -253,19 +262,17 @@ func write(cmd command, asJSON bool, out outcome, stdout, stderr io.Writer) int 
 		writeJSON(cmd, out, stdout)
 		return code
 	}
-	for _, warning := range out.Warnings {
-		writef(stderr, "warning: %s\n", warning)
-	}
+	warn(stderr, painted(stderr), out.Warnings)
 	writef(stdout, "%s", out.Text)
 	if out.Err != nil {
 		writeProblem(*out.Err, stderr)
 	}
-	if out.Next != "" {
+	if out.Next != "" && !out.told {
 		target := stdout
 		if out.Err != nil {
 			target = stderr
 		}
-		writef(target, "Next: %s\n", out.Next)
+		writef(target, "%s %s\n", painted(target).cyan("Next:"), out.Next)
 	}
 	return code
 }
@@ -278,7 +285,7 @@ func writeProblem(bad problem, stderr io.Writer) {
 	if bad.Closest != "" {
 		text += "; the closest known name is " + bad.Closest
 	}
-	writef(stderr, "%s\n", text)
+	writef(stderr, "%s\n", painted(stderr).red(text))
 }
 
 func writeJSON(cmd command, out outcome, stdout io.Writer) {
@@ -320,16 +327,19 @@ func runHelp(c *call) outcome {
 // ask puts one question with its allowed answers. Enter takes the default. A
 // second return value of false means the person cancelled.
 func (c *call) ask(question string, allowed []string, fallback string) (string, bool) {
+	return c.choose(question, options(allowed), fallback)
+}
+
+// choose is ask with a short explanation of each answer. The last line of the
+// question is the question itself, and the lines before it lead to it.
+func (c *call) choose(question string, answers []option, fallback string) (string, bool) {
+	c.steps.end(true)
+	var allowed []string
+	for _, answer := range answers {
+		allowed = append(allowed, answer.value)
+	}
 	for {
-		writef(c.stderr, "%s\n", question)
-		for i, answer := range allowed {
-			writef(c.stderr, "  %d. %s\n", i+1, answer)
-		}
-		if fallback != "" {
-			writef(c.stderr, "[%s, q cancels] ", fallback)
-		} else {
-			writef(c.stderr, "[q cancels] ")
-		}
+		c.show(question, answers, fallback)
 		line, err := c.in.ReadString('\n')
 		answer := strings.TrimSpace(line)
 		if err != nil && answer == "" || answer == "q" || answer == "" && fallback == "" {
@@ -344,8 +354,32 @@ func (c *call) ask(question string, allowed []string, fallback string) (string, 
 		if len(allowed) == 0 || slices.Contains(allowed, answer) {
 			return answer, true
 		}
-		writef(c.stderr, "Choose one of the answers.\n")
+		writef(c.stderr, "%s\n", c.tint.yellow("Choose one of the answers."))
 	}
+}
+
+func (c *call) show(question string, answers []option, fallback string) {
+	lead, title := "", question
+	if i := strings.LastIndex(question, "\n"); i >= 0 {
+		lead, title = question[:i+1], question[i+1:]
+	}
+	width := 0
+	for _, answer := range answers {
+		width = max(width, len(answer.value))
+	}
+	writef(c.stderr, "\n%s%s %s\n", lead, c.tint.cyan("?"), c.tint.bold(title))
+	for i, answer := range answers {
+		value := answer.value
+		if answer.about != "" {
+			value = fmt.Sprintf("%-*s", width, value)
+		}
+		writef(c.stderr, "  %s %s%s\n", c.tint.cyan(strconv.Itoa(i+1)+"."), value, c.tint.dim(onlyIf("  ", answer.about)))
+	}
+	keys := "q cancels"
+	if fallback != "" {
+		keys = "Enter takes " + fallback + ", q cancels"
+	}
+	writef(c.stderr, "%s ", c.tint.dim("["+keys+"]"))
 }
 
 // confirm asks before a write. Without a terminal it needs --yes.
@@ -360,7 +394,7 @@ func (c *call) confirm(summary string) (outcome, bool) {
 }
 
 func (c *call) agree(summary string) (outcome, bool) {
-	answer, ok := c.ask(summary+"\nContinue?", []string{"yes", "no"}, "no")
+	answer, ok := c.choose(summary+"\nContinue?", []option{{"yes", "do this"}, {"no", "change nothing"}}, "no")
 	if ok && answer == "yes" {
 		return outcome{}, true
 	}
