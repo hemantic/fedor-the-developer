@@ -2,7 +2,7 @@
 title: Dispatcher target architecture
 summary: Umbrella plan that brings the dispatcher from one hardcoded workflow to its stated purpose, in twelve stages.
 status: in_progress
-updated: 2026-12-27
+updated: 2026-12-28
 requires: []
 decisions:
   - 20261222-dispatcher-purpose.md
@@ -409,3 +409,7 @@ still owns the retry rule and the `blocked` mark.
   repaired with tests. They were about approved text, runs of forks, work saved
   at the end of a task, settings that git could not read, undo, several rule
   sets, and sessions after a crash. The open items of the table did not change.
+- 2026-12-28: The operator confirmed that stages 6, 7, and 10 were built before
+  the plans that they require were `done`, because those wait for checks that
+  could not be done here. The operator also accepted one unchecked property of
+  the formal model as a known limit, so that plan is `done`.

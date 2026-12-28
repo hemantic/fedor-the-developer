@@ -1,8 +1,8 @@
 ---
 title: Formal model of the dispatcher
 summary: A Quint model, written from the plans alone, checks the invariants and liveness properties that the algorithm plans name in their Model sections.
-status: in_progress
-updated: 2026-12-27
+status: done
+updated: 2026-12-28
 requires: []
 decisions:
   - 20261224-plans-are-the-specification-for-quint.md
@@ -284,7 +284,9 @@ section can name other bounds.
   entry. Combines SL-I1, OC-I11, and DU-I10.
 - **X-L1 `everyTaskProgresses`.** Under F1 to F4, every claimed task
   eventually ends, or waits for a person with a visible reason. Combines
-  ND-L1, RL-L1, and OC-L2.
+  ND-L1, RL-L1, and OC-L2. This is a known limit of the model: it is not
+  checked in the composition, which is too large for the checker. The
+  properties that it combines hold in their own modules.
 - **X-W1 `transferKeepsWork`.** A transfer completes and the task's work
   is still kept.
 - **X-W2 `switchKeepsWork`.** A version switch completes and produced work
@@ -315,8 +317,9 @@ section can name other bounds.
 
 - [x] Every ID in every Model section has a Quint definition with that name.
 - [x] Every scenario passes, and every witness is reachable.
-- [ ] Every invariant holds within its bounds. Every liveness property holds
-      within its bounds under its fairness conditions.
+- [x] Every invariant holds within its bounds. Every liveness property holds
+      within its bounds under its fairness conditions. The operator accepted one
+      exception on 2026-12-28: X-L1 is not checked, as its text says.
 - [x] Every invariant has a broken variant that produces a counterexample.
 - [x] CI runs the model on a change to `spec/` or `docs/plans/`.
 - [x] No state or action in the model is taken from the code without a plan
@@ -449,3 +452,6 @@ section can name other bounds.
   `checkpointSilent` accepts an owner that is down before it counts as silent.
   The invariants hold there too, so the narrower case is covered. The reader was
   an agent. Liveness passed on GitHub in run 52130342524. Open: X-L1 only.
+- 2026-12-28: The operator accepted X-L1 as a known limit instead of a smaller
+  composition made for it. No check was added for this. Every other acceptance
+  item was checked before, so the plan is done.

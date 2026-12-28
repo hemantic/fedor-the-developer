@@ -113,7 +113,8 @@ in [decisions](decisions/README.md) and close the entry here.
   that it combines hold in their own modules.
 - Done instead: scenario tests, broken variants, and random simulation cover
   longer traces. A committed transfer needs more than three steps.
-- Needed: a longer run on a strong machine.
+- The operator accepted X-L1 as a known limit on 2026-12-28. A longer run on a
+  strong machine could still cover longer traces.
 
 ### G8. Blockers that the account cannot read were not tried
 
@@ -278,12 +279,12 @@ in [decisions](decisions/README.md) and close the entry here.
 
 ### G24. Plans were started before what they require was done
 
-- Kind: contradiction. State: open.
+- Kind: contradiction. State: closed.
 - The rules of this repository start a plan only when everything in `requires`
   is `done`. Stages 8 and 10 wait for checks that cannot be done here, so
   stages 6, 7, and 10 would never have started.
-- Done instead: they were built, and each plan says so in its progress. The
-  operator can confirm this order or ask for another.
+- They were built first, and each plan says so in its progress. The operator
+  confirmed this order on 2026-12-28. The rule itself stays as it is.
 
 ### G25. A silent instance could take a new ticket without a sign of life
 
