@@ -2,7 +2,7 @@
 title: Distribution and updates
 summary: The dispatcher is installed from GitHub Releases with one command on any machine and keeps itself up to date there without a person.
 status: in_progress
-updated: 2026-12-27
+updated: 2026-12-28
 part_of: 20261222-dispatcher-target-architecture.md
 requires:
   - 20261222-settings-layers-and-setup.md
@@ -474,3 +474,14 @@ units, settings renames, skill files, and the release workflow.
   kept its process and went on with its work. No session and no collector ran
   during the switch, so the items about them stay open, as do a clean account,
   Linux, and a withdrawn release.
+- 2026-12-28: A Mac took release 0.1.2 by itself during a real session. The
+  delay was set to 0 for the test and then back to 24 hours; a full wait of 24
+  hours was not seen. The hourly check of the running service found the release,
+  and the switch took about a minute. The dispatcher and its Sentry collector
+  moved to 0.1.2 in one switch and kept their processes. The session of Cursor
+  CLI that had started six seconds before the check went on in its own process,
+  no second one started, and its result became a pull request. CI failed on it,
+  the new version started one more session, and the checks passed. The items stay
+  open for Linux, and for a disabled and a paused collector during a real switch.
+  The schedule of the workflow "Release" did not start on its first night, so
+  this release was started by hand. See G32 in `docs/gaps.md`.

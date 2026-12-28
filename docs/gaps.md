@@ -63,15 +63,16 @@ in [decisions](decisions/README.md) and close the entry here.
 
 ### G30. An agent commits a lock file that only changed its name
 
-- Kind: gap. State: open.
+- Kind: gap. State: worked around.
 - A `package.json` without a name takes the name of its directory. When an agent
   runs `npm` in a worktree, `package-lock.json` gets the name of the worktree,
   and the change reaches the pull request. It also keeps the pull request from
   landing by itself, because it touches dependencies.
 - Done instead: a comment on the pull request asked the agent to restore the
   file, and it did so in the same session.
-- Needed: a name in the `package.json` of the repository, or a rule for agents
-  in its own instructions.
+- On 2026-12-28 the `package.json` of that repository got a name. Another
+  repository without one needs the same, or a rule for agents in its own
+  instructions.
 
 ### G4. No harness showed a real usage limit
 
@@ -189,8 +190,10 @@ in [decisions](decisions/README.md) and close the entry here.
 - Release 0.1.0 was published on 2026-12-27 by the workflow "Release". The one
   command installed it on a Mac, after GitHub confirmed the attestation, and
   connected a repository.
-- Not seen: an install on a clean account and on Linux, an update from one real
-  release to the next, and a release that is marked as a pre-release.
+- Updates between real releases were seen on a Mac: 0.1.1 by command, and 0.1.2
+  by the automatic check.
+- Not seen: an install on a clean account and on Linux, and a release that is
+  marked as a pre-release.
 
 ### G15. A real service manager was not tried
 
@@ -200,14 +203,14 @@ in [decisions](decisions/README.md) and close the entry here.
   one instance runs in the real launchd since 2026-12-27. There `disable`,
   `enable`, `stop`, and `start` do what they say.
 - On 2026-12-27 `fedor update` moved the running service from release 0.1.0 to
-  0.1.1. No session was running.
-- Not seen: systemd, a
-  session that lives through a restart of the real service, and the start after
-  a reboot.
+  0.1.1. No session was running. On 2026-12-28 the automatic update to 0.1.2 came
+  during a session, which went on and was published.
+- Not seen: systemd, a session that lives through a stop and start of the real
+  service (an update keeps its process), and the start after a reboot.
 - Done instead: the units say that sessions outlive the service, the switch
   keeps the process number, and both managers are tested with stand-ins.
-- Needed: `fedor init` on a Linux machine and on a Mac, then `fedor update`
-  during a session, a restart of the service, and a reboot.
+- Needed: `fedor init` on a Linux machine, then `fedor update` during a session.
+  On both systems, a restart of the service during a session, and a reboot.
 
 ### G16. Nobody followed the documents without knowing the program
 
@@ -337,3 +340,14 @@ in [decisions](decisions/README.md) and close the entry here.
   pull requests have no run of it. Fedor said "Run 0 failed on .", which told
   nobody what to do. `@dependabot rebase` got no answer within ten minutes.
 - Now the comment says that the checks did not run and names `Update branch`.
+
+### G32. The nightly release did not start
+
+- Kind: gap. State: open.
+- The workflow "Release" has a schedule for 04:17 UTC. On 2026-12-28, its first
+  night on `main`, GitHub had started no run by 08:41 UTC. The workflow was
+  active and CI of the newest commit was green. The reason is not known. GitHub
+  may delay or drop scheduled runs.
+- Done instead: the same workflow was started by hand and published 0.1.2.
+- Needed: look again after the next nights. Without the schedule no new version
+  reaches the machines by itself.

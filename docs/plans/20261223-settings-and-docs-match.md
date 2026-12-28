@@ -2,7 +2,7 @@
 title: Settings and docs match
 summary: Every documented setting works, every command acts on the right repository, and tests keep the documents true.
 status: in_progress
-updated: 2026-12-27
+updated: 2026-12-28
 part_of: 20261222-dispatcher-target-architecture.md
 requires:
   - 20261223-owned-claims.md
@@ -374,3 +374,7 @@ expected results:
   of Cursor CLI fixed the code, and the change landed after green checks without
   another step of a person. The operator did not work from the documents alone,
   so that item stays open.
+- 2026-12-28: An installation that had moved from 0.1.0 to 0.1.1 and then to 0.1.2
+  kept its Ingress state. The next read of Sentry under 0.1.2 found the same 12
+  problems and opened no issue. A renamed collector, and a paused one, were not
+  tried on a real installation, so the item stays open.
