@@ -152,6 +152,8 @@ repository's own commands.
 - After `make hooks`, a commit must pass format check, lint, build, and unit
   tests.
 - `make ci` is the local equivalent of the GitHub workflow.
+- CI does not check the formal model. After a change to `spec/quint/`, run
+  `make model` and report the result.
 
 ## Implementation rules
 

@@ -2,11 +2,12 @@
 title: Formal model of the dispatcher
 summary: A Quint model, written from the plans alone, checks the invariants and liveness properties that the algorithm plans name in their Model sections.
 status: done
-updated: 2026-12-28
+updated: 2026-12-29
 requires: []
 decisions:
   - 20261224-plans-are-the-specification-for-quint.md
   - 20261222-dispatcher-purpose.md
+  - 20261229-formal-model-is-checked-by-hand.md
 ---
 
 # Formal model of the dispatcher
@@ -56,8 +57,8 @@ Checked on 2026-12-25 in this checkout.
   TLC proves the liveness properties of the nine modules on small bounds.
   X-L1 is not checked. Apalache's temporal checker is experimental and asks
   for confirmation, so it was not used.
-- CI has a Quint job. It typechecks and tests every module and every
-  `*_test.qnt` file, installs Java, runs `quint verify` with three steps
+- CI does not check the model since 2026-12-29. `make model` does it by hand:
+  it typechecks and tests every module and every `*_test.qnt` file, runs `quint verify` with three steps
   on seven modules, and checks liveness on small bounds.
 
 ## Scope
@@ -260,7 +261,7 @@ definition carries the ID in its doc comment.
 `quint verify` needs Apalache, which needs Java. Liveness uses
 `quint verify --backend tlc --temporal` on `tests/<module>_live.qnt`. Such a
 module leaves out the actions that its properties do not need, and gives a
-small budget to what would repeat without an end. CI runs `quint verify` only on the
+small budget to what would repeat without an end. `make model` runs `quint verify` only on the
 modules that finish within minutes. Simulation
 uses 100 steps: shorter runs do not reach a committed transfer.
 
@@ -321,7 +322,8 @@ section can name other bounds.
       within its bounds under its fairness conditions. The operator accepted one
       exception on 2026-12-28: X-L1 is not checked, as its text says.
 - [x] Every invariant has a broken variant that produces a counterexample.
-- [x] CI runs the model on a change to `spec/` or `docs/plans/`.
+- [x] CI runs the model on a change to `spec/` or `docs/plans/`. Met until
+      2026-12-29, when the operator removed the check from CI.
 - [x] No state or action in the model is taken from the code without a plan
       that states it.
 
@@ -455,3 +457,6 @@ section can name other bounds.
 - 2026-12-28: The operator accepted X-L1 as a known limit instead of a smaller
   composition made for it. No check was added for this. Every other acceptance
   item was checked before, so the plan is done.
+- 2026-12-29: The operator removed the model from CI, which now tests only the
+  program. The same checks moved to `spec/quint/check.sh`, started by
+  `make model`.

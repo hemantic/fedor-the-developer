@@ -177,11 +177,12 @@ and `gofumpt` 0.12.0. `dprint` uses `gofumpt` to format Go.
 make hooks   # tracked pre-commit hook for this checkout
 make ci      # format, lint, build, unit tests, e2e, coverage
 make build   # writes dist/fedor
+make model   # formal model; run it after a change to spec/quint/
 ```
 
 `make hooks` sets `core.hooksPath` in this checkout only. The hook runs
 format check, lint, build, and unit tests. Coverage and end-to-end tests stay
-in CI.
+in CI. The formal model is not checked in CI, so run `make model` by hand.
 
 ## Non-goals
 
