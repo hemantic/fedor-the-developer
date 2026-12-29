@@ -30,7 +30,7 @@ func documents(t *testing.T, history bool) map[string]string {
 		}
 		name, _ := filepath.Rel(root, file)
 		if entry.IsDir() {
-			if name != "." && strings.HasPrefix(name, ".") || slices.Contains([]string{"dist", "_apalache-out", "node_modules"}, name) {
+			if name != "." && strings.HasPrefix(name, ".") || slices.Contains([]string{"dist", "_apalache-out", "node_modules"}, entry.Name()) {
 				return filepath.SkipDir
 			}
 			return nil

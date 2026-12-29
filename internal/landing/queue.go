@@ -88,9 +88,9 @@ type Queue struct {
 	Broken int `json:"broken,omitempty"`
 }
 
-// Load reads the queue. A damaged file is kept aside and reported, and the
-// queue is built again from the tasks that wait.
-func Load(path string) (Queue, bool, error) {
+// Read reads the queue without changing it, for a status. The second value
+// says that the file is damaged.
+func Read(path string) (Queue, bool, error) {
 	var queue Queue
 	data, err := os.ReadFile(path)
 	if os.IsNotExist(err) {
@@ -99,8 +99,18 @@ func Load(path string) (Queue, bool, error) {
 	if err != nil {
 		return queue, false, ferr.Wrap(ferr.KindIO, "read queue", err)
 	}
-	if json.Unmarshal(data, &queue) == nil {
-		return queue, false, nil
+	if json.Unmarshal(data, &queue) != nil {
+		return Queue{}, true, nil
+	}
+	return queue, false, nil
+}
+
+// Load reads the queue. A damaged file is kept aside and reported, and the
+// queue is built again from the tasks that wait.
+func Load(path string) (Queue, bool, error) {
+	queue, damaged, err := Read(path)
+	if !damaged {
+		return queue, false, err
 	}
 	if err := os.Rename(path, path+".damaged"); err != nil {
 		return Queue{}, true, ferr.Wrap(ferr.KindIO, "keep damaged queue", err)

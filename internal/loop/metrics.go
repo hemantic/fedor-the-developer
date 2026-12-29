@@ -12,6 +12,7 @@ import (
 	"github.com/hemantic/fedor-the-developer/internal/durable"
 	"github.com/hemantic/fedor-the-developer/internal/ferr"
 	"github.com/hemantic/fedor-the-developer/internal/harness"
+	"github.com/hemantic/fedor-the-developer/internal/instance"
 	"github.com/hemantic/fedor-the-developer/internal/landing"
 	"github.com/hemantic/fedor-the-developer/internal/metrics"
 	"github.com/hemantic/fedor-the-developer/internal/registry"
@@ -54,7 +55,7 @@ func (s *Service) record(ctx context.Context, started time.Time, tickErr error) 
 		s.lastTick = s.now()
 	}
 	s.tickTook = s.now().Sub(started)
-	verdict := s.verdict(tickErr)
+	verdict := Verdict(s.Dir, tickErr)
 	s.count("dispatch_health_checks_total", 1, verdict)
 	s.gauges = s.measure(ctx)
 	s.gauges.Flag("dispatch_healthy", verdict != "degraded")
@@ -92,11 +93,11 @@ func (s *Service) writeMetrics(up bool) {
 	}
 }
 
-// verdict is the health of the instance in one word.
-func (s *Service) verdict(tickErr error) string {
-	beat, _ := registry.LoadHeartbeat(s.Dir.Heartbeat())
-	claiming, _ := registry.LoadClaiming(s.Dir.Claiming())
-	slots, _ := registry.LoadSlots(s.Dir.Slots())
+// Verdict is the health of an instance in one word.
+func Verdict(dir instance.Dir, tickErr error) string {
+	beat, _ := registry.LoadHeartbeat(dir.Heartbeat())
+	claiming, _ := registry.LoadClaiming(dir.Claiming())
+	slots, _ := registry.LoadSlots(dir.Slots())
 	switch {
 	case tickErr != nil || beat.Error != "":
 		return "degraded"

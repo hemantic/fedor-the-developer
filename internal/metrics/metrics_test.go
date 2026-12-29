@@ -3,6 +3,7 @@ package metrics
 import (
 	"os"
 	"path/filepath"
+	"reflect"
 	"regexp"
 	"strings"
 	"testing"
@@ -72,5 +73,23 @@ func TestUserPageHasTheCatalog(t *testing.T) {
 	}
 	if len(rows) != len(Catalog) {
 		t.Errorf("the page has %d metrics, the program %d", len(rows), len(Catalog))
+	}
+}
+
+func TestParse(t *testing.T) {
+	t.Parallel()
+	got := Parse(`# HELP dispatch_tokens_total Tokens.
+dispatch_tokens_total{instance="a",kind="in",model="x\"\\y"} 1200
+dispatch_claimable{instance="a"} 0
+dispatch_claimable{instance="a"} many
+dispatch_other 1
+dispatch_up{instance="a"} 1
+`)
+	want := []Sample{
+		{Name: "dispatch_tokens_total", Labels: map[string]string{"kind": "in", "model": `x"\y`}, Value: 1200},
+		{Name: "dispatch_up", Labels: map[string]string{}, Value: 1},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("%+v", got)
 	}
 }

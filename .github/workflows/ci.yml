@@ -42,3 +42,26 @@ jobs:
 
       - name: Run quality gates
         run: make ci
+
+  dashboard:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.27.5"
+          cache: true
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: dashboard/package-lock.json
+
+      # The browser of the runner is used, so nothing else is downloaded.
+      - name: Run the gates of the page
+        run: make dashboard CHECK_TOOLS=

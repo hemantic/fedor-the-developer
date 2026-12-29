@@ -6,20 +6,37 @@
     "frontMatter.skipFormat": true
   },
   "yaml": {},
+  "typescript": {
+    "lineWidth": 120,
+    "indentWidth": 2,
+    "quoteStyle": "preferSingle"
+  },
+  "malva": {},
+  "markup": {
+    "printWidth": 120
+  },
   "includes": [
-    "**/*.{go,json,jsonc,md,yml,yaml}"
+    "**/*.{go,json,jsonc,md,yml,yaml}",
+    "dashboard/**/*.{ts,js,css,html}"
   ],
   "excludes": [
     "**/dist/**",
     "**/coverage.out",
     "**/_apalache-out/**",
     "**/.git/**",
-    "**/.impeccable/**"
+    "**/.impeccable/**",
+    "**/node_modules/**",
+    "dashboard/package-lock.json",
+    "dashboard/test-results/**",
+    "internal/dashboard/page/**"
   ],
   "plugins": [
     "npm:@jakebailey/dprint-plugin-gofumpt@0.0.20",
     "npm:@dprint/json@0.28.3",
     "npm:@dprint/markdown@0.31.1",
-    "npm:dprint-plugin-yaml@0.6.0"
+    "npm:dprint-plugin-yaml@0.6.0",
+    "npm:@dprint/typescript@0.104.2",
+    "npm:dprint-plugin-malva@0.16.2",
+    "npm:dprint-plugin-markup@0.28.0"
   ]
 }

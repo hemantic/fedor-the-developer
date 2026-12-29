@@ -28,31 +28,34 @@ repository. Examples use generic names such as `example-app`.
 
 ## Where to edit
 
-| Change                     | Where                                           |
-| -------------------------- | ----------------------------------------------- |
-| Config defaults            | `defaults/`                                     |
-| Operator skills            | `SKILL.md`, `skills/`                           |
-| Target-slot fallback rules | `defaults/prompts/base-agents.md`               |
-| System docs                | `README.md`, `AGENTS.md`, `docs/`               |
-| Plans                      | `docs/plans/`                                   |
-| Decisions                  | `docs/decisions/`                               |
-| Formal model (Quint)       | `spec/quint/`                                   |
-| Dispatcher sources         | `cmd/`, `internal/`                             |
-| Install command            | `install.sh`                                    |
-| Releases                   | `cmd/release/`, `.github/workflows/release.yml` |
-| End-to-end tests           | `e2e/`                                          |
+| Change                     | Where                                                     |
+| -------------------------- | --------------------------------------------------------- |
+| Config defaults            | `defaults/`                                               |
+| Operator skills            | `SKILL.md`, `skills/`                                     |
+| Target-slot fallback rules | `defaults/prompts/base-agents.md`                         |
+| System docs                | `README.md`, `AGENTS.md`, `docs/`                         |
+| Plans                      | `docs/plans/`                                             |
+| Decisions                  | `docs/decisions/`                                         |
+| Formal model (Quint)       | `spec/quint/`                                             |
+| Dispatcher sources         | `cmd/`, `internal/`                                       |
+| Install command            | `install.sh`                                              |
+| Releases                   | `cmd/release/`, `.github/workflows/release.yml`           |
+| End-to-end tests           | `e2e/`                                                    |
+| Dashboard page             | `dashboard/`, by its own [AGENTS.md](dashboard/AGENTS.md) |
+| Dashboard server and data  | `internal/dashboard/`, `internal/cli/dashboard.go`        |
 
 This checkout builds
 `dist/fedor`. That program connects a repository with `fedor init`,
 changes an instance with `fedor tune`, reports readiness with
-`fedor tune check`, shows `fedor status` and `fedor why`, runs the loop as
-a login service or with `fedor daemon run`, controls it with `pause`,
-`resume`, `start`, `stop`, `enable`, `disable`, and `remove`, passes a task
-to a chat and back with `handoff` and `release`, resets retries with
-`fedor retry`, and merges finished work on `fedor land`. The Ingress collectors
-run as a second service of an instance (`fedor tune --sources`). The
-machine follows the releases by itself (`fedor autoupdate`) or on
-`fedor update`. `install.sh` installs a release with one command.
+`fedor tune check`, shows `fedor status`, `fedor why`, and the local page of
+`fedor dashboard`, runs the loop as a login service or with
+`fedor daemon run`, controls it with `pause`, `resume`, `start`, `stop`,
+`enable`, `disable`, and `remove`, passes a task to a chat and back with
+`handoff` and `release`, resets retries with `fedor retry`, and merges
+finished work on `fedor land`. The Ingress collectors run as a second
+service of an instance (`fedor tune --sources`). The machine follows the
+releases by itself (`fedor autoupdate`) or on `fedor update`. `install.sh`
+installs a release with one command.
 Later dispatcher code is written from the documents, plans, decisions,
 and Quint specs.
 
@@ -152,6 +155,9 @@ repository's own commands.
 - After `make hooks`, a commit must pass format check, lint, build, and unit
   tests.
 - `make ci` is the local equivalent of the GitHub workflow.
+- The dashboard page has principles and gates of its own in
+  [dashboard/AGENTS.md](dashboard/AGENTS.md). Run `make dashboard` after a
+  change to the page, its server, or its snapshot.
 - CI does not check the formal model. After a change to `spec/quint/`, run
   `make model` and report the result.
 

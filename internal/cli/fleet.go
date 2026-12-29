@@ -455,8 +455,8 @@ func (t taskState) line() string {
 	return text + "\n"
 }
 
-// instanceState is one instance as fedor status shows it.
-type instanceState struct {
+// localState is one instance as the files of this machine describe it.
+type localState struct {
 	Name       string       `json:"name"`
 	Repository string       `json:"repository"`
 	Checkout   string       `json:"checkout"`
@@ -487,6 +487,11 @@ type instanceState struct {
 	Sources    []string `json:"sources"`
 	Collecting bool     `json:"collecting"`
 	enabled    []string
+}
+
+// instanceState is one instance as fedor status shows it.
+type instanceState struct {
+	localState
 	// Roles, Vacant, and Others come from the records on GitHub.
 	Roles  []string        `json:"roles"`
 	Vacant []string        `json:"rolesWithoutHolder"`
@@ -494,10 +499,13 @@ type instanceState struct {
 }
 
 func (c *call) state(item target) instanceState {
-	state := instanceState{
+	return instanceState{localState: c.local(item), Roles: []string{}, Vacant: []string{}, Others: []claims.Member{}}
+}
+
+func (c *call) local(item target) localState {
+	state := localState{
 		Name: item.rec.Name, Repository: item.rec.Repository, Checkout: item.rec.Checkout, Version: item.rec.DispatcherVersion,
 		Running: lock.Live(item.dir.Lock()), Declined: item.rec.Declined, Tasks: []taskState{}, Setup: "done", Skipped: []registry.Skip{},
-		Roles: []string{}, Vacant: []string{}, Others: []claims.Member{},
 	}
 	var problems []string
 	note := func(err error) {
@@ -596,13 +604,16 @@ func (s *instanceState) addOthers(view *claims.View, err error) {
 	}
 }
 
-func (s *instanceState) addTasks(slots registry.File) {
+func (s *localState) addTasks(slots registry.File) {
 	for _, item := range slots.Slots {
-		task := taskState{Issue: item.Issue, Phase: item.Phase, State: waitText(item), PR: item.PR, Branch: item.Branch, Reason: item.Reason, Session: item.SessionPID}
-		s.Tasks = append(s.Tasks, task)
+		s.Tasks = append(s.Tasks, taskOf(item))
 	}
 	s.Used = loop.Occupying(slots)
 	slices.SortFunc(s.Tasks, func(a, b taskState) int { return a.Issue - b.Issue })
+}
+
+func taskOf(item registry.Slot) taskState {
+	return taskState{Issue: item.Issue, Phase: item.Phase, State: waitText(item), PR: item.PR, Branch: item.Branch, Reason: item.Reason, Session: item.SessionPID}
 }
 
 func waitText(item registry.Slot) string {

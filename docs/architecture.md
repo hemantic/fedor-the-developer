@@ -6,14 +6,15 @@ application development, and how that work is configured.
 This checkout builds
 `dist/fedor`. That program connects a repository with `fedor init`,
 changes an instance with `fedor tune`, reports readiness with
-`fedor tune check`, shows `fedor status` and `fedor why`, runs the loop as
-a login service or with `fedor daemon run`, controls it with `pause`,
-`resume`, `start`, `stop`, `enable`, `disable`, and `remove`, passes a task
-to a chat and back with `handoff` and `release`, resets retries with
-`fedor retry`, and merges finished work on `fedor land`. The Ingress collectors
-run as a second service of an instance (`fedor tune --sources`). The
-machine follows the releases by itself (`fedor autoupdate`) or on
-`fedor update`. `install.sh` installs a release with one command.
+`fedor tune check`, shows `fedor status`, `fedor why`, and the local page of
+`fedor dashboard`, runs the loop as a login service or with
+`fedor daemon run`, controls it with `pause`, `resume`, `start`, `stop`,
+`enable`, `disable`, and `remove`, passes a task to a chat and back with
+`handoff` and `release`, resets retries with `fedor retry`, and merges
+finished work on `fedor land`. The Ingress collectors run as a second
+service of an instance (`fedor tune --sources`). The machine follows the
+releases by itself (`fedor autoupdate`) or on `fedor update`. `install.sh`
+installs a release with one command.
 
 ## Parts of the system
 
@@ -520,9 +521,19 @@ behind it. Every change takes a short lock and replaces the file as a whole.
 After each tick an instance rewrites `~/.fedor/<instance>/metrics/current.prom`
 in Prometheus text format and copies it to
 `~/.fedor/machine/metrics/<instance>.prom`. The counters survive a restart. A
-failed write is logged and fails no tick. Fedor does not run Prometheus or ship
-a dashboard. The operator collects those files. The names and meanings are on
+failed write is logged and fails no tick. Fedor does not run Prometheus. The
+operator collects those files. The names and meanings are on
 [metrics](user/metrics.md).
+
+`fedor dashboard` serves one page to this machine while the command runs. The
+page shows the machine and its instances: places, health, tasks, the merge
+queue, the tickets that wait, the main metrics, and the end of the log. It
+reads the files above every two seconds while somebody looks, and sends
+nothing to GitHub. So it leaves out what only GitHub knows, such as the roles
+and the instances of other machines. It has no request that changes anything.
+The server and the snapshot are in `internal/dashboard` and
+`internal/cli/dashboard.go`. The page is in `dashboard/`, and its principles
+and gates are in [dashboard/AGENTS.md](../dashboard/AGENTS.md).
 
 Two instances of one repository may use the same checkout or their own. Each
 keeps its worktrees in its own directory.

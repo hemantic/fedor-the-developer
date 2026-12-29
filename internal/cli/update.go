@@ -31,7 +31,7 @@ func (c *call) restart() error {
 }
 
 // reads are the commands that change nothing, and the ones that lead an update.
-var reads = []string{"help", "status", "why", "tune check", "daemon run", "update", "autoupdate"}
+var reads = []string{"help", "status", "why", "tune check", "daemon run", "dashboard", "update", "autoupdate"}
 
 // whileSwitching refuses a change while the machine switches its version. The
 // change could be lost when the earlier version comes back.

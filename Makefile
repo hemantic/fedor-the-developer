@@ -17,11 +17,11 @@ BASELINE := coverage.baseline
 E2E_PKG := ./e2e/
 VERSION_VAR := github.com/hemantic/fedor-the-developer/internal/cli.Version
 
-.PHONY: help fmt fmt-check lint test build cover cover-check archives e2e ci model hooks check-tools
+.PHONY: help fmt fmt-check lint test page build cover cover-check archives e2e ci dashboard dashboard-tools dashboard-check dashboard-browser model hooks check-tools
 
 help:
 	@echo "Targets:"
-	@echo "  make fmt         Format Go, JSON, Markdown, and YAML"
+	@echo "  make fmt         Format every source and document"
 	@echo "  make fmt-check   Fail if any of those files are unformatted"
 	@echo "  make lint        Run the linter"
 	@echo "  make test        Run unit tests"
@@ -31,6 +31,7 @@ help:
 	@echo "  make archives    Build the archives of a release; needs VERSION"
 	@echo "  make e2e         Build, then run end-to-end tests against $(BIN)"
 	@echo "  make ci          Format check, lint, build, unit tests, e2e, coverage"
+	@echo "  make dashboard   Every gate of the dashboard page; needs Node and a browser"
 	@echo "  make model       Check the formal model; needs Node and Java 21, takes about half an hour"
 	@echo "  make hooks       Use the tracked pre-commit hook in this checkout"
 	@echo ""
@@ -48,17 +49,28 @@ fmt: check-tools
 fmt-check: check-tools
 	$(DPRINT) check
 
-lint: check-tools
+lint: check-tools page
 	$(GOLANGCI_LINT) run ./...
 
-test: check-tools
+test: check-tools page
 	$(GO) test ./...
 
-build: check-tools
+# The job of the page builds without the formatter and the linter of Go.
+CHECK_TOOLS := check-tools
+
+# The page is TypeScript. The compiler is a tool of go.mod, so a build and a
+# release need no Node. The program embeds what is written here.
+PAGE := internal/dashboard/page
+
+page:
+	cp dashboard/index.html $(PAGE)/index.html
+	$(GO) tool esbuild app=dashboard/src/main.ts app=dashboard/src/app.css --bundle --minify --target=es2023,safari18 --outdir=$(PAGE) --log-level=warning
+
+build: $(CHECK_TOOLS) page
 	mkdir -p dist
 	CGO_ENABLED=0 $(GO) build -o $(BIN) ./cmd/fedor
 
-cover: check-tools
+cover: check-tools page
 	$(GO) test ./... -covermode=atomic -coverprofile=$(COVERPROFILE)
 	$(GO) tool cover -func=$(COVERPROFILE)
 
@@ -74,7 +86,7 @@ cover-check: cover
 	}'
 
 # The release workflow calls this with the number of the release.
-archives:
+archives: page
 	@test -n "$(VERSION)" || { echo "make archives needs VERSION, such as 1.4.0"; exit 2; }
 	rm -rf dist/release
 	mkdir -p dist/release
@@ -91,6 +103,23 @@ e2e: build
 	FEDOR_BIN="$(CURDIR)/$(BIN)" $(GO) test -tags=e2e $(E2E_PKG)
 
 ci: fmt-check lint build test e2e cover-check
+
+# The gates of the page. They are apart from `ci`, because they need Node.
+dashboard: dashboard-check dashboard-browser
+
+dashboard-tools:
+	cd dashboard && npm ci --no-fund --no-audit
+
+dashboard-check: dashboard-tools page
+	cd dashboard && npm run --silent typecheck && npm run --silent lint && npm run --silent test
+	@size=$$(cat $(PAGE)/index.html $(PAGE)/app.js $(PAGE)/app.css | wc -c | tr -d ' '); \
+	limit=$$(tr -d '[:space:]' < dashboard/size.limit); \
+	if [ "$$size" -gt "$$limit" ]; then echo "the page has $$size bytes, over the limit of $$limit"; exit 1; fi; \
+	echo "the page has $$size bytes, the limit is $$limit"
+
+# Runs the built program, not the sources.
+dashboard-browser: dashboard-tools build
+	cd dashboard && npm run --silent browser
 
 # Not part of `ci`: it checks the model, not the program.
 model:

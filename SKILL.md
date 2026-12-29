@@ -26,14 +26,15 @@ Installation and setup for operators are on
 [docs/user/setup.md](docs/user/setup.md). This checkout builds
 `dist/fedor`. That program connects a repository with `fedor init`,
 changes an instance with `fedor tune`, reports readiness with
-`fedor tune check`, shows `fedor status` and `fedor why`, runs the loop as
-a login service or with `fedor daemon run`, controls it with `pause`,
-`resume`, `start`, `stop`, `enable`, `disable`, and `remove`, passes a task
-to a chat and back with `handoff` and `release`, resets retries with
-`fedor retry`, and merges finished work on `fedor land`. The Ingress collectors
-run as a second service of an instance (`fedor tune --sources`). The
-machine follows the releases by itself (`fedor autoupdate`) or on
-`fedor update`. `install.sh` installs a release with one command.
+`fedor tune check`, shows `fedor status`, `fedor why`, and the local page of
+`fedor dashboard`, runs the loop as a login service or with
+`fedor daemon run`, controls it with `pause`, `resume`, `start`, `stop`,
+`enable`, `disable`, and `remove`, passes a task to a chat and back with
+`handoff` and `release`, resets retries with `fedor retry`, and merges
+finished work on `fedor land`. The Ingress collectors run as a second
+service of an instance (`fedor tune --sources`). The machine follows the
+releases by itself (`fedor autoupdate`) or on `fedor update`. `install.sh`
+installs a release with one command.
 
 ## Companion skills
 

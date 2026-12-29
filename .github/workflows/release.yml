@@ -55,7 +55,7 @@ jobs:
           RAISE: ${{ inputs.raise || 'patch' }}
         run: >
           go run ./cmd/release --repo "$GITHUB_REPOSITORY" --workflow CI --raise "$RAISE"
-          cmd/fedor internal defaults skills SKILL.md install.sh go.mod go.sum
+          cmd/fedor internal dashboard defaults skills SKILL.md install.sh go.mod go.sum
           >> "$GITHUB_OUTPUT"
 
       - name: Build the archives

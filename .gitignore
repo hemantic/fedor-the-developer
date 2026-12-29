@@ -7,3 +7,5 @@ coverage.html
 .env.*
 !.env.example
 _apalache-out/
+node_modules/
+dashboard/test-results/
