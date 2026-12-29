@@ -57,7 +57,9 @@ The dispatcher does not treat that tree as its own workspace:
 - The harness session reads files, edits files, runs project commands, and
   writes `.dispatch/outcome.json`.
 
-The install command reads the directory from which it was run.
+The install command makes shells find `fedor` by its name: it adds
+`~/.fedor/bin` to the `PATH` in the shell profile of the person.
+It reads the directory from which it was run.
 From a GitHub application checkout it installs Fedor and then runs
 `fedor init` for that application. From any other directory it only
 installs Fedor on the machine. After Fedor is installed, `fedor init`

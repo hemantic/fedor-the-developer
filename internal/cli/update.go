@@ -7,7 +7,6 @@ import (
 	"io"
 	"os"
 	"os/signal"
-	"path/filepath"
 	"runtime"
 	"slices"
 	"strings"
@@ -254,14 +253,4 @@ func runUpdateEntry(args []string, stdout, stderr io.Writer, opt Options) int {
 		writef(stderr, "%s ", time.Now().UTC().Format(time.RFC3339))
 	}
 	return internalEnd(err, stderr)
-}
-
-// onPath reports whether a shell finds the starter by its name.
-func onPath(starter string) bool {
-	for _, dir := range filepath.SplitList(os.Getenv("PATH")) {
-		if filepath.Join(dir, "fedor") == starter {
-			return true
-		}
-	}
-	return false
 }

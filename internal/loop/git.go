@@ -117,13 +117,9 @@ func pushTo(ctx context.Context, runner proc.Runner, worktree, branch string) er
 // pushBranch pushes the head and returns it. When somebody else pushed to the
 // branch, their commits are merged first.
 func pushBranch(ctx context.Context, runner proc.Runner, worktree, branch string, skipHooks bool) (string, error) {
-	args := []string{"push", "origin", "HEAD:refs/heads/" + branch}
-	if skipHooks {
-		args = []string{"push", "--no-verify", "origin", "HEAD:refs/heads/" + branch}
-	}
-	_, err := git(ctx, runner, worktree, args...)
+	head, err := pushHead(ctx, runner, worktree, branch, skipHooks)
 	if err == nil {
-		return headSHA(ctx, runner, worktree), nil
+		return head, nil
 	}
 	if _, fetchErr := git(ctx, runner, worktree, "fetch", "origin", branch); fetchErr != nil {
 		return "", err
@@ -132,10 +128,24 @@ func pushBranch(ctx context.Context, runner proc.Runner, worktree, branch string
 		_, _ = git(ctx, runner, worktree, "merge", "--abort")
 		return "", err
 	}
+	return pushHead(ctx, runner, worktree, branch, skipHooks)
+}
+
+// pushHead asks for the head before the push. A task whose commit is on GitHub
+// under an unknown name would wait for its CI forever.
+func pushHead(ctx context.Context, runner proc.Runner, worktree, branch string, skipHooks bool) (string, error) {
+	head, err := git(ctx, runner, worktree, "rev-parse", "HEAD")
+	if err != nil {
+		return "", err
+	}
+	args := []string{"push", "origin", "HEAD:refs/heads/" + branch}
+	if skipHooks {
+		args = []string{"push", "--no-verify", "origin", "HEAD:refs/heads/" + branch}
+	}
 	if _, err := git(ctx, runner, worktree, args...); err != nil {
 		return "", err
 	}
-	return headSHA(ctx, runner, worktree), nil
+	return head, nil
 }
 
 func fetchBranch(ctx context.Context, runner proc.Runner, checkout, branch string) error {

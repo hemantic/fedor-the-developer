@@ -169,13 +169,13 @@ func TestEverySettingIsDescribedAndUsed(t *testing.T) {
 }
 
 // environment are the only variables that the program reads. They say where the
-// machine keeps things, and are not settings.
+// machine keeps things and which shell the person has, and are not settings.
 var environment = regexp.MustCompile(`(?:Getenv|LookupEnv)\("?([^")]*)"?\)`)
 
 func foreign(source string) []string {
 	var out []string
 	for _, found := range environment.FindAllStringSubmatch(source, -1) {
-		if found[1] != "PATH" && found[1] != "HOME" {
+		if found[1] != "PATH" && found[1] != "HOME" && found[1] != "SHELL" {
 			out = append(out, found[1])
 		}
 	}

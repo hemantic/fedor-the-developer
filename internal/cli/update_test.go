@@ -215,13 +215,33 @@ func TestInstallFails(t *testing.T) {
 	has(t, w.fedor(ExitOK, installEntry, "--config", "minimal"), "the skills were not written")
 }
 
-func TestStarterOnPath(t *testing.T) {
-	dir := t.TempDir()
-	t.Setenv("PATH", "/bin:"+dir)
-	if !onPath(filepath.Join(dir, "fedor")) || onPath(filepath.Join(dir, "x", "fedor")) {
-		t.Fatal("the path")
+func TestInstallPutsTheCommandOnThePath(t *testing.T) {
+	w := newWorld(t)
+	user := filepath.Dir(w.home.Root)
+	t.Setenv("SHELL", "/bin/zsh")
+	t.Setenv("PATH", "/bin")
+	text := w.fedor(ExitOK, installEntry, "--config", "minimal")
+	has(t, text, "was set up in "+filepath.Join(user, ".zshenv"), "New terminals find the command fedor")
+	if strings.Count(text, "export PATH=") != 2 {
+		t.Fatal("the hint is not repeated after fedor init", text)
 	}
-	if !strings.Contains(orElse("", "x"), "x") {
+	w = newWorld(t)
+	w.remote = ""
+	user = filepath.Dir(w.home.Root)
+	t.Setenv("PATH", "/bin:"+filepath.Join(user, "bin"))
+	must(t, os.Mkdir(filepath.Join(user, ".zshenv"), 0o755))
+	text = w.fedor(ExitOK, installEntry)
+	has(t, text, "was set up in "+filepath.Join(user, "bin", "fedor"), "setting up the command fedor")
+	if strings.Contains(text, "export PATH=") {
+		t.Fatal("this terminal finds it already", text)
+	}
+	t.Setenv("PATH", "/bin")
+	has(t, w.fedor(ExitOK, installEntry), "add this to the profile of your shell")
+}
+
+func TestOrElse(t *testing.T) {
+	t.Parallel()
+	if orElse("", "x") != "x" {
 		t.Fatal("the other text")
 	}
 }
