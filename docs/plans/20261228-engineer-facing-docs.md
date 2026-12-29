@@ -183,7 +183,7 @@ the starting list; the limit column must stay in the published text.
 | Work is saved before a worktree is removed                                 | Uncommitted files are committed and pushed first; on failure the worktree stays            | Files that git ignores are not saved, and are removed with the worktree                                 |
 | Strangers do not command the dispatcher                                    | Commands and edits count only from people with write access; an unknown answer waits       | The answer is cached for a while. The agent has `gh` and the network, and can read what strangers wrote |
 | Waiting ends or calls a person                                             | One retry rule, then `blocked` or `needs-input`                                            | A real recovery was not seen (G23)                                                                      |
-| The algorithm is modeled in Quint                                          | Ten modules with tests; `quint verify` on seven in CI                                      | Short traces and small bounds (G7). The model is checked, not the Go code                               |
+| The algorithm is modeled in Quint                                          | Ten modules with tests; `quint verify` on seven, by hand                                   | Short traces and small bounds (G7). The model is checked, not the Go code                               |
 
 Never write "formally verified" or "proven correct".
 

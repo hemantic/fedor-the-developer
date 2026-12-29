@@ -17,7 +17,7 @@ BASELINE := coverage.baseline
 E2E_PKG := ./e2e/
 VERSION_VAR := github.com/hemantic/fedor-the-developer/internal/cli.Version
 
-.PHONY: help fmt fmt-check lint test build cover cover-check archives e2e ci hooks check-tools
+.PHONY: help fmt fmt-check lint test build cover cover-check archives e2e ci model hooks check-tools
 
 help:
 	@echo "Targets:"
@@ -31,6 +31,7 @@ help:
 	@echo "  make archives    Build the archives of a release; needs VERSION"
 	@echo "  make e2e         Build, then run end-to-end tests against $(BIN)"
 	@echo "  make ci          Format check, lint, build, unit tests, e2e, coverage"
+	@echo "  make model       Check the formal model; needs Node and Java 21, takes about half an hour"
 	@echo "  make hooks       Use the tracked pre-commit hook in this checkout"
 	@echo ""
 	@echo "Pinned tools: Go $(GO_VERSION), dprint $(DPRINT_VERSION), golangci-lint $(GOLANGCI_LINT_VERSION), gofumpt $(GOFUMPT_VERSION)"
@@ -90,6 +91,10 @@ e2e: build
 	FEDOR_BIN="$(CURDIR)/$(BIN)" $(GO) test -tags=e2e $(E2E_PKG)
 
 ci: fmt-check lint build test e2e cover-check
+
+# Not part of `ci`: it checks the model, not the program.
+model:
+	bash spec/quint/check.sh
 
 hooks:
 	git config core.hooksPath .githooks
