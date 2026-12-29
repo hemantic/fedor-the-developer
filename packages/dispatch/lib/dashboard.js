@@ -2,7 +2,7 @@ import { execFileSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { inspectRunMeta, readRunMeta } from './agent.js';
-import { listFleetMembers } from './fleet.js';
+import { listFleetMembers, withFleetConfig } from './fleet.js';
 import { evaluateHealth, loadHealthState } from './health.js';
 import { queuedItems } from './land.js';
 import { readObservation } from './metrics.js';
@@ -760,7 +760,8 @@ export function buildDashboardSnapshot(opts = {}) {
   const load = opts.load ?? ((root) => readFast(root));
   const dispatchers = members.map((member) => {
     try {
-      return projectDispatcher(member, load(member.root, now) || {}, now);
+      const parts = withFleetConfig(member.configDir, () => load(member.root, now) || {});
+      return projectDispatcher(member, parts, now);
     } catch (err) {
       return projectDispatcher(member, { statusError: err?.message || String(err) }, now);
     }

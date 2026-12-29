@@ -1,3 +1,4 @@
+import { clearConfigCache } from '@fedor/core';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -43,7 +44,11 @@ export function loadFleetCatalog(catalogPath = fleetCatalogPath()) {
   }
   try {
     const raw = JSON.parse(fs.readFileSync(catalogPath, 'utf8'));
-    const entries = Array.isArray(raw?.dispatchers) ? raw.dispatchers : Array.isArray(raw) ? raw : [];
+    const entries = Array.isArray(raw?.dispatchers)
+      ? raw.dispatchers
+      : Array.isArray(raw)
+        ? raw
+        : [];
     return entries
       .filter((entry) => entry && typeof entry.root === 'string' && entry.root)
       .map((entry) => ({
@@ -122,10 +127,7 @@ export function parseLaunchdUnit(text, unitPath = '') {
     return null;
   }
   const env = parsePlistEnvironment(text);
-  const root =
-    env.FEDOR_REPO_ROOT ||
-    matchPlistString(text, 'WorkingDirectory') ||
-    null;
+  const root = env.FEDOR_REPO_ROOT || matchPlistString(text, 'WorkingDirectory') || null;
   if (!root) {
     return null;
   }
@@ -189,10 +191,7 @@ export function isDispatchDaemonLabel(label) {
  * @returns {string|null}
  */
 function matchPlistString(text, key) {
-  const re = new RegExp(
-    `<key>${escapeRegExp(key)}</key>\\s*<string>([^<]*)</string>`,
-    'i',
-  );
+  const re = new RegExp(`<key>${escapeRegExp(key)}</key>\\s*<string>([^<]*)</string>`, 'i');
   const match = text.match(re);
   return match ? decodeXml(match[1].trim()) : null;
 }
@@ -204,9 +203,7 @@ function matchPlistString(text, key) {
 function parsePlistEnvironment(text) {
   /** @type {Record<string, string>} */
   const env = {};
-  const block = text.match(
-    /<key>EnvironmentVariables<\/key>\s*<dict>([\s\S]*?)<\/dict>/i,
-  );
+  const block = text.match(/<key>EnvironmentVariables<\/key>\s*<dict>([\s\S]*?)<\/dict>/i);
   if (!block) {
     return env;
   }
@@ -494,6 +491,35 @@ function summarizeMember(member, status) {
 }
 
 /**
+ * Run `fn` with the profile directory recorded on a fleet member.
+ * Config is cached per checkout and ignores this env var, so the cache is
+ * cleared for the duration of the read and again on the way out.
+ *
+ * @template T
+ * @param {string | null | undefined} configDir
+ * @param {() => T} fn
+ * @returns {T}
+ */
+export function withFleetConfig(configDir, fn) {
+  if (!configDir) {
+    return fn();
+  }
+  const saved = process.env.FEDOR_CONFIG_DIR;
+  process.env.FEDOR_CONFIG_DIR = configDir;
+  clearConfigCache();
+  try {
+    return fn();
+  } finally {
+    if (saved === undefined) {
+      delete process.env.FEDOR_CONFIG_DIR;
+    } else {
+      process.env.FEDOR_CONFIG_DIR = saved;
+    }
+    clearConfigCache();
+  }
+}
+
+/**
  * Build a machine-wide fleet report. Does not load a project .env.
  *
  * @param {{ queue?: boolean, home?: string, platform?: NodeJS.Platform, catalogPath?: string, units?: FleetUnit[], catalog?: FleetCatalogEntry[], statusFor?: (root: string, opts: { queue: boolean }) => ReturnType<typeof buildStatus> }} [opts]
@@ -504,7 +530,7 @@ export function buildFleetReport(opts = {}) {
   const statusFor = opts.statusFor ?? ((root, statusOpts) => buildStatus(root, statusOpts));
   const dispatchers = members.map((member) => {
     try {
-      const status = statusFor(member.root, { queue });
+      const status = withFleetConfig(member.configDir, () => statusFor(member.root, { queue }));
       return { ...summarizeMember(member, status), status };
     } catch (err) {
       return {
@@ -537,9 +563,7 @@ export function resolveFleetSelector(selector, members, opts = {}) {
     return byLabel[0];
   }
   if (byLabel.length > 1) {
-    throw new Error(
-      `ambiguous label ${needle}:\n${byLabel.map((m) => `  ${m.root}`).join('\n')}`,
-    );
+    throw new Error(`ambiguous label ${needle}:\n${byLabel.map((m) => `  ${m.root}`).join('\n')}`);
   }
 
   const resolved = path.resolve(needle);
@@ -549,7 +573,8 @@ export function resolveFleetSelector(selector, members, opts = {}) {
   }
 
   const bySuffix = list.filter(
-    (member) => member.root === needle || member.root.endsWith(needle) || member.root.endsWith(`/${needle}`),
+    (member) =>
+      member.root === needle || member.root.endsWith(needle) || member.root.endsWith(`/${needle}`),
   );
   if (bySuffix.length === 1) {
     return bySuffix[0];
@@ -584,8 +609,7 @@ export function formatFleet(report) {
       return lines.join('\n');
     }
     if (row.daemonAlive) {
-      const age =
-        row.lastTickAgeSec == null ? '' : `, last tick ${row.lastTickAgeSec}s ago`;
+      const age = row.lastTickAgeSec == null ? '' : `, last tick ${row.lastTickAgeSec}s ago`;
       lines.push(`  Daemon: running${age}`);
     } else if (row.unitInstalled) {
       lines.push('  Daemon: stopped (unit installed)');
@@ -610,7 +634,9 @@ export function formatFleet(report) {
  */
 export function fleetMemberStatus(selector, opts = {}) {
   const member = resolveFleetSelector(selector, undefined, opts);
-  const status = buildStatus(member.root, { queue: Boolean(opts.queue) });
+  const status = withFleetConfig(member.configDir, () =>
+    buildStatus(member.root, { queue: Boolean(opts.queue) }),
+  );
   return {
     member,
     status,

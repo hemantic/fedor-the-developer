@@ -155,6 +155,35 @@ test('projectDispatcher marks a stopped unit without a heartbeat', () => {
   assert.deepEqual(view.slots, []);
 });
 
+test('buildDashboardSnapshot loads a member through its profile directory', () => {
+  const saved = process.env.FEDOR_CONFIG_DIR;
+  const seen = [];
+  try {
+    buildDashboardSnapshot({
+      now: Date.parse('2026-01-01T00:00:00.000Z'),
+      members: [{ ...member, configDir: '/profiles/zetique' }],
+      load() {
+        seen.push(process.env.FEDOR_CONFIG_DIR || null);
+        return {
+          status: {
+            daemonAlive: false,
+            active: 0,
+            maxSlots: 1,
+            registry: { slots: [], claims: {} },
+          },
+        };
+      },
+    });
+  } finally {
+    if (saved === undefined) {
+      delete process.env.FEDOR_CONFIG_DIR;
+    } else {
+      process.env.FEDOR_CONFIG_DIR = saved;
+    }
+  }
+  assert.deepEqual(seen, ['/profiles/zetique']);
+});
+
 test('buildDashboardSnapshot keeps one dispatcher when another fails to load', () => {
   const other = { ...member, root: '/repos/other', label: 'com.other.dispatch' };
   const report = buildDashboardSnapshot({
