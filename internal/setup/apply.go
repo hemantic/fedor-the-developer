@@ -56,6 +56,7 @@ type Plan struct {
 
 // Decide checks a choice against the offer. It writes nothing.
 func (m Machine) Decide(ctx context.Context, offer Offer, choice Choice) (Plan, error) {
+	m.step("Preparing the plan")
 	plan := Plan{Harness: choice.Harness, Config: choice.Config, Files: map[string]string{}, Labels: []string{}, Declined: []string{}, TakeLabels: []string{}, Roles: []string{}, Sources: []string{}}
 	if choice.Config != ConfigRefuse {
 		if err := m.decideShare(offer, choice, &plan); err != nil {
@@ -124,7 +125,7 @@ func (m Machine) decideFiles(ctx context.Context, offer Offer, choice Choice, pl
 		return plan, &Stop{Reason: ReasonUsage, Flag: "--no-ci", Message: "the workflow " + offer.CI.Workflow + " has never run, so its job is unknown", Next: "Run the workflow once, or use --no-ci"}
 	}
 	if plan.CI && len(offer.CI.OtherJobs) > 0 {
-		plan.Warnings = append(plan.Warnings, "Fedor waits for the job "+offer.CI.Job+" and not for "+strings.Join(offer.CI.OtherJobs, ", ")+". Change ci.job in the setup pull request if another job is the last one")
+		plan.Warnings = append(plan.Warnings, "CI counts as passed when the job "+offer.CI.Job+" passes. Fedor does not wait for "+strings.Join(offer.CI.OtherJobs, ", ")+". If one of them ends later, name it as ci.job in .fedor/process.json of the setup pull request")
 	}
 	if !plan.CI {
 		plan.Declined = append(plan.Declined, "ci")
@@ -164,8 +165,11 @@ func (m Machine) Create(offer Offer, plan Plan) (instance.Dir, error) {
 type Result struct {
 	Instance string `json:"instance"`
 	PR       int    `json:"pullRequest,omitempty"`
-	Running  bool   `json:"running"`
-	Claiming bool   `json:"claiming"`
+	// URL is the page of that pull request, and Files are the files in it.
+	URL      string   `json:"pullRequestUrl,omitempty"`
+	Files    []string `json:"-"`
+	Running  bool     `json:"running"`
+	Claiming bool     `json:"claiming"`
 }
 
 // Continue does what is left of the setup. Each step looks at what already
@@ -185,6 +189,7 @@ func (m Machine) Continue(ctx context.Context, dir instance.Dir) (Result, []stri
 		return result, changed, nil, err
 	}
 	if len(state.Files) > 0 && state.PR == 0 {
+		m.step("Opening the setup pull request")
 		if state.PR, err = m.openPull(ctx, dir, rec, state); err != nil {
 			return result, changed, nil, err
 		}
@@ -193,7 +198,11 @@ func (m Machine) Continue(ctx context.Context, dir instance.Dir) (Result, []stri
 			return result, changed, nil, err
 		}
 	}
-	result.PR = state.PR
+	if result.PR = state.PR; result.PR > 0 {
+		result.URL = "https://github.com/" + rec.Repository + "/pull/" + strconv.Itoa(result.PR)
+		result.Files = slices.Sorted(maps.Keys(state.Files))
+	}
+	m.step("Checking that this checkout can hold worktrees")
 	if err := m.tryWorktree(ctx, dir, rec, state.Base); err != nil {
 		return result, changed, nil, err
 	}
@@ -225,6 +234,7 @@ func (m Machine) createLabels(ctx context.Context, rec instance.Record, state re
 	if len(state.Labels) == 0 {
 		return changed, nil
 	}
+	m.step("Creating the labels")
 	client := m.client(rec.Repository)
 	present, err := client.Labels(ctx)
 	if err != nil {
@@ -316,6 +326,7 @@ func (m Machine) tryWorktree(ctx context.Context, dir instance.Dir, rec instance
 // Deploy makes sure that the machine has a version of fedor, starts the service
 // of the instance with it, and waits for its first heartbeat.
 func (m Machine) Deploy(ctx context.Context, dir instance.Dir, rec instance.Record) (bool, []string, error) {
+	m.step("Starting the service and waiting for its first sign of life")
 	version, err := update.Adopt(m.Home, m.Program, m.Version)
 	if err != nil {
 		return false, nil, err

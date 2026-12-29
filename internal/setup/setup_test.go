@@ -456,6 +456,19 @@ func TestTuneTriesAnotherHarness(t *testing.T) {
 	}
 }
 
+func TestSetupNamesItsSteps(t *testing.T) {
+	t.Parallel()
+	w, m := newWorld(t)
+	var steps []string
+	m.Step = func(text string) { steps = append(steps, text) }
+	if _, err := m.Probe(bg, w.checkout); err != nil {
+		t.Fatal(err)
+	}
+	if len(steps) < 4 || !strings.Contains(steps[0], "your access to owner/example-app") || !slices.Contains(steps, StepHarnesses) {
+		t.Fatal(steps)
+	}
+}
+
 func TestTryHarnessRunsTheRealTrial(t *testing.T) {
 	w, m := newWorld(t)
 	m.Trial = nil

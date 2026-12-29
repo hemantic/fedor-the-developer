@@ -104,7 +104,7 @@ func TestInitConnectsRepositoryAndFirstTicket(t *testing.T) {
 	w.dryInitWritesNothing()
 	w.initNeedsConfig()
 	got := w.json("init", "--harness", "cursor-cli", "--config", "base", "--no-ci")
-	if !got.OK || !strings.Contains(got.Next, "merge pull request") {
+	if !got.OK || !strings.Contains(got.Next, "merge the setup pull request https://github.com/") {
 		t.Fatalf("reply %+v %+v", got, got.Error)
 	}
 	w.waitsForTheMerge()

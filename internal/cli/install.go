@@ -42,18 +42,20 @@ func runInstall(args []string, stdout, stderr io.Writer, opt Options) int {
 		return write(show, asJSON, outcome{Err: bad}, stdout, stderr)
 	}
 	c := &call{cmd: show, opt: opt, stderr: stderr}
+	if !asJSON {
+		c.steps = &progress{w: stderr, paint: painted(stderr)}
+	}
 	out := c.prepare()
 	var result installResult
 	if out.Err == nil {
 		result, out = c.install()
 	}
+	c.steps.end(out.Err == nil)
 	if out.Err != nil || result.Application == "" {
 		return write(show, asJSON, out, stdout, stderr)
 	}
 	writef(stderr, "%s", out.Text)
-	for _, warning := range out.Warnings {
-		writef(stderr, "warning: %s\n", warning)
-	}
+	warn(stderr, painted(stderr), out.Warnings)
 	opt.Cwd, opt.Program = result.Application, update.Program(c.paths, result.Version)
 	code := RunWith(append([]string{"init"}, args...), stdout, stderr, opt)
 	// The questions and answers of fedor init have moved the first hint away.
@@ -96,10 +98,12 @@ func (c *call) install() (installResult, outcome) {
 	skills, _ := update.LoadSkills(c.paths)
 	result.Skills = append(result.Skills, skills.Dirs...)
 	c.putCommand(&result, &out)
-	result.Harnesses = append(result.Harnesses, setup.ReadyHarnesses(ctx, c.opt.Runner)...)
 	root, why := setup.Application(ctx, c.opt.Runner, c.opt.Cwd)
 	result.Application = root
 	if root == "" {
+		// With an application, fedor init looks for them itself.
+		c.steps.start(setup.StepHarnesses)
+		result.Harnesses = append(result.Harnesses, setup.ReadyHarnesses(ctx, c.opt.Runner)...)
 		found := "No supported harness is ready yet: Cursor CLI, Claude Code, Codex, or BB.\n"
 		if len(result.Harnesses) > 0 {
 			found = "Ready harnesses: " + strings.Join(result.Harnesses, ", ") + ".\n"

@@ -29,6 +29,7 @@ func runInit(c *call) outcome {
 	if c.has(flagCI) && c.has(flagNoCI) {
 		return usage(flagNoCI, "--ci and --no-ci do not go together")
 	}
+	c.welcome()
 	ctx := context.Background()
 	machine := c.machine()
 	machine.Another = c.has(flagLabels) || c.has(flagRoles)
@@ -59,9 +60,34 @@ func runInit(c *call) outcome {
 	if len(offer.Running) > 0 {
 		warnings = append(warnings, "other dispatchers already run on this machine: "+strings.Join(offer.Running, ", "))
 	}
+	warnings = c.tell(warnings)
 	out := c.connect(ctx, machine, offer)
 	out.Warnings = append(warnings, out.Warnings...)
 	return out
+}
+
+// welcome says what the command is about to do.
+func (c *call) welcome() {
+	if c.has(flagJSON) {
+		return
+	}
+	writef(c.stderr, "\n%s %s\n", c.tint.cyan(c.tint.bold("Fedor")), c.tint.dim(Version))
+	writef(c.stderr, "Fedor takes tickets from GitHub and gives them to a coding agent on this machine.\nThis command connects one repository.")
+	if c.asks() && (!c.has(flagConfig) || !c.has(flagHarness)) {
+		writef(c.stderr, " It creates nothing before you confirm.")
+	}
+	writef(c.stderr, "\n\n")
+}
+
+// tell shows warnings to a person before the questions they matter for. It
+// returns the ones that are left for the end of the command.
+func (c *call) tell(warnings []string) []string {
+	if !c.asks() {
+		return warnings
+	}
+	c.steps.end(true)
+	warn(c.stderr, c.tint, warnings)
+	return nil
 }
 
 func (c *call) choice() setup.Choice {
@@ -86,7 +112,7 @@ func (c *call) connect(ctx context.Context, machine setup.Machine, offer setup.O
 	}
 	result := initResult{Offer: offer, Plan: &plan}
 	if c.dry() {
-		return outcome{Result: result, Warnings: plan.Warnings, Text: "Would do this:\n" + planText(offer, plan)}
+		return outcome{Result: result, Warnings: plan.Warnings, Text: "Would do this:\n\n" + planText(c.shade, offer, plan)}
 	}
 	if plan.Config == setup.ConfigRefuse {
 		if err := machine.Refuse(offer); err != nil {
@@ -96,7 +122,10 @@ func (c *call) connect(ctx context.Context, machine setup.Machine, offer setup.O
 	}
 	asked := !c.has(flagConfig) || !c.has(flagHarness) || choice.TakeLabels != c.values[flagLabels]
 	if c.asks() && asked {
-		if stopped, ok := c.agree(planText(offer, plan)); !ok {
+		c.steps.end(true)
+		writef(c.stderr, "\n")
+		plan.Warnings = c.tell(plan.Warnings)
+		if stopped, ok := c.agree(planText(c.tint, offer, plan)); !ok {
 			return stopped
 		}
 	}
@@ -159,13 +188,48 @@ func (c *call) askChoice(offer setup.Offer, choice setup.Choice) (setup.Choice, 
 	if choice.Config != "" || offer.Config == setup.ConfigReady {
 		return choice, true
 	}
-	found := "The repository has no process that Fedor can read."
-	if len(offer.Found) > 0 {
-		found = "The repository already has " + strings.Join(offer.Found, ", ") + ". Fedor cannot use its configuration as it is: " + offer.NotReady + "."
-	}
-	answer, ok := c.ask(found+"\nWhich configuration should Fedor create?", setup.Configs[1:], offer.Config)
+	answer, ok := c.choose(configQuestion(offer), configOptions(offer.Config), offer.Config)
 	choice.Config = answer
 	return choice, ok
+}
+
+func configQuestion(offer setup.Offer) string {
+	lead := "This repository does not describe its process yet.\n"
+	if len(offer.Found) > 0 {
+		lead = "Found in the repository: " + shortFound(offer.Found) + ".\nFedor also needs a description of the process that it can read: " + offer.NotReady + ".\n"
+	}
+	return lead + "How should Fedor work with this repository?"
+}
+
+// configOptions leaves out the kind of configuration that does not fit: the
+// repository either has something to build on or it does not.
+func configOptions(offered string) []option {
+	first := option{setup.ConfigBase, "Set up the standard process of Fedor in a pull request"}
+	if offered == setup.ConfigFromRepository {
+		first = option{setup.ConfigFromRepository, "Keep your labels, CI, and files; add what is missing"}
+	}
+	return []option{
+		first,
+		{setup.ConfigMinimal, "No new files or labels, no CI; takes open tickets at once"},
+		{setup.ConfigRefuse, "Do not connect this repository"},
+	}
+}
+
+// shortFound counts the labels instead of naming them.
+func shortFound(found []string) string {
+	var out []string
+	labels := 0
+	for _, item := range found {
+		if strings.HasPrefix(item, "the label ") {
+			labels++
+			continue
+		}
+		out = append(out, item)
+	}
+	if labels > 0 {
+		out = append(out, fmt.Sprintf("labels that fit (%d)", labels))
+	}
+	return strings.Join(out, ", ")
 }
 
 // askShared asks about the whole machine when it gets its first instance.
@@ -210,13 +274,33 @@ func (c *call) askShare(offer setup.Offer, choice setup.Choice) (setup.Choice, b
 	return choice, ok
 }
 
-func planText(offer setup.Offer, plan setup.Plan) string {
-	lines := []string{"connect " + offer.Repository + " with " + plan.Harness + ", configuration " + plan.Config}
+// planText groups a plan by where it changes something.
+func planText(p paint, offer setup.Offer, plan setup.Plan) string {
+	var remote []string
 	if len(plan.Files) > 0 {
-		lines = append(lines, "open a pull request to "+offer.BaseBranch+" with "+strings.Join(slices.Sorted(maps.Keys(plan.Files)), ", "))
+		remote = append(remote, "open a pull request to "+offer.BaseBranch+" with "+strings.Join(slices.Sorted(maps.Keys(plan.Files)), ", "))
 	}
 	if len(plan.Labels) > 0 {
-		lines = append(lines, "create the labels "+strings.Join(plan.Labels, ", "))
+		remote = append(remote, "create the labels "+strings.Join(plan.Labels, ", "))
+	}
+	text := p.bold("Plan for "+offer.Repository) + p.dim(" (configuration "+plan.Config+")") + "\n"
+	text += section(p, "On GitHub", p.green("+"), remote)
+	text += section(p, "On this machine", p.green("+"), []string{"install and start a service that runs " + plan.Harness})
+	return text + section(p, "Then Fedor will", p.cyan("-"), planWork(offer, plan))
+}
+
+func section(p paint, title, mark string, lines []string) string {
+	if len(lines) == 0 {
+		return ""
+	}
+	return "  " + p.bold(title) + "\n    " + mark + " " + strings.Join(lines, "\n    "+mark+" ") + "\n"
+}
+
+// planWork says how the instance will work after the setup.
+func planWork(offer setup.Offer, plan setup.Plan) []string {
+	lines := []string{"take tickets at once"}
+	if len(plan.Files) > 0 {
+		lines[0] = "take tickets only after you merge the pull request"
 	}
 	if len(plan.TakeLabels) > 0 {
 		lines = append(lines, "take the tickets with the labels "+strings.Join(plan.TakeLabels, ", "))
@@ -231,10 +315,11 @@ func planText(offer setup.Offer, plan setup.Plan) string {
 	case plan.CI && plan.Config == setup.ConfigReady:
 		lines = append(lines, "wait for the CI that .fedor/process.json names")
 	case plan.CI:
-		lines = append(lines, "wait for the workflow "+offer.CI.Workflow+", job "+offer.CI.Job)
+		lines = append(lines, "wait for CI: workflow "+offer.CI.Workflow+", job "+offer.CI.Job)
+	default:
+		lines = append(lines, "not wait for CI and not merge; you merge on GitHub")
 	}
-	lines = append(lines, "install and start the service of this instance")
-	return "  - " + strings.Join(lines, "\n  - ") + "\n"
+	return lines
 }
 
 // finish runs what is left of the setup and says what comes next.
@@ -246,13 +331,32 @@ func (c *call) finish(ctx context.Context, machine setup.Machine, dir instance.D
 		out.Next = "fedor tune --instance " + dir.Name
 		return out
 	}
-	text := "The instance " + dir.Name + " is ready"
-	next := "fedor status --instance " + dir.Name
+	c.steps.end(true)
+	out := outcome{Changed: changed, Result: result, Warnings: warnings, Next: "fedor status --instance " + dir.Name}
+	out.Text = c.shade.green("The instance "+dir.Name+" is ready.") + "\n"
 	if result.PR > 0 {
-		text += fmt.Sprintf(". It takes tickets after pull request %d is merged", result.PR)
-		next = fmt.Sprintf("merge pull request %d on GitHub", result.PR)
+		out.Text = "\n" + out.Text + c.pullText(result)
+		out.Next, out.told = "review and merge the setup pull request "+result.URL, true
 	}
-	return outcome{Changed: changed, Result: result, Warnings: warnings, Text: text + ".\n", Next: next}
+	return out
+}
+
+// pullText says what a person does with the setup pull request.
+func (c *call) pullText(result setup.Result) string {
+	p := c.shade
+	steps := []string{"Check that " + strings.Join(result.Files, ", ") + " describe how your team works."}
+	if slices.Contains(result.Files, "SDLC.md") {
+		steps = append(steps, "Add your own rules to SDLC.md if some are missing. Labels, the base branch, and CI\n     must stay the same in SDLC.md and .fedor/process.json.")
+	}
+	if slices.Contains(result.Files, ".fedor/project.json") {
+		steps = append(steps, "Name the commands that prepare, format, and check the code in .fedor/project.json.")
+	}
+	steps = append(steps, "Merge the pull request. Fedor takes no tickets before that.")
+	text := "\n" + p.bold("One thing is left for you: the setup pull request") + "\n  " + p.cyan(result.URL) + "\n\n"
+	for i, step := range steps {
+		text += "  " + p.cyan(strconv.Itoa(i+1)+".") + " " + step + "\n"
+	}
+	return text + "\nAfter the merge, look at the work with: " + p.cyan("fedor status --instance "+result.Instance) + "\n"
 }
 
 // shared are the settings of the whole machine in this call.

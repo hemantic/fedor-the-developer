@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -81,8 +82,19 @@ type Machine struct {
 	// Look reads an outside system once. Tests replace the real reading.
 	// folder is where the session runs, or empty before the instance exists.
 	Look func(ctx context.Context, folder string, settings config.Harness, source string, scope config.RepoIngress) error
+	// Step hears what begins now, for a person who waits. It may be nil.
+	Step func(text string)
 	// Another allows one more instance next to the ones that the repository has.
 	Another bool
+}
+
+// StepHarnesses is the step that looks for harnesses.
+const StepHarnesses = "Looking for harnesses that are ready to work"
+
+func (m Machine) step(text string) {
+	if m.Step != nil {
+		m.Step(text)
+	}
 }
 
 // remoteBase keeps what a dry run read from the base branch.
@@ -138,6 +150,7 @@ func ReadyHarnesses(ctx context.Context, runner proc.Runner) []string {
 // TryHarness proves with one short session that the harness can edit a file and
 // run a command with the chosen permissions.
 func (m Machine) TryHarness(ctx context.Context, settings config.Harness) error {
+	m.step("Trying " + settings.Kind + " in a short session; this can take up to " + strconv.Itoa(int(harness.TrialLimit.Minutes())) + " minutes")
 	trial := m.Trial
 	if trial == nil {
 		trial = func(ctx context.Context, settings config.Harness, dir string) error {
@@ -208,18 +221,21 @@ func (m Machine) Probe(ctx context.Context, cwd string) (Offer, error) {
 	}
 	offer := Offer{Repository: owner + "/" + repo, Checkout: checkout, Found: []string{}, Running: []string{}, Instances: []claims.Member{}, Sources: []string{}, remote: &remoteBase{files: map[string]*string{}}}
 	client := m.client(offer.Repository)
+	m.step("Checking your access to " + offer.Repository + " on GitHub")
 	if err := m.checkGH(ctx, client); err != nil {
 		return offer, err
 	}
 	if err := m.findInstances(&offer); err != nil || offer.Existing != "" && !m.Another {
 		return offer, err
 	}
+	m.step("Looking for other dispatchers")
 	if err := cmp.Or(m.unfinished(offer.Existing), m.findPeers(ctx, &offer)); err != nil {
 		return offer, err
 	}
 	if err := m.findOldServices(ctx, &offer); err != nil {
 		return offer, err
 	}
+	m.step(StepHarnesses)
 	offer.Harnesses = ReadyHarnesses(ctx, m.Runner)
 	if len(offer.Harnesses) == 0 {
 		return offer, &Stop{Reason: ReasonPerson, Message: "no supported harness is ready", Next: "Install Cursor CLI, Claude Code, Codex, or BB, log in to it, and run fedor init again"}
@@ -305,6 +321,7 @@ func (m Machine) findOldServices(ctx context.Context, offer *Offer) error {
 
 // inspect decides which configuration to offer.
 func (m Machine) inspect(ctx context.Context, client github.Client, offer Offer) (Offer, error) {
+	m.step("Reading the labels and the base branch")
 	var err error
 	if offer.BaseBranch, err = client.DefaultBranch(ctx); err != nil {
 		return offer, err
@@ -318,6 +335,7 @@ func (m Machine) inspect(ctx context.Context, client github.Client, offer Offer)
 	if err := m.fetchBase(ctx, offer); err != nil {
 		return offer, err
 	}
+	m.step("Reading the CI and the process files")
 	workflows, err := client.Workflows(ctx)
 	if err != nil {
 		return offer, err

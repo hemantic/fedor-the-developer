@@ -91,8 +91,14 @@ run as a second service of an instance (`fedor tune --sources`). The
 machine follows the releases by itself (`fedor autoupdate`) or on
 `fedor update`. `install.sh` installs a release with one command.
 
-Until a release exists, build the program and connect a repository from its
-main checkout:
+Install the newest release. From the main checkout of an application, the same
+command then connects that repository:
+
+```bash
+curl -fsSL https://github.com/hemantic/fedor-the-developer/releases/latest/download/install.sh | sh
+```
+
+To run a build of this checkout instead:
 
 ```bash
 make build
