@@ -42,7 +42,7 @@ repository. Examples use generic names such as `example-app`.
 | Releases                   | `cmd/release/`, `.github/workflows/release.yml`           |
 | End-to-end tests           | `e2e/`                                                    |
 | Dashboard page             | `dashboard/`, by its own [AGENTS.md](dashboard/AGENTS.md) |
-| Dashboard server and data  | `internal/dashboard/`, `internal/cli/dashboard.go`        |
+| Dashboard server and data  | `internal/dashboard/`, `internal/cli/dashboard*.go`       |
 
 This checkout builds
 `dist/fedor`. That program connects a repository with `fedor init`,
@@ -155,7 +155,7 @@ repository's own commands.
 - After `make hooks`, a commit must pass format check, lint, build, and unit
   tests.
 - `make ci` is the local equivalent of the GitHub workflow.
-- The dashboard page has principles and gates of its own in
+- The dashboard has principles and gates of its own in
   [dashboard/AGENTS.md](dashboard/AGENTS.md). Run `make dashboard` after a
   change to the page, its server, or its snapshot.
 - CI does not check the formal model. After a change to `spec/quint/`, run

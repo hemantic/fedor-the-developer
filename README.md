@@ -155,19 +155,20 @@ working inside a target slot follow that repository's `AGENTS.md`, or
 The operator chose the stack on 2026-12-25. Plans and decisions stay free of
 tool names; this section is where they are named.
 
-| Part               | Choice                                                               |
-| ------------------ | -------------------------------------------------------------------- |
-| Language           | Go 1.27, standard library first                                      |
-| Outside programs   | `gh`, `git`, and the harness, started as processes                   |
-| Machine locks      | `flock` on files under `~/.fedor`                                    |
-| Release            | One executable per platform: macOS and Linux, arm64 and x64          |
-| Linter             | `golangci-lint`: complexity at most 15, and every state handled      |
-| Formatter          | `dprint` for every language here                                     |
-| Tests and coverage | `go test`, with a statement coverage baseline in CI                  |
-| Dashboard page     | TypeScript without a framework, built by `esbuild` through `go tool` |
-| Dashboard gates    | Node 22: `tsc`, ESLint, `node --test`, Playwright with axe           |
-| Model traces       | `quint-connect-go`, to be tried on `spec/quint/claims.qnt` first     |
-| Model checks       | Quint 0.35.1, and Java 21 for `quint verify`                         |
+| Part               | Choice                                                                      |
+| ------------------ | --------------------------------------------------------------------------- |
+| Language           | Go 1.27, standard library first                                             |
+| Outside programs   | `gh`, `git`, and the harness, started as processes                          |
+| Machine locks      | `flock` on files under `~/.fedor`                                           |
+| Release            | One executable per platform: macOS and Linux, arm64 and x64                 |
+| Terminal           | `golang.org/x/term` for the text dashboard, `golang.org/x/sys` in its tests |
+| Linter             | `golangci-lint`: complexity at most 15, and every state handled             |
+| Formatter          | `dprint` for every language here                                            |
+| Tests and coverage | `go test`, with a statement coverage baseline in CI                         |
+| Dashboard page     | TypeScript without a framework, built by `esbuild` through `go tool`        |
+| Dashboard gates    | Node 22: `tsc`, ESLint, `node --test`, Playwright with axe                  |
+| Model traces       | `quint-connect-go`, to be tried on `spec/quint/claims.qnt` first            |
+| Model checks       | Quint 0.35.1, and Java 21 for `quint verify`                                |
 
 Go fits because every harness is an outside program, Intel Macs stay
 supported after 2028, and the operating system releases a lock when its

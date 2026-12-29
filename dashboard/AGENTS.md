@@ -1,9 +1,12 @@
-# Dashboard page
+# Dashboard
 
-Rules for the page that `fedor dashboard` serves. They add to the root
+Rules for the page that `fedor dashboard` serves and for its text form,
+`fedor dashboard --text`. They add to the root
 [AGENTS.md](../AGENTS.md). They cover this directory, `internal/dashboard/`, and
-`internal/cli/dashboard.go`. Why the page exists is in
-[the decision](../docs/decisions/20261229-dashboard-is-local-and-only-reads.md).
+`internal/cli/dashboard*.go`. Why the page exists is in
+[the decision](../docs/decisions/20261229-dashboard-is-local-and-only-reads.md),
+and why it has a text form is in
+[another one](../docs/decisions/20261229-dashboard-has-a-text-form.md).
 
 ## Principles
 
@@ -24,27 +27,41 @@ Rules for the page that `fedor dashboard` serves. They add to the root
    data is marked as old. An empty section says why it is empty.
 6. **Foreign text stays text.** Titles, reasons, and logs come from GitHub and
    from agents. Build elements with `h()`. Links are built only by `github()`.
-   The content policy allows no inline code and no inline style.
+   The content policy allows no inline code and no inline style. In the
+   terminal, build lines from `part`: only `render()` colors them, and it takes
+   control characters out.
 7. **Everybody can use it.** The keyboard is enough. Color never carries a
    meaning alone. The page works at a width of 360 pixels. An update moves
-   neither the focus nor typed text.
+   neither the focus nor typed text. The text form fits any size of terminal,
+   and in a pipe it prints once without colors.
 8. **It stays small.** The page has no runtime dependency and no framework. A
    new development dependency needs a reason in its pull request.
 
+9. **Both forms say the same.** They use one snapshot and the same words. What
+   is added to one is added to the other.
+
 ## Parts
 
-| File                        | Work                                             |
-| --------------------------- | ------------------------------------------------ |
-| `src/model.ts`              | The types of the snapshot                        |
-| `src/view.ts`, `format.ts`  | Snapshot in, description of elements out; no DOM |
-| `src/node.ts`, `src/dom.ts` | `h()`, and the only code that writes to the page |
-| `src/main.ts`               | The stream, and the choices of the person        |
-| `test/snapshot.json`        | The contract between the program and the page    |
+| File                             | Work                                                 |
+| -------------------------------- | ---------------------------------------------------- |
+| `src/model.ts`                   | The types of the snapshot                            |
+| `src/view.ts`, `format.ts`       | Snapshot in, description of elements out; no DOM     |
+| `src/node.ts`, `src/dom.ts`      | `h()`, and the only code that writes to the page     |
+| `src/main.ts`                    | The stream, and the choices of the person            |
+| `test/snapshot.json`             | The contract between the program and the page        |
+| `test/shown.json`                | What both forms must say about that snapshot         |
+| `internal/cli/dashboard_text.go` | The text form: snapshot in, lines out                |
+| `internal/cli/dashboard_live.go` | Its keys, and the only code that draws on a terminal |
 
 To add a field, add it to `boardState` in Go, to `model.ts`, and to
-`snapshot.json`. A test on each side fails until all three agree.
+`snapshot.json`. A test on each side fails until all three agree. When a person
+should see it, add its words to `shown.json` and to both forms.
 
 ## Quality gates
+
+The text form is Go, so `make ci` holds all of its gates: the shared phrases, a
+run on a real pseudo-terminal, lines that never exceed the width, and full
+coverage. The other gates:
 
 | Gate                                                                                         | Command                  | Hook | CI  |
 | -------------------------------------------------------------------------------------------- | ------------------------ | ---- | --- |

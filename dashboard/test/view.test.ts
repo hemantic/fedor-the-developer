@@ -3,6 +3,7 @@ import test from 'node:test';
 import type { Choice, Instance, Snapshot } from '../src/model.ts';
 import { h, textOf, type VNode } from '../src/node.ts';
 import { board, fleet, health, matches, summary } from '../src/view.ts';
+import shown from './shown.json' with { type: 'json' };
 import sample from './snapshot.json' with { type: 'json' };
 
 // The compiler checks the sample against the model, and a test of the program
@@ -61,6 +62,12 @@ test('every block of a busy instance is shown', () => {
   assert.match(text(blocks, 'tickets'), /#18 blocked by #12/);
   assert.match(text(blocks, 'upkeep'), /Source broken-base.*Recovery of stopped tasks: runs now.*nothing to change/);
   assert.match(text(blocks, 'log'), /merge queue.*\n.*check-failed/);
+});
+
+test('the page says everything that the terminal says', () => {
+  const nodes = [...fleet(snapshot, nothing), ...board(snapshot, nothing, now)].map(textOf);
+  const all = [summary(snapshot), ...nodes].join(' ').replaceAll(/ +/g, ' ');
+  assert.deepEqual(shown.filter((part) => !all.includes(part)), []);
 });
 
 test('a quiet instance shows no empty warnings', () => {

@@ -531,8 +531,10 @@ queue, the tickets that wait, the main metrics, and the end of the log. It
 reads the files above every two seconds while somebody looks, and sends
 nothing to GitHub. So it leaves out what only GitHub knows, such as the roles
 and the instances of other machines. It has no request that changes anything.
-The server and the snapshot are in `internal/dashboard` and
-`internal/cli/dashboard.go`. The page is in `dashboard/`, and its principles
+`fedor dashboard --text` shows the same in the terminal and follows the changes
+there. In a pipe it prints once.
+The server is in `internal/dashboard`. The snapshot and the text form are in
+`internal/cli/dashboard*.go`. The page is in `dashboard/`, and its principles
 and gates are in [dashboard/AGENTS.md](../dashboard/AGENTS.md).
 
 Two instances of one repository may use the same checkout or their own. Each

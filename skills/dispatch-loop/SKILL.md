@@ -16,7 +16,8 @@ from files, never from the environment.
 `fedor init` installs the service, and `fedor daemon run` runs the same loop
 in the foreground. `fedor status` shows every instance, and `fedor why`
 explains one task. `fedor dashboard` shows the instances to a person on a
-local page. An agent reads `fedor status --json` instead.
+local page, and `fedor dashboard --text` in the terminal. An agent reads
+`fedor status --json` instead.
 
 The dispatcher watches GitHub, opens slots, and starts harness sessions. It
 does not edit the project tree itself. When `SDLC.md` or `.fedor/` changes
@@ -48,7 +49,7 @@ with the same directory name keep separate instance directories.
 ```bash
 fedor status
 fedor why <issue>
-fedor dashboard
+fedor dashboard --text
 fedor pause
 fedor resume
 fedor stop

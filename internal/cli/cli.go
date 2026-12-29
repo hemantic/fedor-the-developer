@@ -107,6 +107,7 @@ type call struct {
 	opt    Options
 	paths  home.Paths
 	in     *bufio.Reader
+	stdout io.Writer
 	stderr io.Writer
 	// tint is for stderr and shade for stdout.
 	tint, shade paint
@@ -155,7 +156,7 @@ func RunWith(args []string, stdout, stderr io.Writer, opt Options) int {
 	if flags.has(flagHelp) {
 		return write(cmd, asJSON, outcome{Result: cmd, Text: cmd.help()}, stdout, stderr)
 	}
-	c := &call{parsed: flags, cmd: cmd, opt: opt, stderr: stderr, tint: painted(stderr), shade: painted(stdout)}
+	c := &call{parsed: flags, cmd: cmd, opt: opt, stdout: stdout, stderr: stderr, tint: painted(stderr), shade: painted(stdout)}
 	if !asJSON {
 		c.steps = &progress{w: stderr, paint: c.tint}
 	}
