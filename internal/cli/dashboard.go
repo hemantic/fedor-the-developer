@@ -31,6 +31,12 @@ const (
 )
 
 func runDashboard(c *call) outcome {
+	if c.has(flagText) {
+		return c.textDashboard()
+	}
+	if c.has(flagInstance) {
+		return usage(flagInstance, "--instance goes only with --text")
+	}
 	port := dashboardPort
 	if text, given := c.values[flagPort]; given {
 		number, err := strconv.Atoi(text)
@@ -59,6 +65,35 @@ func runDashboard(c *call) outcome {
 		return out
 	}
 	return outcome{Result: map[string]any{"url": url}, Text: "The dashboard ended.\n"}
+}
+
+// textDashboard draws on a terminal that a person can use. Everywhere else it
+// prints the same content once.
+func (c *call) textDashboard() outcome {
+	if c.has(flagPort) {
+		return usage(flagPort, "--port and --text do not go together")
+	}
+	name := c.values[flagInstance]
+	if name != "" {
+		if _, _, err := instance.Select(c.paths, name, c.opt.Cwd); err != nil {
+			return failed(err)
+		}
+	}
+	in, fromFile := c.opt.Stdin.(*os.File)
+	out, toFile := c.stdout.(*os.File)
+	if c.asks() && bool(c.shade) && fromFile && toFile {
+		ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
+		defer cancel()
+		if err := c.runLive(ctx, in, out); err != nil {
+			return failed(err)
+		}
+		return outcome{}
+	}
+	board := c.board()
+	if name != "" {
+		board.Instances = slices.DeleteFunc(board.Instances, func(item boardItem) bool { return item.Name != name })
+	}
+	return outcome{Result: board, Text: boardText(board, time.Now(), c.shade)}
 }
 
 // boardState is what the dashboard shows. It comes from files of this machine

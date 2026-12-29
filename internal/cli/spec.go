@@ -66,6 +66,7 @@ const (
 	flagUnpin    = "--unpin"
 	flagUpdates  = "--autoupdate"
 	flagPort     = "--port"
+	flagText     = "--text"
 )
 
 var (
@@ -94,8 +95,10 @@ func commands() []command {
 			{Name: flagDelay, Value: "hours", About: "How old a release must be; only with on", Default: "24"}, specDryRun,
 		}, run: runAutoupdate},
 		{Name: "daemon run", About: "Run the dispatcher loop in the foreground", Example: "fedor daemon run --instance example-app-7f3a2c", Flags: []flagSpec{specInstance, {Name: flagCollect, About: "Run the collectors of the instance instead of its dispatcher"}}, run: runDaemon},
-		{Name: "dashboard", About: "Show the instances of this machine on a local page that only reads", Example: "fedor dashboard --port 0", Flags: []flagSpec{
+		{Name: "dashboard", About: "Show the instances of this machine on a local page, or in the terminal; both only read", Example: "fedor dashboard --text", Flags: []flagSpec{
 			{Name: flagPort, Value: "number", About: "Port on this machine; 0 takes a free one", Default: strconv.Itoa(dashboardPort)},
+			{Name: flagText, About: "Show the dashboard in this terminal; without a terminal, print it once"},
+			{Name: flagInstance, Value: "name", About: "Instance to show; only with --text", Default: "every instance"},
 		}, run: runDashboard},
 		{Name: "disable", About: "Stop the service and keep it from starting at login", Example: "fedor disable --instance example-app-7f3a2c", Flags: fleetFlags, run: fleet(disable)},
 		{Name: "enable", About: "Let the service start at login", Example: "fedor enable --instance example-app-7f3a2c", Flags: fleetFlags, run: fleet(enable)},
