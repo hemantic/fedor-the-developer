@@ -82,14 +82,15 @@ Installation and setup for operators are on
 [docs/user/setup.md](docs/user/setup.md). This checkout builds
 `dist/fedor`. That program connects a repository with `fedor init`,
 changes an instance with `fedor tune`, reports readiness with
-`fedor tune check`, shows `fedor status` and `fedor why`, runs the loop as
-a login service or with `fedor daemon run`, controls it with `pause`,
-`resume`, `start`, `stop`, `enable`, `disable`, and `remove`, passes a task
-to a chat and back with `handoff` and `release`, resets retries with
-`fedor retry`, and merges finished work on `fedor land`. The Ingress collectors
-run as a second service of an instance (`fedor tune --sources`). The
-machine follows the releases by itself (`fedor autoupdate`) or on
-`fedor update`. `install.sh` installs a release with one command.
+`fedor tune check`, shows `fedor status`, `fedor why`, and the local page of
+`fedor dashboard`, runs the loop as a login service or with
+`fedor daemon run`, controls it with `pause`, `resume`, `start`, `stop`,
+`enable`, `disable`, and `remove`, passes a task to a chat and back with
+`handoff` and `release`, resets retries with `fedor retry`, and merges
+finished work on `fedor land`. The Ingress collectors run as a second
+service of an instance (`fedor tune --sources`). The machine follows the
+releases by itself (`fedor autoupdate`) or on `fedor update`. `install.sh`
+installs a release with one command.
 
 Install the newest release. From the main checkout of an application, the same
 command then connects that repository:
@@ -154,17 +155,19 @@ working inside a target slot follow that repository's `AGENTS.md`, or
 The operator chose the stack on 2026-12-25. Plans and decisions stay free of
 tool names; this section is where they are named.
 
-| Part               | Choice                                                           |
-| ------------------ | ---------------------------------------------------------------- |
-| Language           | Go 1.27, standard library first                                  |
-| Outside programs   | `gh`, `git`, and the harness, started as processes               |
-| Machine locks      | `flock` on files under `~/.fedor`                                |
-| Release            | One executable per platform: macOS and Linux, arm64 and x64      |
-| Linter             | `golangci-lint`: complexity at most 15, and every state handled  |
-| Formatter          | `dprint` for Go, JSON, Markdown, and YAML                        |
-| Tests and coverage | `go test`, with a statement coverage baseline in CI              |
-| Model traces       | `quint-connect-go`, to be tried on `spec/quint/claims.qnt` first |
-| Model checks       | Quint 0.35.1, and Java 21 for `quint verify`                     |
+| Part               | Choice                                                               |
+| ------------------ | -------------------------------------------------------------------- |
+| Language           | Go 1.27, standard library first                                      |
+| Outside programs   | `gh`, `git`, and the harness, started as processes                   |
+| Machine locks      | `flock` on files under `~/.fedor`                                    |
+| Release            | One executable per platform: macOS and Linux, arm64 and x64          |
+| Linter             | `golangci-lint`: complexity at most 15, and every state handled      |
+| Formatter          | `dprint` for every language here                                     |
+| Tests and coverage | `go test`, with a statement coverage baseline in CI                  |
+| Dashboard page     | TypeScript without a framework, built by `esbuild` through `go tool` |
+| Dashboard gates    | Node 22: `tsc`, ESLint, `node --test`, Playwright with axe           |
+| Model traces       | `quint-connect-go`, to be tried on `spec/quint/claims.qnt` first     |
+| Model checks       | Quint 0.35.1, and Java 21 for `quint verify`                         |
 
 Go fits because every harness is an outside program, Intel Macs stay
 supported after 2028, and the operating system releases a lock when its
@@ -177,12 +180,17 @@ and `gofumpt` 0.12.0. `dprint` uses `gofumpt` to format Go.
 make hooks   # tracked pre-commit hook for this checkout
 make ci      # format, lint, build, unit tests, e2e, coverage
 make build   # writes dist/fedor
+make dashboard # every gate of the page; needs Node and a browser
 make model   # formal model; run it after a change to spec/quint/
 ```
 
 `make hooks` sets `core.hooksPath` in this checkout only. The hook runs
 format check, lint, build, and unit tests. Coverage and end-to-end tests stay
 in CI. The formal model is not checked in CI, so run `make model` by hand.
+
+Building needs no Node: `esbuild` is a tool in `go.mod`. Only the gates of the
+page do. They run in their own CI job. Their rules are in
+[dashboard/AGENTS.md](dashboard/AGENTS.md).
 
 ## Non-goals
 

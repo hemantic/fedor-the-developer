@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"maps"
 	"os"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -133,4 +134,40 @@ func Render(instance string, gauges, counters Values) string {
 		}
 	}
 	return out.String()
+}
+
+// Sample is one number of a written file. Labels leave the instance out.
+type Sample struct {
+	Name   string            `json:"name"`
+	Labels map[string]string `json:"labels"`
+	Value  float64           `json:"value"`
+}
+
+var (
+	sampleLine = regexp.MustCompile(`^(\w+)\{(.*)\} (\S+)$`)
+	labelPair  = regexp.MustCompile(`(\w+)="((?:[^"\\]|\\.)*)"`)
+	unescape   = strings.NewReplacer(`\\`, `\`, `\"`, `"`, `\n`, "\n")
+)
+
+// Parse reads the numbers other than zero from the file of one instance.
+func Parse(text string) []Sample {
+	out := []Sample{}
+	for line := range strings.Lines(text) {
+		found := sampleLine.FindStringSubmatch(strings.TrimSpace(line))
+		if found == nil {
+			continue
+		}
+		value, err := strconv.ParseFloat(found[3], 64)
+		if err != nil || value == 0 {
+			continue
+		}
+		sample := Sample{Name: found[1], Labels: map[string]string{}, Value: value}
+		for _, pair := range labelPair.FindAllStringSubmatch(found[2], -1) {
+			if pair[1] != "instance" {
+				sample.Labels[pair[1]] = unescape.Replace(pair[2])
+			}
+		}
+		out = append(out, sample)
+	}
+	return out
 }

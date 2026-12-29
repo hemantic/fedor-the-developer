@@ -1,0 +1,307 @@
+{
+  "program": "1.4.0",
+  "machine": {
+    "maxSessions": 5,
+    "sessions": [
+      {
+        "instance": "example-app-7f3a2c",
+        "launch": "12",
+        "kind": "work",
+        "pid": 4242,
+        "start": "2026-12-28T10:00:00Z",
+        "at": "2026-12-28T10:00:00Z"
+      }
+    ],
+    "waiting": [
+      {
+        "instance": "example-site-b41d09",
+        "since": "2026-12-28T10:00:00Z",
+        "until": "2026-12-28T10:05:00Z"
+      }
+    ],
+    "githubReserve": 20,
+    "github": [
+      {
+        "name": "octocat",
+        "read": "2026-12-28T10:00:00Z",
+        "apis": {
+          "rest": {
+            "limit": 5000,
+            "remaining": 4321,
+            "reset": "2026-12-28T11:00:00Z",
+            "until": "0001-01-01T00:00:00Z"
+          }
+        }
+      }
+    ],
+    "selfImprovement": "off",
+    "updates": {
+      "version": "1.4.0",
+      "auto": true,
+      "delayHours": 24,
+      "checked": "2026-12-28T09:00:00Z",
+      "waiting": {
+        "version": "1.5.0",
+        "from": "2026-12-29T04:00:00Z"
+      },
+      "failure": {
+        "version": "1.4.1",
+        "reason": "the service did not start",
+        "at": "2026-12-27T04:00:00Z"
+      },
+      "question": {
+        "version": "1.5.0",
+        "instance": "example-app-7f3a2c",
+        "text": "Which label starts work?",
+        "repository": "owner/example-app"
+      },
+      "problem": "no answer",
+      "changedSkills": []
+    }
+  },
+  "instances": [
+    {
+      "name": "example-app-7f3a2c",
+      "repository": "owner/example-app",
+      "checkout": "/home/me/example-app",
+      "version": "1.4.0",
+      "running": true,
+      "claiming": true,
+      "startsAtLogin": true,
+      "harness": "claude-code",
+      "model": "example-model",
+      "places": 3,
+      "usedPlaces": 1,
+      "heartbeat": "2026-12-28T10:00:00Z",
+      "problem": "sentry was not read",
+      "setup": "done",
+      "declined": [],
+      "baseBranchRules": {
+        "baseBranch": "main",
+        "admin": true,
+        "permissions": "admin",
+        "rules": []
+      },
+      "takesNoTickets": "the limit of open pull requests is reached",
+      "skipped": [
+        {
+          "issue": 18,
+          "reason": "blocked by #12"
+        }
+      ],
+      "instructions": [],
+      "selfHeal": "nothing to change",
+      "recovery": "runs now",
+      "takeLabels": [],
+      "sources": [
+        "broken-base checked 2026-12-28 10:00:00, 0 problems"
+      ],
+      "collecting": true,
+      "tasks": [
+        {
+          "issue": 12,
+          "phase": "implement",
+          "state": "the agent works or the dispatcher prepares and publishes",
+          "branch": "fedor/12-export",
+          "session": 4242,
+          "title": "Export the report as CSV",
+          "owner": "sdk",
+          "needsPerson": false,
+          "attempt": 1,
+          "worktree": "/home/me/.fedor/example-app-7f3a2c/worktrees/12",
+          "head": "0123456789abcdef",
+          "problem": "check-failed",
+          "tries": {
+            "check-failed": 1
+          },
+          "nextTry": null,
+          "ciSince": null,
+          "landRequested": false,
+          "sessions": [
+            {
+              "role": "primary",
+              "harness": "claude-code",
+              "model": "example-model",
+              "phase": "implement",
+              "started": "2026-12-28T10:00:00Z",
+              "cut": false
+            },
+            {
+              "role": "side",
+              "for": "fix-ci",
+              "harness": "claude-code",
+              "phase": "implement",
+              "started": "2026-12-28T10:00:00Z",
+              "cut": true
+            }
+          ]
+        },
+        {
+          "issue": 14,
+          "phase": "review",
+          "state": "the pull request waits for a person",
+          "branch": "fedor/12-export",
+          "title": "<img src=x onerror=alert(1)>",
+          "owner": "sdk",
+          "needsPerson": true,
+          "attempt": 1,
+          "worktree": "/home/me/.fedor/example-app-7f3a2c/worktrees/12",
+          "head": "0123456789abcdef",
+          "tries": {},
+          "nextTry": null,
+          "ciSince": null,
+          "landRequested": false,
+          "sessions": [],
+          "pullRequest": 15,
+          "reason": "Approve the pull request, or comment /land."
+        },
+        {
+          "issue": 16,
+          "phase": "awaiting_ci",
+          "state": "waits for CI",
+          "branch": "fedor/12-export",
+          "title": "Cache the price list",
+          "owner": "sdk",
+          "needsPerson": false,
+          "attempt": 1,
+          "worktree": "/home/me/.fedor/example-app-7f3a2c/worktrees/12",
+          "head": "0123456789abcdef",
+          "tries": {},
+          "nextTry": null,
+          "ciSince": "2026-12-28T10:00:00Z",
+          "landRequested": false,
+          "sessions": [],
+          "pullRequest": 17
+        },
+        {
+          "issue": 19,
+          "phase": "provisioning",
+          "state": "waits for the next try",
+          "branch": "fedor/12-export",
+          "title": "Sort the orders",
+          "owner": "sdk",
+          "needsPerson": false,
+          "attempt": 1,
+          "worktree": "/home/me/.fedor/example-app-7f3a2c/worktrees/12",
+          "head": "0123456789abcdef",
+          "tries": {
+            "provision": 2
+          },
+          "nextTry": "2026-12-28T10:20:00Z",
+          "ciSince": null,
+          "landRequested": false,
+          "sessions": [],
+          "problem": "provision"
+        },
+        {
+          "issue": 20,
+          "phase": "landing",
+          "state": "waits for the merge",
+          "branch": "fedor/12-export",
+          "title": "Round the totals",
+          "owner": "sdk",
+          "needsPerson": false,
+          "attempt": 1,
+          "worktree": "/home/me/.fedor/example-app-7f3a2c/worktrees/12",
+          "head": "0123456789abcdef",
+          "tries": {},
+          "nextTry": null,
+          "ciSince": null,
+          "landRequested": true,
+          "sessions": [],
+          "pullRequest": 21
+        }
+      ],
+      "verdict": "progressing",
+      "harnessPausedUntil": "2026-12-28T10:30:00Z",
+      "harnessPauseReason": "the login expired",
+      "missingLabels": [
+        "go"
+      ],
+      "mergeQueue": {
+        "state": "testing",
+        "issues": [
+          20,
+          22
+        ],
+        "candidate": "fedcba9876543210",
+        "since": "2026-12-28T10:00:00Z",
+        "tries": 2,
+        "waiting": [
+          23
+        ],
+        "suspects": [
+          [
+            24
+          ],
+          [
+            25
+          ]
+        ]
+      },
+      "numbers": [
+        {
+          "name": "dispatch_launches_total",
+          "labels": {
+            "prompt": "implement"
+          },
+          "value": 7
+        },
+        {
+          "name": "dispatch_tokens_total",
+          "labels": {
+            "issue": "12",
+            "kind": "input",
+            "model": "example-model",
+            "stage": "implement"
+          },
+          "value": 1250000
+        }
+      ],
+      "log": [
+        "2026-12-28T09:58:00Z issue 12: check-failed, try 1: CI failed: Tests",
+        "2026-12-28T10:00:00Z merge queue: fedcba9876 joins issues [20 22] on 0123456789"
+      ]
+    },
+    {
+      "name": "example-site-b41d09",
+      "repository": "owner/example-site",
+      "checkout": "/home/me/example-site",
+      "version": "1.4.0",
+      "running": false,
+      "claiming": true,
+      "startsAtLogin": true,
+      "harness": "claude-code",
+      "places": 3,
+      "usedPlaces": 0,
+      "heartbeat": null,
+      "setup": "done",
+      "declined": [],
+      "baseBranchRules": {
+        "baseBranch": "main",
+        "admin": true,
+        "permissions": "admin",
+        "rules": []
+      },
+      "skipped": [],
+      "instructions": [],
+      "takeLabels": [],
+      "sources": [],
+      "collecting": false,
+      "tasks": [],
+      "verdict": "idle_done",
+      "harnessPausedUntil": null,
+      "missingLabels": [],
+      "mergeQueue": {
+        "state": "idle",
+        "issues": [],
+        "since": null,
+        "tries": 0,
+        "waiting": [],
+        "suspects": []
+      },
+      "numbers": [],
+      "log": []
+    }
+  ]
+}

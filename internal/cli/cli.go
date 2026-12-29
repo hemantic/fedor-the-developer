@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/hemantic/fedor-the-developer/internal/config"
+	"github.com/hemantic/fedor-the-developer/internal/dashboard"
 	"github.com/hemantic/fedor-the-developer/internal/home"
 	"github.com/hemantic/fedor-the-developer/internal/names"
 	"github.com/hemantic/fedor-the-developer/internal/proc"
@@ -56,6 +57,8 @@ type Options struct {
 	Trial func(ctx context.Context, settings config.Harness, dir string) error
 	// Look replaces the first reading of an outside system.
 	Look func(ctx context.Context, folder string, settings config.Harness, source string, scope config.RepoIngress) error
+	// Board replaces the server of the dashboard.
+	Board func(server *dashboard.Server) func(ctx context.Context, port int, ready func(url string)) error
 }
 
 var (

@@ -364,11 +364,11 @@ func TestFailedTicksAreCounted(t *testing.T) {
 	}
 	noError(t, os.Remove(svc.Dir.Slots()))
 	noError(t, registry.SaveHeartbeat(svc.Dir.Heartbeat(), registry.Heartbeat{}))
-	if svc.verdict(nil) != "idle_done" {
+	if Verdict(svc.Dir, nil) != "idle_done" {
 		t.Error("nothing to do")
 	}
 	noError(t, registry.SaveClaiming(svc.Dir.Claiming(), registry.Claiming{Paused: true}))
-	if svc.verdict(nil) != "paused" {
+	if Verdict(svc.Dir, nil) != "paused" {
 		t.Error("paused")
 	}
 }
