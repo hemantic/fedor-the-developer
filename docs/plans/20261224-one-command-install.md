@@ -2,7 +2,7 @@
 title: One-command install
 summary: A person or an agent installs Fedor with one command; from an application checkout the same command then runs fedor init for that repository.
 status: in_progress
-updated: 2026-12-27
+updated: 2026-12-28
 part_of: 20261222-dispatcher-target-architecture.md
 requires:
   - 20261222-settings-layers-and-setup.md
@@ -19,6 +19,7 @@ decisions:
   - 20261225-cursor-runs-only-through-its-cli.md
   - 20261225-every-install-requires-gh.md
   - 20261225-intel-macs-stay-supported.md
+  - 20261228-installer-provides-the-command.md
 ---
 
 # One-command install
@@ -127,6 +128,16 @@ with `fedor tune`.
 
 Running the command again is safe. A finished global install stays in
 place. An unfinished application setup continues from where it stopped.
+
+### The command in a shell
+
+[The installer provides the command](../decisions/20261228-installer-provides-the-command.md).
+The installer adds `~/.fedor/bin` to the `PATH` in the profile of the shell that
+`SHELL` names: `.zshenv` for zsh; `.bashrc` and the first login file for bash; a
+file in `conf.d` for fish; `.profile` for others. When `~/.local/bin` or `~/bin`
+is on the `PATH` of the running terminal, it also puts a link there, so that this
+terminal finds the command at once. Otherwise it prints the line for this
+terminal, and prints it again after `fedor init`.
 
 ### Checks
 
@@ -240,6 +251,8 @@ the stop messages exist on the released install path.
       the three harness cases, a failed attestation, and a second run.
 - [x] Update `docs/user/`, `docs/architecture.md`, `README.md`, and the
       setup and distribution plans' first-run steps.
+- [x] Make every new terminal find `fedor` by its name, and cover it with an
+      end-to-end test that starts the shells of the machine.
 
 ## Acceptance
 
@@ -266,6 +279,8 @@ the stop messages exist on the released install path.
 - [ ] An agent given only the install page address can finish a global
       install, and can finish an application install after the person
       completes any login the installer asked for.
+- [ ] After the install, a new terminal on macOS and on Linux runs `fedor` by
+      its name, without a manual step.
 - [x] A second run does not create a second instance for the same
       repository on the same machine.
 
@@ -300,3 +315,7 @@ the stop messages exist on the released install path.
   checkout on a Mac that is not clean, and `fedor init` opened the setup pull
   request. Open: clean accounts on both systems, and an agent that has only the
   page.
+- 2026-12-28: The operator ran the documented `fedor init` after an install and
+  the shell did not find `fedor`. The installer now sets up the command itself.
+  Tested on macOS with zsh, bash, and sh. Open: Linux, fish, and a published
+  release with this change.

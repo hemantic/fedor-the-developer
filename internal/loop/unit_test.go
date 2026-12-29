@@ -848,3 +848,23 @@ func TestRepairThatCannotFinish(t *testing.T) {
 		}
 	}
 }
+
+// A commit that is pushed under an unknown name would wait for its CI forever.
+func TestUnknownHeadIsNotPushed(t *testing.T) {
+	t.Parallel()
+	runner := &faults{fail: map[string]bool{}}
+	pushes := 0
+	runner.before = func(call string) {
+		if strings.HasPrefix(call, "git push") {
+			pushes++
+		}
+	}
+	// The directory is no repository, so git cannot name a head.
+	if head, err := pushBranch(bg, runner, t.TempDir(), branch12, true); err == nil || head != "" || pushes != 0 {
+		t.Fatal(head, err, pushes)
+	}
+	answers := script{{"rev-parse", "head"}}
+	if head, err := pushBranch(bg, answers, "", branch12, true); err != nil || head != "head" {
+		t.Fatal(head, err)
+	}
+}

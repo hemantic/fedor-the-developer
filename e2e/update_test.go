@@ -297,3 +297,51 @@ func TestInstallOutsideACheckout(t *testing.T) {
 		t.Fatal(code, out)
 	}
 }
+
+// The documents call the program fedor. After the one command, every shell of
+// the person finds it by that name, also when the command ran twice.
+func TestCommandIsFoundByItsName(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t, doneBehaviour)
+	w.publish("1.0.0", 72*time.Hour, nil)
+	for _, name := range []string{"zsh", "bash", "fish", "sh"} {
+		program, err := exec.LookPath(name)
+		if err != nil {
+			t.Logf("%s is not on this machine", name)
+			continue
+		}
+		home := filepath.Join(w.home, name)
+		if err := os.MkdirAll(home, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		env := []string{"HOME=" + home, "SHELL=" + program, "TERM=dumb"}
+		for range 2 {
+			script, err := os.Open(filepath.Join("..", "install.sh"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			cmd := exec.Command("sh")
+			cmd.Dir, cmd.Env, cmd.Stdin = home, append(w.env(), env...), script
+			out, err := cmd.CombinedOutput()
+			_ = script.Close()
+			if err != nil {
+				t.Fatalf("%s: %v\n%s", name, err, out)
+			}
+		}
+		starts := [][]string{{"-l", "-c"}, {"-l", "-i", "-c"}}
+		if name == "zsh" || name == "fish" {
+			starts = append(starts, []string{"-c"})
+		}
+		if name == "zsh" || name == "fish" || name == "bash" {
+			starts = append(starts, []string{"-i", "-c"})
+		}
+		for _, flags := range starts {
+			cmd := exec.Command(program, append(flags, "command -v fedor && fedor status")...)
+			cmd.Dir, cmd.Env = home, append(env, "PATH=/usr/bin:/bin")
+			out, err := cmd.CombinedOutput()
+			if err != nil || !strings.Contains(string(out), filepath.Join(home, ".fedor", "bin", "fedor")) || !strings.Contains(string(out), "No instance exists") {
+				t.Errorf("%s %v: %v\n%s", name, flags, err, out)
+			}
+		}
+	}
+}

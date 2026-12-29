@@ -4,6 +4,8 @@ import (
 	"context"
 	"io"
 	"os"
+	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 
@@ -18,9 +20,11 @@ const installEntry = "__install"
 
 type installResult struct {
 	Version string `json:"version"`
-	// Program is the command to put on the PATH.
-	Program string   `json:"program"`
-	Skills  []string `json:"skills"`
+	// Program is the command by its full path.
+	Program string `json:"program"`
+	// Command says how a shell finds it by its name.
+	Command update.Command `json:"command"`
+	Skills  []string       `json:"skills"`
 	// Harnesses are the ones that could run an agent here.
 	Harnesses []string `json:"harnesses"`
 	// Application is the checkout that fedor init connects next.
@@ -53,7 +57,12 @@ func runInstall(args []string, stdout, stderr io.Writer, opt Options) int {
 	writef(stderr, "%s", out.Text)
 	warn(stderr, painted(stderr), out.Warnings)
 	opt.Cwd, opt.Program = result.Application, update.Program(c.paths, result.Version)
-	return RunWith(append([]string{"init"}, args...), stdout, stderr, opt)
+	code := RunWith(append([]string{"init"}, args...), stdout, stderr, opt)
+	// The questions and answers of fedor init have moved the first hint away.
+	if !result.Command.Ready {
+		writef(stderr, "%s", c.byName(result.Command))
+	}
+	return code
 }
 
 func (c *call) install() (installResult, outcome) {
@@ -88,9 +97,7 @@ func (c *call) install() (installResult, outcome) {
 	}
 	skills, _ := update.LoadSkills(c.paths)
 	result.Skills = append(result.Skills, skills.Dirs...)
-	if !onPath(result.Program) {
-		out.Text += "To run it as fedor, add this to the profile of your shell:\n  export PATH=\"" + strings.Replace(c.paths.Root, os.Getenv("HOME"), "$HOME", 1) + "/bin:$PATH\"\n"
-	}
+	c.putCommand(&result, &out)
 	root, why := setup.Application(ctx, c.opt.Runner, c.opt.Cwd)
 	result.Application = root
 	if root == "" {
@@ -105,4 +112,29 @@ func (c *call) install() (installResult, outcome) {
 		out.Next = "cd to the local copy of a GitHub repository and run " + result.Program + " init"
 	}
 	return result, out
+}
+
+func (c *call) putCommand(result *installResult, out *outcome) {
+	command, err := update.PutCommand(c.paths, update.Shell{Program: os.Getenv("SHELL"), Path: os.Getenv("PATH"), OS: runtime.GOOS})
+	result.Command = command
+	if err != nil {
+		out.Warnings = append(out.Warnings, "setting up the command fedor: "+err.Error())
+	}
+	if len(command.Changed) > 0 {
+		out.Changed = append(out.Changed, "command")
+		out.Text += "The command fedor was set up in " + strings.Join(command.Changed, ", ") + ".\n"
+	}
+	if !command.Ready {
+		out.Text += c.byName(command)
+	}
+}
+
+// byName tells how to run fedor by its name when this terminal does not find
+// it yet.
+func (c *call) byName(command update.Command) string {
+	export := "  export PATH=\"" + filepath.Dir(update.Starter(c.paths)) + ":$PATH\"\n"
+	if len(command.Profiles) == 0 {
+		return "To run it as fedor, add this to the profile of your shell:\n" + export
+	}
+	return "New terminals find the command fedor. In this one, run first:\n" + export
 }
