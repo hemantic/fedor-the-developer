@@ -164,7 +164,8 @@ func (s *Service) applyPublish(ctx context.Context, in stepInput, item registry.
 	item = s.recordPublish(item, result)
 	if result.command != "" {
 		item.Reason = "`" + result.command + "` failed"
-		item = addInbox(item, "Local prepush failed. Command: "+result.command+"\n"+result.output)
+		_ = writeSlotFile(item.Worktree, "prepush-failure.md", "Local prepush failed. Command: "+result.command+"\n"+result.output)
+		item = addInbox(item, "Local prepush failed. Read `.dispatch/prepush-failure.md` for the command output.")
 		return s.failKind(ctx, in, item, retry.KindPrepush, result.command, registry.NextAgent)
 	}
 	if result.outcome == nil || !result.outcome.Valid {

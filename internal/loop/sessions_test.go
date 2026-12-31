@@ -106,7 +106,8 @@ func sessionsOfATask(t *testing.T, kind string) {
 	if side.Role != registry.RoleSide || side.For != "ci" || side.ID == first.ID {
 		t.Fatalf("%+v", side)
 	}
-	r.contains(r.prompt(2), "one narrow job", "expected 2, got 3", "- 1: primary, "+kind, "fedor "+ReadSession)
+	r.contains(r.prompt(2), "one narrow job", "ci-failure.md", "- 1: primary, "+kind, "fedor "+ReadSession)
+	r.contains(read(filepath.Join(r.slot().Worktree, ".dispatch", "ci-failure.md")), "expected 2, got 3")
 	if strings.Contains(r.prompt(2), "The login is broken.") {
 		t.Fatal("the side session got the whole task")
 	}

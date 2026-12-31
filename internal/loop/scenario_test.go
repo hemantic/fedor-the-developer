@@ -256,7 +256,8 @@ func TestFailedChecksPublishDraft(t *testing.T) {
 	put(t, filepath.Join(r.slot().Worktree, "ok"), "")
 	r.clock = r.clock.Add(6 * time.Minute)
 	r.until("review", r.inReview)
-	r.contains(r.prompt(2), "Local prepush failed", "tests failed")
+	r.contains(r.prompt(2), "Local prepush failed", "prepush-failure.md")
+	r.contains(read(filepath.Join(r.slot().Worktree, ".dispatch", "prepush-failure.md")), "tests failed")
 	if r.pull()["draft"] != false {
 		t.Fatal("the finished pull request stayed a draft")
 	}
@@ -298,7 +299,8 @@ func TestCandidateFailureGoesToTheAgent(t *testing.T) {
 	r.until("a retry", r.waits(retry.WaitRetry))
 	r.clock = r.clock.Add(6 * time.Minute)
 	r.until("the second head", func() bool { return r.slot().HeadSHA != head && r.waits(retry.WaitCI)() })
-	r.contains(r.prompt(2), "Fix CI", "check", "expected 2, got 3")
+	r.contains(r.prompt(2), "Fix CI", "check", "ci-failure.md")
+	r.contains(read(filepath.Join(r.slot().Worktree, ".dispatch", "ci-failure.md")), "expected 2, got 3")
 	r.settle()
 	if r.slot().Wait != retry.WaitCI {
 		t.Fatal("the old run decided about the new head")
