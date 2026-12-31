@@ -98,7 +98,7 @@ func (s *Service) fullTask(ctx context.Context, layers config.Layers, item regis
 	parts := []string{
 		phaseTask(item),
 		bundle,
-		"Approved title: " + item.Stored.Title + "\n\nApproved text:\n" + item.Stored.Body,
+		"Approved title: " + item.Stored.Title + "\n\nApproved text:\n" + approvedTextExcerpt(item.Issue, item.Stored.Body),
 	}
 	if item.Attempt > 1 && !item.Taken {
 		parts = append(parts, "This is attempt "+registry.Key(item.Attempt)+". Earlier attempts used these branches: "+strings.Join(attemptBranches(item)[:item.Attempt-1], ", ")+".")

@@ -83,7 +83,12 @@ const brokenMark = "<!-- intake:" + ingress.BrokenBase + ":"
 func (s *Service) ownFailure(ctx context.Context, in stepInput, item registry.Slot, run diagnose.Run) registry.Slot {
 	s.count("dispatch_ci_class_total", 1, "own")
 	item.Reason = "CI failed: " + strings.Join(run.FailedChecks, ", ")
-	item = addInbox(item, s.ciEvidence(ctx, in, run))
+	evidence := s.ciEvidence(ctx, in, run)
+	_ = writeSlotFile(item.Worktree, "ci-failure.md", evidence)
+	item = addInbox(item, fmt.Sprintf(
+		"Fix CI. Run %d failed on %s. Failed checks: %s. Read `.dispatch/ci-failure.md` for the failed log excerpt.",
+		run.RunID, short(run.SHA), strings.Join(run.FailedChecks, ", "),
+	))
 	return s.failKind(ctx, in, item, retry.KindCheckFailed, strings.Join(run.FailedChecks, ","), registry.NextAgent)
 }
 

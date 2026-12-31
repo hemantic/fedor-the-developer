@@ -134,7 +134,7 @@ func (s *Service) reviewPrompt(in stepInput, item registry.Slot, tree string) st
 		fmt.Sprintf(reviewTask, item.Issue, item.HeadSHA, remoteBase(in.layers.Process.BaseBranch)),
 		"The process of the repository:\n" + in.layers.SDLC,
 		"The instructions of the repository:\n" + repositoryInstructions(in.layers, tree),
-		"Approved title: " + item.Stored.Title + "\n\nApproved text:\n" + item.Stored.Body,
+		"Approved title: " + item.Stored.Title + "\n\nApproved text:\n" + approvedTextExcerpt(item.Issue, item.Stored.Body),
 	}, "\n\n") + "\n"
 }
 
